@@ -1,7 +1,8 @@
 # Traducteur PDF (toledo)
 
 Application locale de traduction de documents PDF, propulsée par [Ollama](https://ollama.com) (modèles open source exécutés
-100 % sur la machine, aucune donnée envoyée vers le cloud). TTS local, OCR, fiches d'étude, clonage vocal, app macOS.
+100 % sur la machine, aucune donnée envoyée vers le cloud, sauf si l'utilisateur consent explicitement aux modèles Ollama
+« cloud » dans ⚙ Réglages). TTS local, OCR, fiches d'étude, clonage vocal, app macOS.
 
 > **Historique complet** (correctifs datés, incidents, mesures, jusqu'au 10/10/2026) :
 > [`docs/journal/claude-md-complet-2026-10-31.md`](docs/journal/claude-md-complet-2026-10-31.md). Ce fichier ne garde que le
