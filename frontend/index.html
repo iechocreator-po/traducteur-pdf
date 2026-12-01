@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
-  <link rel="stylesheet" href="css/style.css?v=50">
+  <link rel="stylesheet" href="css/style.css?v=51">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -42,6 +42,10 @@
       <button type="button" class="onglet-module" data-module="anticipation" role="tab">Anticipation</button>
     </nav>
     <div class="barre-espace"></div>
+    <!-- Visible seulement quand l'utilisateur a consenti aux modèles cloud (⚙ › Configuration › Modèles cloud). -->
+    <button type="button" id="badge-cloud" class="badge-cloud" hidden
+            title="Modèles cloud autorisés : avec un modèle ☁, le texte quitte ce poste. Cliquer pour gérer."
+            aria-label="Modèles cloud autorisés, le texte peut quitter ce poste. Ouvrir le réglage.">☁<span class="badge-cloud-texte"> Cloud autorisé</span></button>
     <div class="statuts-mini">
       <span id="dot-api" class="dot" title="Backend FastAPI"></span>
       <span id="dot-ollama" class="dot" title="Ollama"></span>
@@ -83,6 +87,21 @@
               <span class="ui-switch-state" id="avance-state">OFF</span>
               <label class="ui-switch-knob" for="avance-toggle" aria-label="Mode avancé"></label>
               <input type="checkbox" id="avance-toggle">
+            </div>
+          </div>
+        </div>
+        <div class="ds-card carte" id="reglages-carte-cloud">
+          <h2>Modèles cloud</h2>
+          <div class="reglages-ligne">
+            <div class="aide">
+              <p>Par défaut, toledo travaille <strong>100 % sur ce poste</strong> : aucun texte ne quitte l'ordinateur. Les modèles Ollama « cloud » (nom en <code>:cloud</code>) tournent sur les serveurs d'Ollama : activés, le texte de vos documents leur est envoyé pour être traduit, résumé ou analysé.</p>
+              <p>Activé, ces modèles apparaissent (☁) dans le choix du modèle ; désactivé, ils disparaissent et tout envoi vers le cloud est refusé, même pour un traitement déjà lancé.</p>
+              <p id="cloud-etat-detail"></p>
+            </div>
+            <div class="ui-switch" id="cloud-switch">
+              <span class="ui-switch-state" id="cloud-state">OFF</span>
+              <label class="ui-switch-knob" for="cloud-toggle" aria-label="Modèles cloud"></label>
+              <input type="checkbox" id="cloud-toggle">
             </div>
           </div>
         </div>
@@ -1113,7 +1132,7 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=14"></script>
+  <script src="js/commun.js?v=15"></script>
   <script src="js/module-import.js?v=22"></script>
   <script src="js/module-bibliotheque.js?v=23"></script>
   <script src="js/bibliotheque-exports.js?v=8"></script>
@@ -1124,7 +1143,7 @@
   <script src="js/labo-scan-etapes.js?v=8"></script>
   <script src="js/labo-decoupe.js?v=2"></script>
   <script src="js/ui-ids.js?v=2"></script>
-  <script src="js/reglages.js?v=4"></script>
+  <script src="js/reglages.js?v=6"></script>
   <script src="js/reglages-styles.js?v=2"></script>
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=12"></script>

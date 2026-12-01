@@ -143,6 +143,15 @@ def test_traduire_texte_retourne_la_reponse_du_modele(mock_post):
     mock_post.assert_called_once()
 
 
+@pytest.fixture
+def tags_ollama_reels(monkeypatch):
+    """Réactive la lecture de /api/tags (coupée par conftest) ; `requests.get` reste simulé par chaque test."""
+    from app.services import ollama_client
+    monkeypatch.setitem(ollama_client._cache, "modeles", None)
+    monkeypatch.setitem(ollama_client._cache, "instant", 0.0)
+
+
+@pytest.mark.usefixtures("tags_ollama_reels")
 @patch("app.services.translator.requests.get")
 def test_lister_modeles_disponibles_retourne_les_noms(mock_get):
     mock_reponse = MagicMock()
@@ -154,6 +163,7 @@ def test_lister_modeles_disponibles_retourne_les_noms(mock_get):
     assert modeles == ["llama3.1", "mistral"]
 
 
+@pytest.mark.usefixtures("tags_ollama_reels")
 @patch("app.services.translator.requests.get", side_effect=Exception("Connexion refusée"))
 def test_lister_modeles_disponibles_retourne_liste_vide_si_ollama_inaccessible(mock_get):
     modeles = lister_modeles_disponibles()

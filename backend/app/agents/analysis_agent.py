@@ -6,14 +6,12 @@ Partie LLM : langue détectée + recommandation (appel direct Ollama, texte libr
 
 import re
 
-import requests
-
 from app.models.schemas import ResultatAnalyse
 from app.config.settings import CHAPITRE_SOUS_CHUNK_TAILLE_MAX, OLLAMA_NUM_CTX, OLLAMA_NUM_PREDICT_MAX
+from app.services.ollama_client import poster
 from app.services.pdf_extractor import compter_pages, extraire_texte, decouper_en_chunks, extraire_toc_pdf
 from app.services.translation_runner import SECONDES_PAR_CHUNK_ESTIME
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
 NB_PAGES_ANALYSE_DEFAUT = 5
 
 # Au-delà de cette part de caractères illisibles, la couche texte est jugée
@@ -33,12 +31,11 @@ def _ratio_texte_corrompu(texte: str) -> float:
 def _appel_llm(prompt: str, modele: str = "llama3.1") -> str:
     """Appel direct à Ollama, retourne du texte libre."""
     try:
-        r = requests.post(
-            OLLAMA_URL,
-            json={"model": modele, "prompt": prompt, "stream": False,
-                  "options": {"temperature": 0.1, "num_ctx": OLLAMA_NUM_CTX,
-                              "num_predict": OLLAMA_NUM_PREDICT_MAX}},
-            timeout=60,
+        r = poster(
+            {"model": modele, "prompt": prompt, "stream": False,
+             "options": {"temperature": 0.1, "num_ctx": OLLAMA_NUM_CTX,
+                         "num_predict": OLLAMA_NUM_PREDICT_MAX}},
+            60,
         )
         r.raise_for_status()
         return r.json().get("response", "").strip()

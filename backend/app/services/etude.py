@@ -9,7 +9,6 @@ ou incomplet (fréquent avec les petits modèles locaux).
 
 import json
 
-import requests
 from pydantic import BaseModel, Field, ValidationError
 
 from app.config.settings import (
@@ -20,7 +19,7 @@ from app.config.settings import (
 )
 from app.models.schemas import QuestionEtude
 from app.services import metriques
-from app.services.translator import OLLAMA_URL
+from app.services.ollama_client import poster
 
 
 class ReponseTronquee(Exception):
@@ -56,7 +55,7 @@ def _envoyer(modele: str, system: str, prompt: str, plafond: int | None, format_
     payload = {"model": modele, "system": system, "prompt": prompt, "stream": False, "options": options}
     if format_json:
         payload["format"] = "json"
-    reponse = requests.post(OLLAMA_URL, json=payload, timeout=OLLAMA_TIMEOUT)
+    reponse = poster(payload, OLLAMA_TIMEOUT)
     reponse.raise_for_status()
     data = reponse.json()
     metriques.enregistrer_reponse(data)

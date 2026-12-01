@@ -113,3 +113,55 @@ $("bouton-lab-tout-afficher").addEventListener("click", () => {
 document.addEventListener("flags-charges", rendreListeCartesLab);
 appliquerCartesLab();
 rendreListeCartesLab();
+
+// ── Modèles cloud : consentement explicite (feature 1/12/2026) ───────────────
+// Le choix est enregistré par le backend (POST /reglages/cloud), qui le vérifie à chaque envoi vers Ollama
+// (backend/app/services/ollama_client.py) : l'interrupteur n'est que la façon de le donner ou de le retirer.
+
+function afficherEtatCloud(etat) {
+  const actif = Boolean(etat.autorise);
+  $("cloud-toggle").checked = actif;
+  $("cloud-switch").classList.toggle("is-on", actif);
+  $("cloud-state").textContent = actif ? "ON" : "OFF";
+  $("badge-cloud").hidden = !actif;   // rappel dans la barre supérieure
+  const detail = $("cloud-etat-detail");
+  const modeles = etat.modeles_cloud || [];
+  const liste = modeles.length ? `Modèles cloud déclarés par Ollama : ${modeles.join(", ")}.`
+                               : "Aucun modèle cloud déclaré par Ollama pour l'instant (ollama pull <nom>:cloud).";
+  detail.textContent = actif && etat.date
+    ? `Autorisé le ${new Date(etat.date).toLocaleString("fr-CA")}. ${liste}`
+    : liste;
+}
+
+async function chargerReglageCloud() {
+  try { afficherEtatCloud(await apiGet("/reglages/cloud")); }
+  catch { $("cloud-etat-detail").textContent = "État du consentement illisible (serveur local injoignable ?)."; }
+}
+
+$("cloud-toggle").addEventListener("change", async (e) => {
+  const autorise = e.target.checked;
+  if (autorise && !confirm(
+    "Activer les modèles cloud ?\n\n" +
+    "Avec un modèle « :cloud », le texte de vos documents sera envoyé aux serveurs d'Ollama, hors de cet " +
+    "ordinateur. Les modèles locaux restent 100 % locaux.\n\n" +
+    "Vous pourrez retirer ce consentement à tout moment ici."
+  )) {
+    e.target.checked = false;
+    return;
+  }
+  try {
+    afficherEtatCloud(await apiPost("/reglages/cloud", { autorise }));
+    await chargerModeles();   // les modèles cloud apparaissent ou disparaissent du choix
+  } catch (err) {
+    alert(`Réglage non enregistré : ${err.message}`);
+    await chargerReglageCloud();
+  }
+});
+
+$("badge-cloud").addEventListener("click", () => {
+  ouvrirReglages();
+  activerOngletReglages("configuration");
+  $("reglages-carte-cloud").scrollIntoView({ block: "nearest" });
+});
+
+chargerReglageCloud();

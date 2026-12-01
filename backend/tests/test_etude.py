@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from app.services import etude
+from app.services import etude, ollama_client
 
 
 class _ReponseHttp:
@@ -28,7 +28,7 @@ def _mock_post(monkeypatch, reponses: list[str]):
     def faux_post(url, json=None, timeout=None):
         return _ReponseHttp(file_reponses.pop(0))
 
-    monkeypatch.setattr(etude.requests, "post", faux_post)
+    monkeypatch.setattr(ollama_client.requests, "post", faux_post)
 
 
 def test_generer_points_valide(monkeypatch):
@@ -178,7 +178,7 @@ def test_le_plafond_est_envoye_a_ollama(monkeypatch):
         envoye.update(json)
         return _ReponseHttpComplete('{"points": ["A"]}')
 
-    monkeypatch.setattr(etude.requests, "post", faux_post)
+    monkeypatch.setattr(ollama_client.requests, "post", faux_post)
     monkeypatch.setattr(etude, "OLLAMA_NUM_PREDICT_ETUDE", 1234)
     etude.generer_points("texte", "m", "français", 1)
     assert envoye["options"]["num_predict"] == 1234
@@ -186,13 +186,13 @@ def test_le_plafond_est_envoye_a_ollama(monkeypatch):
 
 def test_reponse_tronquee_puis_valide_est_retentee(monkeypatch):
     reponses = [_ReponseHttpComplete('{"points": ["A', "length"), _ReponseHttpComplete('{"points": ["A"]}')]
-    monkeypatch.setattr(etude.requests, "post", lambda *a, **k: reponses.pop(0))
+    monkeypatch.setattr(ollama_client.requests, "post", lambda *a, **k: reponses.pop(0))
     monkeypatch.setattr(etude, "OLLAMA_NUM_PREDICT_ETUDE", 100)
     assert etude.generer_points("texte", "m", "français", 1) == ["A"]
 
 
 def test_reponse_toujours_tronquee_dit_le_plafond(monkeypatch):
-    monkeypatch.setattr(etude.requests, "post", lambda *a, **k: _ReponseHttpComplete('{"points": ["A', "length"))
+    monkeypatch.setattr(ollama_client.requests, "post", lambda *a, **k: _ReponseHttpComplete('{"points": ["A', "length"))
     monkeypatch.setattr(etude, "OLLAMA_NUM_PREDICT_ETUDE", 100)
     with pytest.raises(etude.ReponseJsonInvalide, match="plafond de 100 jetons"):
         etude.generer_points("texte", "m", "français", 1)
@@ -216,7 +216,7 @@ def test_la_condensation_est_plafonnee_et_refuse_une_reponse_coupee(monkeypatch)
         envoye.update(json)
         return _ReponseHttpComplete("notes coupées", "length")
 
-    monkeypatch.setattr(etude.requests, "post", faux_post)
+    monkeypatch.setattr(ollama_client.requests, "post", faux_post)
     monkeypatch.setattr(etude, "OLLAMA_NUM_PREDICT_CONDENSATION", 300)
     with pytest.raises(etude.ReponseTronquee, match="plafond de 300 jetons"):
         etude.condenser_texte("texte long", "m", "français")
@@ -233,7 +233,7 @@ def test_les_appels_d_etude_fixent_num_ctx(monkeypatch):
         vus.append(json["options"])
         return _ReponseHttp('{"points": ["A"]}' if json.get("format") else "Notes.")
 
-    monkeypatch.setattr(etude.requests, "post", faux_post)
+    monkeypatch.setattr(ollama_client.requests, "post", faux_post)
     etude.generer_points("texte", "llama3.1", "français", 1)
     etude.condenser_texte("texte", "llama3.1", "français")
     assert [o["num_ctx"] for o in vus] == [OLLAMA_NUM_CTX, OLLAMA_NUM_CTX]

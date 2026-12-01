@@ -54,3 +54,14 @@ def store_isole(tmp_path):
     store.reinitialiser_pour_tests(str(tmp_path / "store_test.db"))
     yield
     store.fermer()
+
+
+@pytest.fixture(autouse=True)
+def ollama_client_isole(tmp_path, monkeypatch):
+    """Consentement cloud dans un fichier temporaire (jamais le vrai `consentement_cloud.json`), et liste des
+    modèles Ollama vidée : `est_modele_cloud` interroge /api/tags, que les tests ne doivent pas atteindre."""
+    from app.services import ollama_client
+    monkeypatch.setattr(ollama_client, "_FICHIER_CONSENTEMENT", str(tmp_path / "consentement_cloud_test.json"))
+    # Cache « toujours frais » et vide : aucune requête réelle. Un test qui veut lire /api/tags remet `instant` à 0.
+    monkeypatch.setitem(ollama_client._cache, "modeles", [])
+    monkeypatch.setitem(ollama_client._cache, "instant", float("inf"))

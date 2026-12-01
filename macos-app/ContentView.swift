@@ -32,6 +32,8 @@ final class AppEnvironment: ObservableObject {
     @Published var apiEnLigne: Bool? = nil
     @Published var ollamaOk: Bool? = nil
     @Published var modeles: [String] = []
+    @Published var modelesCloud: Set<String> = []
+    @Published var cloudAutorise = false
     @Published var modeleChoisi: String = ""
     @Published var extracteurs: [ExtracteurConfig] = []
     @Published var extracteurChoisi: String = "pymupdf4llm"
@@ -50,6 +52,7 @@ final class AppEnvironment: ObservableObject {
         }
         if let rep = try? await APIService.shared.modeles() {
             modeles = rep.modeles
+            modelesCloud = Set(rep.cloud ?? [])
             if modeleChoisi.isEmpty || !rep.modeles.contains(modeleChoisi) {
                 modeleChoisi = rep.modeles.first ?? ""
             }
@@ -61,6 +64,7 @@ final class AppEnvironment: ObservableObject {
             }
         }
         flags = (try? await APIService.shared.featureFlags()) ?? [:]
+        cloudAutorise = (try? await APIService.shared.reglageCloud())?.autorise ?? false
     }
 
     /// Vérifie que backend + Ollama répondent avant de lancer un job LLM.
@@ -139,6 +143,7 @@ struct ContentView: View {
                 reperesInterface: $reperesInterface,
                 cartesMasqueesCSV: $labCartesMasquees
             )
+            .environmentObject(env)   // la carte « Modèles cloud » recharge la liste des modèles
         }
     }
 
@@ -175,6 +180,22 @@ struct ContentView: View {
             }
 
             Spacer()
+
+            // Consentement cloud donné (⚙ Réglages › Modèles cloud) : rappel que le texte peut quitter le poste.
+            if env.cloudAutorise {
+                Button { reglagesOuverts = true } label: {
+                    Text("☁ Cloud autorisé")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(DS.amber)
+                        .background(Capsule().fill(DS.amber.opacity(0.14)))
+                        .overlay(Capsule().stroke(DS.amber))
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .help("Modèles cloud autorisés : avec un modèle ☁, le texte quitte ce poste. Cliquer pour gérer.")
+            }
 
             HStack(spacing: 6) {
                 pastille(env.apiEnLigne).help(env.apiEnLigne == true ? "Backend en ligne" : "Backend hors ligne")

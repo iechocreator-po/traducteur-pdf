@@ -21,9 +21,7 @@ from app.config.settings import (
     OLLAMA_RETRY_BUDGET_SECONDES,
     OLLAMA_RETRY_JITTER,
 )
-
-OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_TAGS_URL = "http://localhost:11434/api/tags"
+from app.services.ollama_client import ModeleCloudNonAutorise, lister_modeles, poster
 
 
 class OllamaIndisponible(Exception):
@@ -79,7 +77,12 @@ def appeler_ollama(
         if interruption and interruption():
             raise AppelInterrompu
         try:
-            reponse = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+            try:
+                reponse = poster(payload, timeout)
+            except ModeleCloudNonAutorise as e:
+                # Fatal pour le job, comme une panne : il passe en erreur, reprenable une fois le consentement donné
+                # (ou le modèle changé). Pas une erreur locale au chapitre, qui ferait échouer chaque chapitre un à un.
+                raise OllamaIndisponible(str(e)) from e
             reponse.raise_for_status()
             data = reponse.json()
             if not data.get("response") and data.get("done") is not True:
@@ -416,15 +419,9 @@ def traduire_texte(
     return restaurer_structure(texte, _restaurer_images(reponse, tags_images))
 
 
-def lister_modeles_disponibles() -> list[str]:
-    """Récupère la liste des modèles installés localement via l'API Ollama."""
-    try:
-        r = requests.get(OLLAMA_TAGS_URL, timeout=5)
-        r.raise_for_status()
-        data = r.json()
-        return [m["name"] for m in data.get("models", [])]
-    except Exception:
-        return []
+def lister_modeles_disponibles(inclure_cloud: bool | None = None) -> list[str]:
+    """Noms des modèles Ollama ; les modèles cloud seulement si l'utilisateur y a consenti (ollama_client)."""
+    return [m["nom"] for m in lister_modeles(inclure_cloud)]
 
 
 def verifier_ollama_pret(modele: str, timeout: int = 60) -> tuple[bool, str]:
@@ -454,7 +451,7 @@ def verifier_ollama_pret(modele: str, timeout: int = 60) -> tuple[bool, str]:
         },
     }
     try:
-        r = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+        r = poster(payload, timeout)
         r.raise_for_status()
         if r.json().get("response", "").strip():
             return True, "ok"
@@ -470,3 +467,5 @@ def verifier_ollama_pret(modele: str, timeout: int = 60) -> tuple[bool, str]:
         return False, f"Ollama a refusé le test (HTTP {code}) — modèle « {modele} » installé ?"
     except requests.RequestException as e:
         return False, f"Ollama injoignable ({e}). Est-il lancé ? (open -a Ollama)"
+    except ModeleCloudNonAutorise as e:
+        return False, str(e)

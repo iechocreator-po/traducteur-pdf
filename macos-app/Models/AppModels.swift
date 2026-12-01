@@ -12,6 +12,20 @@ nonisolated struct HealthResponse: Codable {
 
 nonisolated struct ModelesResponse: Codable {
     let modeles: [String]
+    /// Ceux de `modeles` qui envoient le texte hors du poste (listés seulement avec consentement).
+    let cloud: [String]?
+}
+
+/// Consentement aux modèles Ollama « cloud » (GET/POST /api/reglages/cloud). Vérifié par le backend à chaque envoi.
+nonisolated struct ReglageCloud: Codable {
+    let autorise: Bool
+    let date: String?
+    let modelesCloud: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case autorise, date
+        case modelesCloud = "modeles_cloud"
+    }
 }
 
 nonisolated struct EtatJob: Codable {

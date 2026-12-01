@@ -8,6 +8,10 @@ struct ReglagesView: View {
     @Binding var reperesInterface: Bool
     @Binding var cartesMasqueesCSV: String
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var env: AppEnvironment
+    @State private var cloud: ReglageCloud?
+    @State private var confirmerCloud = false
+    @State private var erreurCloud: String?
     @AppStorage(StyleVisuel.cleStockage) private var styleChoisi: StyleVisuel = .classique
 
     /// Cartes du Laboratoire activables une à une. Liste écrite à la main, comme les repères
@@ -44,6 +48,7 @@ struct ReglagesView: View {
                     carteReperes.repere("R-A2")
                     carteLaboratoire.repere("R-A3")
                     carteStyle.repere("R-A4")
+                    carteCloud.repere("R-A5")
                 }
                 .padding(.top, 8)
                 .padding(.horizontal, 2)
@@ -52,6 +57,65 @@ struct ReglagesView: View {
         .padding(20)
         .frame(width: 560, height: 560)
         .environment(\.reperesActifs, reperesInterface)
+    }
+
+    /// Même règle que la version web (⚙ › Configuration › Modèles cloud) : consentement explicite, enregistré et
+    /// appliqué par le backend (ollama_client.py), retiré sans confirmation.
+    private var carteCloud: some View {
+        GroupBox("Modèles cloud") {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Par défaut, toledo travaille 100 % sur ce poste : aucun texte ne quitte l'ordinateur. Les modèles Ollama « cloud » (nom en :cloud) tournent sur les serveurs d'Ollama : activés, le texte de vos documents leur est envoyé.")
+                    Text("Activé, ces modèles apparaissent (☁) dans le choix du modèle ; désactivé, ils disparaissent et tout envoi vers le cloud est refusé, même pour un traitement déjà lancé.")
+                    if let erreurCloud {
+                        Text(erreurCloud).foregroundStyle(DS.red)
+                    } else if let cloud {
+                        Text(cloud.modelesCloud.isEmpty
+                             ? "Aucun modèle cloud déclaré par Ollama pour l'instant (ollama pull <nom>:cloud)."
+                             : "Modèles cloud déclarés par Ollama : \(cloud.modelesCloud.joined(separator: ", ")).")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Toggle("Modèles cloud", isOn: Binding(
+                    get: { cloud?.autorise ?? false },
+                    set: { actif in
+                        if actif { confirmerCloud = true } else { Task { await enregistrerCloud(false) } }
+                    }
+                ))
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .disabled(cloud == nil)
+            }
+            .padding(.top, 4)
+        }
+        .task { await chargerCloud() }
+        .alert("Activer les modèles cloud ?", isPresented: $confirmerCloud) {
+            Button("Annuler", role: .cancel) {}
+            Button("Activer") { Task { await enregistrerCloud(true) } }
+        } message: {
+            Text("Avec un modèle « :cloud », le texte de vos documents sera envoyé aux serveurs d'Ollama, hors de cet ordinateur. Les modèles locaux restent 100 % locaux. Vous pourrez retirer ce consentement à tout moment ici.")
+        }
+    }
+
+    private func chargerCloud() async {
+        do {
+            cloud = try await APIService.shared.reglageCloud()
+            erreurCloud = nil
+        } catch {
+            erreurCloud = "État du consentement illisible (serveur local injoignable ?)."
+        }
+    }
+
+    private func enregistrerCloud(_ autorise: Bool) async {
+        do {
+            cloud = try await APIService.shared.definirReglageCloud(autorise: autorise)
+            erreurCloud = nil
+            await env.rafraichir()   // les modèles cloud apparaissent ou disparaissent du choix
+        } catch {
+            erreurCloud = "Réglage non enregistré : \(error.localizedDescription)"
+        }
     }
 
     private var carteModeAvance: some View {

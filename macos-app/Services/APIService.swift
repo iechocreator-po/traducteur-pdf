@@ -16,6 +16,15 @@ actor APIService {
         try await get("modeles")
     }
 
+    func reglageCloud() async throws -> ReglageCloud {
+        try await get("reglages/cloud")
+    }
+
+    func definirReglageCloud(autorise: Bool) async throws -> ReglageCloud {
+        let data = try await postAny("reglages/cloud", body: ["autorise": autorise])
+        return try decoder.decode(ReglageCloud.self, from: data)
+    }
+
     /// `modele` : l'état de CE modèle (piège 5). Sans lui, le backend renvoie celui du premier modèle trouvé.
     func checkResume(cheminPdf: String? = nil, cheminMd: String? = nil, modele: String? = nil) async throws -> EtatJob? {
         var body: [String: String] = [:]

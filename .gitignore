@@ -34,6 +34,7 @@ build/
 .claude/
 backend/scheduled_jobs.json
 backend/glossaire.json
+backend/consentement_cloud.json
 backend/tts_modeles/
 test_integre/
 backend/bibliotheque.json

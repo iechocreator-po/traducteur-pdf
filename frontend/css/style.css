@@ -73,6 +73,23 @@ body {
 .barre-espace { flex: 1; }
 
 .statuts-mini { display: flex; gap: 6px; }
+
+/* Consentement cloud donné : rappel permanent que le texte PEUT quitter le poste (ambre = attention, pas erreur). */
+.badge-cloud {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--amber);
+  border-radius: 999px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.badge-cloud[hidden] { display: none; }
+.badge-cloud:hover { filter: brightness(1.08); }
 .dot {
   width: 9px;
   height: 9px;
@@ -904,6 +921,7 @@ html.avance .biblio-lecture {
   .logo, html[data-style] .barre-app .logo { font-size: 0; gap: 0; }   /* masque le texte, garde la pastille */
   .logo-pastille { font-size: 1rem; }    /* réinitialise pour l'élément conservé */
   .modules-nav { min-width: 96px; }      /* de quoi lire un onglet entier */
+  .badge-cloud-texte { display: none; }  /* le ☁ seul reste : la barre tient sur une rangée */
 }
 
 @media (max-width: 900px) {

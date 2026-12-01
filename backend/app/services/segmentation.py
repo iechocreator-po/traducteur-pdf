@@ -21,9 +21,9 @@ import re
 
 import requests
 
+from app.services.ollama_client import ModeleCloudNonAutorise, poster
 from app.services.pdf_extractor import extraire_texte
 
-_OLLAMA_URL = "http://localhost:11434/api/generate"
 
 # Timeout par appel — court et SANS retry, à dessein. `appeler_ollama()`
 # (translator.py) porte un budget de retry de 30 minutes, pensé pour un job de
@@ -44,9 +44,11 @@ class SegmentationEchec(Exception):
 
 def _appeler_ollama_labo(payload: dict) -> dict:
     try:
-        r = requests.post(_OLLAMA_URL, json=payload, timeout=SEGMENTATION_TIMEOUT_SECONDES)
+        r = poster(payload, SEGMENTATION_TIMEOUT_SECONDES)
         r.raise_for_status()
         return r.json()
+    except ModeleCloudNonAutorise as e:
+        raise SegmentationEchec(str(e)) from e
     except requests.RequestException as e:
         raise SegmentationEchec(
             f"Ollama injoignable ou trop lent (>{SEGMENTATION_TIMEOUT_SECONDES}s) : {e}"

@@ -306,10 +306,12 @@ async function chargerModeles() {
     const data = await apiGet("/modeles");
     for (const select of selects) {
       select.innerHTML = "";
+      const cloud = new Set(data.cloud || []);
       for (const nom of data.modeles) {
         const opt = document.createElement("option");
         opt.value = nom;
-        opt.textContent = nom;
+        // ☁ : ce modèle envoie le texte hors du poste (listé seulement avec consentement, ⚙ Réglages).
+        opt.textContent = cloud.has(nom) ? `☁ ${nom} — cloud, hors de ce poste` : nom;
         select.appendChild(opt);
       }
       if (data.modeles.length === 0) {

@@ -372,7 +372,8 @@ struct ImportModuleView: View {
                 // n'y touche qu'en cas de PDF récalcitrant.
                 Picker("Modèle IA :", selection: $env.modeleChoisi) {
                     ForEach(env.modeles, id: \.self) { m in
-                        Text(m).tag(m)
+                        // ☁ : ce modèle envoie le texte hors du poste (consentement donné dans ⚙ Réglages).
+                        Text(env.modelesCloud.contains(m) ? "☁ \(m) — cloud, hors de ce poste" : m).tag(m)
                     }
                 }
                 .font(.caption)

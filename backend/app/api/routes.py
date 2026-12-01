@@ -40,7 +40,35 @@ def health_check() -> dict[str, str]:
 
 @router.get("/modeles")
 def modeles_disponibles() -> dict[str, list[str]]:
-    return {"modeles": lister_modeles_disponibles()}
+    """`modeles` : les modèles utilisables (cloud seulement avec consentement) ; `cloud` : ceux d'entre eux qui
+    envoient le texte hors du poste, pour que l'interface les signale."""
+    from app.services.ollama_client import lister_modeles
+
+    modeles = lister_modeles()
+    return {"modeles": [m["nom"] for m in modeles], "cloud": [m["nom"] for m in modeles if m["cloud"]]}
+
+
+class DemandeConsentementCloud(BaseModel):
+    autorise: bool
+
+
+@router.get("/reglages/cloud")
+def lire_reglage_cloud() -> dict:
+    """Consentement aux modèles cloud, et les modèles cloud qu'Ollama déclare (listés même sans consentement :
+    l'utilisateur doit voir ce qu'il autoriserait)."""
+    from app.services.ollama_client import lire_consentement, lister_modeles
+
+    cloud = [m["nom"] for m in lister_modeles(inclure_cloud=True) if m["cloud"]]
+    return {**lire_consentement(), "modeles_cloud": cloud}
+
+
+@router.post("/reglages/cloud")
+def ecrire_reglage_cloud(req: DemandeConsentementCloud) -> dict:
+    """Donne ou retire le consentement. Retiré, tout appel à un modèle cloud est refusé dès l'envoi suivant."""
+    from app.services.ollama_client import enregistrer_consentement
+
+    enregistrer_consentement(req.autorise)
+    return lire_reglage_cloud()
 
 
 @router.get("/feature-flags")
@@ -421,6 +449,12 @@ def _valider_planification(executer_a: str, modele: str):
         raise HTTPException(status_code=422, detail="Date sans fuseau horaire : attendu ISO 8601 avec Z ou ±hh:mm.")
     if date < datetime.now(timezone.utc) - timedelta(minutes=1):
         raise HTTPException(status_code=422, detail="Date déjà passée : choisissez une heure à venir.")
+    from app.services.ollama_client import ModeleCloudNonAutorise, exiger_modele_autorise
+
+    try:
+        exiger_modele_autorise(modele)
+    except ModeleCloudNonAutorise as e:
+        raise HTTPException(status_code=422, detail=str(e))
     installes = lister_modeles_disponibles()
     if installes and modele not in installes and f"{modele}:latest" not in installes:
         raise HTTPException(status_code=422, detail=f"Modèle Ollama non installé : {modele!r}.")
