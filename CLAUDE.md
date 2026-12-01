@@ -117,8 +117,6 @@ cd backend && ./venv/bin/python -m pytest tests/ -q                     # tests
   **après toute modification du backend, le relancer**, sinon l'ancien code reste actif alors que `pytest` passe.
 - Avec `--reload`, `uvloop 0.22.1` peut faire crasher le worker (SIGSEGV, MagicStack/uvloop#706) : ajouter `--loop asyncio`.
 - Après une modification de `pdf_extractor.py`, supprimer aussi le `_converti_*.md` du document testé (il est relu tel quel).
-- Tests manuels bout-en-bout (vrai PDF via Ollama) : `tests/test_pdf_translation.py <pdf> [--test T1|T2|T3|all]`, doc dans
-  `tests/README_TESTS.md`.
 - macOS : vérifié surtout par `swiftc -typecheck` ; un build Xcode reste la vraie vérification.
 
 ## Design system
