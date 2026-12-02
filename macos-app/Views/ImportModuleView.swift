@@ -370,10 +370,23 @@ struct ImportModuleView: View {
                 // on en change d'un document à l'autre pour comparer les
                 // traductions. Le moteur de conversion, lui, reste avancé — on
                 // n'y touche qu'en cas de PDF récalcitrant.
+                // Recommandés en tête avec leur usage (qualité ou rapidité), décrits par le backend ; les autres
+                // modèles installés restent proposés. Même menu que la version web.
                 Picker("Modèle IA :", selection: $env.modeleChoisi) {
-                    ForEach(env.modeles, id: \.self) { m in
-                        // ☁ : ce modèle envoie le texte hors du poste (consentement donné dans ⚙ Réglages).
-                        Text(env.modelesCloud.contains(m) ? "☁ \(m) — cloud, hors de ce poste" : m).tag(m)
+                    if env.modelesRecommandes.isEmpty {
+                        ForEach(env.modeles, id: \.self) { m in libelleModele(m).tag(m) }
+                    } else {
+                        Section("Recommandés") {
+                            ForEach(env.modelesRecommandes, id: \.nom) { r in
+                                libelleModele(r.nom, usage: r.libelle).tag(r.nom)
+                            }
+                        }
+                        let autres = env.modeles.filter { m in !env.modelesRecommandes.contains { $0.nom == m } }
+                        if !autres.isEmpty {
+                            Section("Autres modèles installés") {
+                                ForEach(autres, id: \.self) { m in libelleModele(m).tag(m) }
+                            }
+                        }
                     }
                 }
                 .font(.caption)
@@ -536,5 +549,12 @@ struct ImportModuleView: View {
             .padding(.vertical, 3)
             .background(couleur.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
             .foregroundStyle(couleur)
+    }
+
+    /// ☁ : ce modèle envoie le texte hors du poste (consentement donné dans ⚙ Réglages).
+    private func libelleModele(_ nom: String, usage: String? = nil) -> Text {
+        if env.modelesCloud.contains(nom) { return Text("☁ \(nom) — cloud, hors de ce poste") }
+        if let usage { return Text("\(nom) — \(usage)") }
+        return Text(nom)
     }
 }

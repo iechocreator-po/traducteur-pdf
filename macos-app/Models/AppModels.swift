@@ -14,6 +14,16 @@ nonisolated struct ModelesResponse: Codable {
     let modeles: [String]
     /// Ceux de `modeles` qui envoient le texte hors du poste (listés seulement avec consentement).
     let cloud: [String]?
+    /// Modèles recommandés installés, dans l'ordre (backend : settings.MODELES_RECOMMANDES).
+    let recommandes: [ModeleRecommande]?
+    /// Modèle à présélectionner.
+    let defaut: String?
+}
+
+nonisolated struct ModeleRecommande: Codable, Hashable {
+    let nom: String
+    let usage: String     // "qualite" | "rapidite"
+    let libelle: String
 }
 
 /// Consentement aux modèles Ollama « cloud » (GET/POST /api/reglages/cloud). Vérifié par le backend à chaque envoi.

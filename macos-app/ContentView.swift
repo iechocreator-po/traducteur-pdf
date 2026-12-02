@@ -33,6 +33,7 @@ final class AppEnvironment: ObservableObject {
     @Published var ollamaOk: Bool? = nil
     @Published var modeles: [String] = []
     @Published var modelesCloud: Set<String> = []
+    @Published var modelesRecommandes: [ModeleRecommande] = []
     @Published var cloudAutorise = false
     @Published var modeleChoisi: String = ""
     @Published var extracteurs: [ExtracteurConfig] = []
@@ -53,8 +54,9 @@ final class AppEnvironment: ObservableObject {
         if let rep = try? await APIService.shared.modeles() {
             modeles = rep.modeles
             modelesCloud = Set(rep.cloud ?? [])
+            modelesRecommandes = rep.recommandes ?? []
             if modeleChoisi.isEmpty || !rep.modeles.contains(modeleChoisi) {
-                modeleChoisi = rep.modeles.first ?? ""
+                modeleChoisi = rep.defaut ?? rep.modeles.first ?? ""
             }
         }
         if let rep = try? await APIService.shared.extracteurs() {

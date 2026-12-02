@@ -300,22 +300,45 @@ let featureFlags = {};
 // chacun garde ensuite sa propre valeur sélectionnée indépendamment.
 const CIBLES_SELECT_MODELE = ["modele", "segmentation-modele"];
 
+function _optionModele(nom, libelle, cloud) {
+  const opt = document.createElement("option");
+  opt.value = nom;
+  // ☁ : ce modèle envoie le texte hors du poste (listé seulement avec consentement, ⚙ Réglages).
+  opt.textContent = cloud.has(nom) ? `☁ ${nom} — cloud, hors de ce poste` : (libelle ? `${nom} — ${libelle}` : nom);
+  return opt;
+}
+
 async function chargerModeles() {
   const selects = CIBLES_SELECT_MODELE.map($).filter(Boolean);
   try {
     const data = await apiGet("/modeles");
+    const cloud = new Set(data.cloud || []);
+    const recommandes = data.recommandes || [];
     for (const select of selects) {
+      const avant = select.value;   // un rechargement (consentement cloud) garde le choix de l'utilisateur
       select.innerHTML = "";
-      const cloud = new Set(data.cloud || []);
-      for (const nom of data.modeles) {
-        const opt = document.createElement("option");
-        opt.value = nom;
-        // ☁ : ce modèle envoie le texte hors du poste (listé seulement avec consentement, ⚙ Réglages).
-        opt.textContent = cloud.has(nom) ? `☁ ${nom} — cloud, hors de ce poste` : nom;
-        select.appendChild(opt);
+      if (select.id === "modele" && recommandes.length) {
+        // Choix de traduction : les modèles recommandés en tête, avec leur usage (qualité ou rapidité), mesuré
+        // et décrit par le backend (settings.MODELES_RECOMMANDES) ; les autres modèles installés restent proposés.
+        const groupe = document.createElement("optgroup");
+        groupe.label = "Recommandés";
+        for (const r of recommandes) groupe.appendChild(_optionModele(r.nom, r.libelle, cloud));
+        select.appendChild(groupe);
+        const noms = new Set(recommandes.map((r) => r.nom));
+        const autres = data.modeles.filter((nom) => !noms.has(nom));
+        if (autres.length) {
+          const g2 = document.createElement("optgroup");
+          g2.label = "Autres modèles installés";
+          for (const nom of autres) g2.appendChild(_optionModele(nom, "", cloud));
+          select.appendChild(g2);
+        }
+      } else {
+        for (const nom of data.modeles) select.appendChild(_optionModele(nom, "", cloud));
       }
       if (data.modeles.length === 0) {
         select.innerHTML = '<option value="">Aucun modèle trouvé</option>';
+      } else if (select.id === "modele") {
+        select.value = data.modeles.includes(avant) ? avant : (data.defaut || data.modeles[0]);
       }
     }
     document.dispatchEvent(new CustomEvent("modeles-charges", { detail: { modeles: data.modeles } }));

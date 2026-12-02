@@ -161,3 +161,24 @@ def test_aucun_autre_module_n_appelle_ollama_directement():
         if p.name != "ollama_client.py" and "/api/generate" in p.read_text(encoding="utf-8")
     ]
     assert fautifs == []
+
+
+# ── Modèles recommandés (choix du modèle) ───────────────────────────────────────
+
+def test_modeles_recommandes_dans_leur_ordre_et_qwen38_par_defaut(monkeypatch):
+    _tags(monkeypatch, [{"name": "gemma4:12b"}, {"name": "qwen2.5:latest"}, {"name": "qwen3.8:27b"}])
+    rep = client.get("/api/modeles").json()
+    assert [r["nom"] for r in rep["recommandes"]] == ["qwen3.8:27b", "gemma4:12b"]
+    assert [r["usage"] for r in rep["recommandes"]] == ["qualite", "rapidite"]
+    assert rep["defaut"] == "qwen3.8:27b"
+    assert rep["modeles"] == ["gemma4:12b", "qwen2.5:latest", "qwen3.8:27b"]   # rien n'est retiré
+
+
+def test_defaut_retombe_sur_le_recommande_installe_puis_sur_le_premier(monkeypatch):
+    _tags(monkeypatch, [{"name": "qwen2.5:latest"}, {"name": "gemma4:12b"}])
+    assert client.get("/api/modeles").json()["defaut"] == "gemma4:12b"
+    _tags(monkeypatch, [{"name": "llama3.1:latest"}])
+    rep = client.get("/api/modeles").json()
+    assert rep["recommandes"] == [] and rep["defaut"] == "llama3.1:latest"
+    _tags(monkeypatch, [])
+    assert client.get("/api/modeles").json()["defaut"] is None

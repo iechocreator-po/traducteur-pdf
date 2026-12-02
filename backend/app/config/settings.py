@@ -9,8 +9,18 @@ Modifie ces valeurs pour ajuster le comportement sans toucher à la logique mét
 # Augmenter si les chapitres denses timeout sur CPU.
 OLLAMA_TIMEOUT = 600
 
+# Modèles de traduction recommandés, affichés en tête du choix du modèle (web et macOS, via GET /api/modeles).
+# Le PREMIER installé est présélectionné. Mesuré le 1/12/2026 sur « Models of the Mind », chapitre 9 entier
+# (44 morceaux, 8 394 mots, anglais → français) : qwen3.8:27b 6 min 50 s, gemma4:12b 4 min 27 s ; les deux gardent
+# les 7 notes et les 4 titres (qwen2.5 en perdait 4 et 1, llama3.1 3 et 1) ; qwen3.8 traduit les 49 « graph » par
+# « graphe », gemma4 en rend 6 par « graphique ». Les autres modèles installés restent proposés, en dessous.
+MODELES_RECOMMANDES = [
+    {"nom": "qwen3.8:27b", "usage": "qualite", "libelle": "Qualité (plus lent)"},
+    {"nom": "gemma4:12b", "usage": "rapidite", "libelle": "Rapidité (1,5× plus vite)"},
+]
+
 # Modèle utilisé par défaut si aucun n'est spécifié par l'utilisateur.
-OLLAMA_MODELE_DEFAUT = "llama3.1"
+OLLAMA_MODELE_DEFAUT = MODELES_RECOMMANDES[0]["nom"]
 
 # Taille de la fenêtre de contexte (tokens) demandée à Ollama par appel.
 # Les morceaux traduits font ~500 tokens : 4096 laisse 8× de marge. On FORCE

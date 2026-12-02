@@ -39,13 +39,23 @@ def health_check() -> dict[str, str]:
 
 
 @router.get("/modeles")
-def modeles_disponibles() -> dict[str, list[str]]:
+def modeles_disponibles() -> dict:
     """`modeles` : les modèles utilisables (cloud seulement avec consentement) ; `cloud` : ceux d'entre eux qui
-    envoient le texte hors du poste, pour que l'interface les signale."""
+    envoient le texte hors du poste ; `recommandes` : les modèles de MODELES_RECOMMANDES installés, dans leur ordre,
+    avec leur usage (qualité, rapidité) ; `defaut` : le modèle à présélectionner (None si aucun modèle)."""
+    from app.config.settings import MODELES_RECOMMANDES
     from app.services.ollama_client import lister_modeles
 
     modeles = lister_modeles()
-    return {"modeles": [m["nom"] for m in modeles], "cloud": [m["nom"] for m in modeles if m["cloud"]]}
+    noms = [m["nom"] for m in modeles]
+    recommandes = []
+    for r in MODELES_RECOMMANDES:
+        installe = next((n for n in (r["nom"], f"{r['nom']}:latest") if n in noms), None)
+        if installe:
+            recommandes.append({**r, "nom": installe})
+    defaut = recommandes[0]["nom"] if recommandes else (noms[0] if noms else None)
+    return {"modeles": noms, "cloud": [m["nom"] for m in modeles if m["cloud"]],
+            "recommandes": recommandes, "defaut": defaut}
 
 
 class DemandeConsentementCloud(BaseModel):
