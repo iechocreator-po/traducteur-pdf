@@ -425,6 +425,45 @@ def test_chapitres_par_typographie_sans_signets(tmp_path):
     assert plan["sections"][1]["titre"] == "Chapitre premier"
 
 
+def _pdf_titres_courants(dossier, pieds: dict[int, str], nb_pages=24, nom="Scan.pdf") -> str:
+    """Livre « scanné » : aucun titre ne se détache par sa taille, mais chaque page porte en pied son titre courant
+    avec le folio (`pieds[n]`, texte du pied tel que l'OCR l'a lu), et le corps contient des lignes qui commencent
+    par un chiffre."""
+    chemin = str(dossier / nom)
+    doc = pymupdf.open()
+    for n in range(1, nb_pages + 1):
+        pg = doc.new_page()
+        for k in range(30):
+            pg.insert_text((72, 80 + 22 * k), f"{k % 3 + 1}. corps de la page {n}, ligne {k}, sans titre", fontsize=11)
+        if n in pieds:
+            pg.insert_text((72, 820), pieds[n], fontsize=11)
+    doc.save(chemin)
+    doc.close()
+    return chemin
+
+
+def test_chapitres_par_titres_courants_d_un_scan(tmp_path):
+    # Folio = page + 10 (pages liminaires non numérotées) ; pied à gauche « N Titre », à droite « Titre N » ;
+    # fautes d'OCR ; la page d'ouverture de « Silent Harbor » a un folio illisible (« I6 »).
+    titres = {**{n: "The Long Road" for n in range(3, 9)}, **{n: "Two Rivers" for n in range(9, 16)},
+              **{n: "Silent Harbor" for n in range(16, 25)}}
+    pieds = {}
+    for n, titre in titres.items():
+        lu = {4: "The Lang Road", 11: "Twa Rivers", 20: "Silent Harbar"}.get(n, titre)
+        pieds[n] = f"{n + 10} {lu}" if n % 2 == 0 else f"{lu} {n + 10}"
+    pieds[16] = "I6 Silent Harbor"
+    plan = decoupe.planifier(_pdf_titres_courants(tmp_path, pieds), mode="chapitres")
+    assert plan["source_chapitres"] == "titres_courants"
+    assert [(s["page_debut"], s["page_fin"], s["titre"]) for s in plan["sections"]] == [
+        (1, 8, "Début du document + The Long Road"), (9, 15, "Two Rivers"), (16, 24, "Silent Harbor")]
+
+
+def test_un_meme_titre_courant_partout_ne_decoupe_rien(tmp_path):
+    pieds = {n: (f"{n} Mon Livre" if n % 2 == 0 else f"Mon Livre {n}") for n in range(1, 25)}
+    with pytest.raises(DecoupeInvalide, match="Aucun chapitre détecté"):
+        decoupe.planifier(_pdf_titres_courants(tmp_path, pieds), mode="chapitres")
+
+
 def test_table_des_matieres_a_pointilles_n_est_pas_un_chapitre(tmp_path):
     titres = {6: "Chapitre un", 12: "Chapitre deux"}
     src = str(tmp_path / "Doc.pdf")

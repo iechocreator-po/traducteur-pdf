@@ -15,11 +15,13 @@ Règles :
   - les signets tombant dans une section y sont conservés : ils donnent ses chapitres à la traduction ;
   - un échec en route retire les fichiers créés par ce lancement : jamais de découpe trouée présentée comme finie ;
   - par chapitres : `<base>_chapitre_03_p051-100.pdf`, chaque section porte le titre détecté, et le plan dit d'où
-    viennent les chapitres (signets ou typographie) : l'aperçu montre les titres avant que rien ne soit écrit.
+    viennent les chapitres (signets, titres courants ou typographie) : l'aperçu montre les titres avant que rien ne
+    soit écrit.
 """
 
 from __future__ import annotations
 
+import difflib
 import math
 import os
 import re
@@ -221,9 +223,10 @@ ECART_TITRE = 1.12           # taille d'un titre / taille du corps (14 pt sur un
 LIGNES_MAX_TITRE_PAGE = 4    # au-delà, une page pleine de « titres » est une table des matières ou un index
 
 
-def _lignes(page) -> list[tuple[float, float, str]]:
-    """(taille, y relatif, texte) de chaque ligne non vide de la page."""
-    hauteur = page.rect.height or 1
+def _lignes(page) -> list[tuple[float, float, float, str]]:
+    """(taille, x relatif, y relatif, texte) de chaque ligne non vide de la page (un seul `get_text`, coûteux sur un
+    scan : la typographie et les titres courants partagent ce relevé)."""
+    largeur, hauteur = page.rect.width or 1, page.rect.height or 1
     lignes = []
     for bloc in page.get_text("dict")["blocks"]:
         for ligne in bloc.get("lines", []):
@@ -231,7 +234,8 @@ def _lignes(page) -> list[tuple[float, float, str]]:
             if not spans:
                 continue
             texte = " ".join(s["text"].strip() for s in spans)
-            lignes.append((round(max(s["size"] for s in spans) * 2) / 2, ligne["bbox"][1] / hauteur, texte))
+            lignes.append((round(max(s["size"] for s in spans) * 2) / 2, ligne["bbox"][0] / largeur,
+                           ligne["bbox"][1] / hauteur, texte))
     return lignes
 
 
@@ -241,13 +245,13 @@ def _est_titre_plausible(texte: str) -> bool:
         and not _RE_POINTILLES.search(texte)
 
 
-def _chapitres_par_typographie(doc) -> list[tuple[int, str]] | None:
-    """Sans signets : parcourt toutes les pages et repère, en haut de page, les lignes nettement plus grandes que le
-    corps du texte. Chaque page garde son titre le plus grand ; les tailles de titre servent de niveaux."""
-    pages = [_lignes(page) for page in doc]
+def _chapitres_par_typographie(pages: list[list[tuple[float, float, float, str]]]) -> list[tuple[int, str]] | None:
+    """Sans signets : parcourt toutes les pages (`_lignes` de chacune) et repère, en haut de page, les lignes nettement
+    plus grandes que le corps du texte. Chaque page garde son titre le plus grand ; les tailles de titre servent de
+    niveaux."""
     poids = Counter()
     for lignes in pages:
-        for taille, _, texte in lignes:
+        for taille, _, _, texte in lignes:
             poids[taille] += len(texte)
     if not poids:
         return None                        # aucun texte : PDF scanné sans couche texte
@@ -255,7 +259,7 @@ def _chapitres_par_typographie(doc) -> list[tuple[int, str]] | None:
 
     titres_par_page: dict[int, tuple[float, str]] = {}
     for numero, lignes in enumerate(pages, start=1):
-        candidates = [(t, y, txt) for t, y, txt in lignes if t >= corps * ECART_TITRE and y <= HAUT_DE_PAGE]
+        candidates = [(t, y, txt) for t, _, y, txt in lignes if t >= corps * ECART_TITRE and y <= HAUT_DE_PAGE]
         if not candidates:
             continue
         plus_grande = max(t for t, _, _ in candidates)
@@ -273,20 +277,157 @@ def _chapitres_par_typographie(doc) -> list[tuple[int, str]] | None:
         mots = [(p, txt) for p, (_, txt) in titres_par_page.items() if _RE_MOT_CHAPITRE.match(txt)]
         return sorted(mots) if len(mots) >= 2 else None
     niveaux = [sorted((p, txt) for p, (t, txt) in titres_par_page.items() if t >= seuil) for seuil in tailles]
-    i = _choisir_niveau(niveaux, doc.page_count)
+    i = _choisir_niveau(niveaux, len(pages))
     return None if i is None else niveaux[i]
+
+
+# Titres courants : le titre du chapitre répété en pied (ou en tête) de page avec le folio, « 42 Plight of the
+# People » / « Plight of the People 43 ». C'est le seul repère qui survive à un livre scanné puis passé à l'OCR
+# (ex. un livre de jeu où chaque titre de chapitre est dessiné dans une illustration, invisible pour la typographie).
+# Le folio sert de filtre : sur les vrais titres courants, il suit la page du PDF (folio ≈ k × page + d, k = 1, ou
+# 2 pour un scan de doubles pages) ; une ligne de texte qui commence par un chiffre (« 1. Return the letters »)
+# tombe hors de cette droite et est écartée.
+BANDE_TITRE_COURANT = 0.12        # haut et bas de page où vivent en-têtes et pieds de page
+FOLIOS_MIN = 4                    # moins de folios lisibles : pas de titres courants exploitables
+OCCURRENCES_TITRE_COURANT = 2     # un titre courant se répète ; une ligne isolée n'est pas un chapitre
+RESSEMBLANCE_TITRES = 0.75        # même titre malgré les fautes d'OCR (« Uneasy Rests the Hiesd »)
+_RE_FOLIO_DEBUT = re.compile(r"^\W*([1-9]\d{0,3})\W+(?=\D)(.*?)\W*$")
+_RE_FOLIO_FIN = re.compile(r"^\W*(.*?\w)\W+([1-9]\d{0,3})\W*$")
+
+
+def _lettres(texte: str) -> str:
+    return re.sub(r"[^a-z]", "", texte.lower())
+
+
+def _essais_bord(lignes: list[tuple[float, float, float, str]]) -> list[str]:
+    """Lignes du haut et du bas de la page, chacune seule et jointe à sa voisine : l'OCR coupe souvent un titre
+    courant en deux lignes (« Truth » / « of the Labyrinth Main Story 11 »)."""
+    bord = [(x, y, txt) for _, x, y, txt in lignes if y <= BANDE_TITRE_COURANT or y >= 1 - BANDE_TITRE_COURANT]
+    essais = []
+    for i, (x, y, txt) in enumerate(bord):
+        essais.append(txt)
+        if i + 1 < len(bord) and abs(bord[i + 1][0] - x) < 0.08 and abs(bord[i + 1][1] - y) < 0.04:
+            essais.append(f"{txt} {bord[i + 1][2]}")
+    return essais
+
+
+def _titres_avec_folio(lignes: list[tuple[float, float, float, str]]) -> list[tuple[int, str]]:
+    """(folio, titre) des lignes de bord de page qui portent un folio à une extrémité."""
+    trouves = []
+    for essai in _essais_bord(lignes):
+        m = _RE_FOLIO_DEBUT.match(essai)
+        folio, titre = (int(m.group(1)), m.group(2)) if m else (None, None)
+        if m is None and (m := _RE_FOLIO_FIN.match(essai)):
+            folio, titre = int(m.group(2)), m.group(1)
+        if folio is None:
+            continue
+        titre = re.sub(r"\s+", " ", titre).strip()
+        # Un titre, pas une phrase : ni ponctuation interne suivie d'un mot, ni texte trop long.
+        if 5 <= len(_lettres(titre)) <= 60 and not re.search(r"[.,;:!?]\s+\w", titre):
+            trouves.append((folio, titre))
+    return trouves
+
+
+def _ressemblance(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def _meme_titre(a: str, b: str) -> bool:
+    """`a`, `b` : lettres seules. Même titre malgré l'OCR, ou titre tronqué contenu dans l'autre
+    (« Truth of the Labyrinth » / « … Main Story »)."""
+    comparaison = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    if comparaison.ratio() >= RESSEMBLANCE_TITRES:
+        return True
+    court = min(len(a), len(b))
+    return court >= 8 and comparaison.find_longest_match(0, len(a), 0, len(b)).size >= 0.8 * court
+
+
+def _regrouper_titres(alignes: list[tuple[int, int, str]]) -> list[dict]:
+    """(page, folio, titre) → groupes d'un même titre courant : {"pages", "folios", "variantes", "cles"}."""
+    groupes: list[dict] = []
+    for page, folio, titre in alignes:
+        cle = _lettres(titre)
+        proches = [g for g in groupes if any(_meme_titre(cle, c) for c in g["cles"])]
+        groupe = {"pages": {page}, "folios": {folio}, "variantes": [titre], "cles": {cle}}
+        for g in proches:                  # le nouveau relevé peut relier deux groupes : on les fond
+            for champ in ("pages", "folios", "cles"):
+                groupe[champ] |= g[champ]
+            groupe["variantes"] += g["variantes"]
+            groupes.remove(g)
+        groupes.append(groupe)
+
+    # Titre coupé net par l'OCR (« Plight » de « Plight of the People ») : rattaché au seul groupe qu'il commence ou
+    # termine ; s'il en prolonge plusieurs (« Dreams » : « Dreams Laid Bare » ou « Dreams of Pharos » ?), écarté.
+    retenus = []
+    for g in groupes:
+        cle = max(g["cles"], key=len)
+        prolonges = [h for h in groupes if h is not g and len(cle) >= 5 and any(
+            len(c) > len(cle) and (c.startswith(cle) or c.endswith(cle)) for c in h["cles"])]
+        if len(prolonges) == 1:
+            for champ in ("pages", "folios", "cles"):
+                prolonges[0][champ] |= g[champ]
+            prolonges[0]["variantes"] += g["variantes"]
+        elif not prolonges:
+            retenus.append(g)
+    return retenus
+
+
+def _libelle(variantes: list[str]) -> str:
+    """Le titre à afficher parmi les lectures OCR d'un même titre courant : jamais un fragment (« Plight » quand
+    « Plight of the People » a été lu), puis la lecture la plus fréquente, puis la plus proche de toutes les autres
+    (l'OCR abîme chaque occurrence différemment), puis celle qui a le plus de mots (l'OCR colle « ofthe »)."""
+    cles = {v: _lettres(v) for v in variantes}
+    entieres = [v for v in variantes if not any(len(c) > len(cles[v]) and (c.startswith(cles[v]) or c.endswith(cles[v]))
+                                                for c in cles.values())] or variantes
+    lues = Counter(entieres)
+    return max(lues, key=lambda v: (lues[v], round(sum(_ressemblance(cles[v], cles[w]) for w in variantes), 6),
+                                    len(v.split())))
+
+
+def _chapitres_par_titres_courants(pages: list[list[tuple[float, float, float, str]]]) -> list[tuple[int, str]] | None:
+    """Débuts de chapitre déduits des titres courants : un chapitre commence à la première page où son titre courant
+    apparaît. None si le document n'a pas de titres courants avec folio."""
+    releves = [(numero, folio, titre) for numero, lignes in enumerate(pages, start=1)
+               for folio, titre in _titres_avec_folio(lignes)]
+    if len(releves) < FOLIOS_MIN:
+        return None
+    # La droite folio = k × page + d la plus suivie (k = 2 : deux pages du livre par page du PDF).
+    votes = Counter((k, folio - k * numero) for numero, folio, _ in releves for k in (1, 2))
+    (k, d), n = votes.most_common(1)[0]
+    if n < FOLIOS_MIN:
+        return None
+    alignes = [(numero, folio, titre) for numero, folio, titre in releves if abs(folio - k * numero - d) <= 1]
+
+    debuts = []
+    for g in _regrouper_titres(alignes):
+        if len(g["folios"]) < OCCURRENCES_TITRE_COURANT:
+            continue                       # vu une seule fois : une ligne de texte, pas un titre courant
+        libelle = _libelle(g["variantes"])
+        debut = min(g["pages"])
+        # Le folio de la page d'ouverture est souvent illisible (« 414. Hidden n Pun Sieht ») : si la page d'avant
+        # porte le titre en bord de page, même sans folio exploitable, le chapitre commence là.
+        if debut > 1 and any(_ressemblance(_lettres(e), _lettres(libelle)) >= RESSEMBLANCE_TITRES
+                             for e in _essais_bord(pages[debut - 2])):
+            debut -= 1
+        debuts.append((debut, libelle))
+    coupes = {p for p, _ in debuts if p > 1}
+    return sorted(debuts) if len(coupes) >= 2 else None
 
 
 def detecter_chapitres(doc) -> tuple[list[tuple[int, int, str]], str]:
     """Chapitres (début, fin, titre) couvrant tout le document, et leur source : « signets » (table des matières
-    intégrée au PDF, la plus fiable) ou « typographie » (titres repérés page par page). Lève `DecoupeInvalide` si
-    rien n'est trouvé ou s'il n'y aurait qu'une section."""
+    intégrée au PDF, la plus fiable), « titres_courants » (titre répété avec le folio en pied ou en tête de page)
+    ou « typographie » (titres repérés page par page). Lève `DecoupeInvalide` si rien n'est trouvé ou s'il n'y
+    aurait qu'une section."""
     nb_pages = doc.page_count
     if nb_pages < 2:
         raise DecoupeInvalide("Ce document n'a qu'une page : il n'y a rien à découper.")
     source, debuts = "signets", _chapitres_par_signets(doc.get_toc(), nb_pages)
     if debuts is None:
-        source, debuts = "typographie", _chapitres_par_typographie(doc)
+        pages = [_lignes(page) for page in doc]
+        source, debuts = "titres_courants", _chapitres_par_titres_courants(pages)
+        if debuts is None:
+            source, debuts = "typographie", _chapitres_par_typographie(pages)
     if debuts is None:
         raise DecoupeInvalide("Aucun chapitre détecté : ce PDF n'a pas de signets et aucun titre ne se détache du "
                               "texte (ou il n'a pas de couche texte, comme un scan). Découpez-le par nombre de pages.")

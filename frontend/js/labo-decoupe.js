@@ -23,6 +23,7 @@
 
   const SOURCES = {
     signets: "d'après les signets du PDF (sa table des matières intégrée)",
+    titres_courants: "d'après les titres courants lus en pied ou en tête de page avec leur numéro (le PDF n'a pas de signets) : vérifiez la liste",
     typographie: "d'après les titres repérés en haut de page (le PDF n'a pas de signets) : vérifiez la liste",
   };
 
