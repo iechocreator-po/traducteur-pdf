@@ -162,3 +162,10 @@ def test_synthetiser_openvoice_appelle_le_sous_processus(monkeypatch, tmp_path):
     cmd = chemin_wav_attendu["cmd"]
     assert cmd[cmd.index("--langue") + 1] == "anglais"
     assert not os.path.exists(chemin_wav_attendu["chemin"])  # nettoyé après lecture
+
+
+def test_pied_de_page_d_un_scan_pas_lu_a_voix_haute():
+    from app.services.tts import nettoyer_markdown_pour_lecture
+    md = "Fin du chapitre.\n\n<!-- pied -->\n38 Le sort du peuple\n\nSuite du texte."
+    texte = nettoyer_markdown_pour_lecture(md)
+    assert "peuple" not in texte and "Fin du chapitre." in texte and "Suite du texte." in texte

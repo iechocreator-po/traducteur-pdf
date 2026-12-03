@@ -535,6 +535,9 @@
     // « <!-- non-traduit --> » : le paragraphe suivant est resté dans sa langue d'origine (la traduction dérivait vers
     // une autre langue, voir controle_langue.MARQUE_NON_TRADUIT) ; il est affiché sur fond ambré.
     let nonTraduit = false;
+    // « <!-- pied --> » : la ligne suivante est un pied de page du scan (titre courant + folio, voir
+    // scan_colonnes.MARQUE_PIED) ; affichée en repère de page discret, pas comme un paragraphe du texte.
+    let pied = false;
     // Extraction d'images = fonctionnalité de mode avancé — flag ET mode avancé requis.
     const imagesActives = featureFlags.extraction_images_pdf === true
       && document.documentElement.classList.contains("avance");
@@ -554,6 +557,10 @@
       // http(s)/#/mailto). Ne jamais y passer une chaîne qui n'est pas sortie
       // de cette fonction.
       p.innerHTML = markdownEnLigne(paragraphe.join(" "));
+      if (pied) {
+        p.classList.add("lecture-pied");
+        pied = false;
+      }
       if (nonTraduit) {
         p.classList.add("non-traduit");
         p.title = "Laissé en langue d'origine : la traduction dérivait vers une autre langue";
@@ -567,6 +574,7 @@
       // Ligne de commentaire HTML (marques « <!-- conserver --> » d'un texte non traduit, marqueurs de
       // chapitre) : invisible, comme dans un vrai rendu Markdown. Elle ne coupe pas le paragraphe.
       if (/^\s*<!-- non-traduit -->\s*$/.test(ligne)) { viderParagraphe(); nonTraduit = true; continue; }
+      if (/^\s*<!-- pied -->\s*$/.test(ligne)) { viderParagraphe(); pied = true; continue; }
       if (/^\s*<!--.*-->\s*$/.test(ligne)) continue;
       const image = imagesActives ? ligne.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/) : null;
       const titre = ligne.match(/^(#{1,6})\s+(.*)/);

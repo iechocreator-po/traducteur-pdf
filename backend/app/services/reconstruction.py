@@ -678,6 +678,10 @@ def _blocs_traduits(corps: str) -> list[tuple[str, str]]:
     """Corps Markdown d'un chapitre traduit → [(type, texte)] ('titre' | 'encadre' | 'para')."""
     blocs = []
     for morceau in re.split(r"\n\s*\n", corps):
+        if scan_colonnes.MARQUE_PIED in morceau:     # pied de page : hors du fil (voir pieds_traduits)
+            texte = re.sub(r"<!--.*?-->", "", morceau, flags=re.S).strip()
+            blocs.append(("pied", " ".join(texte.split())))
+            continue
         signale = MARQUE_NON_TRADUIT in morceau
         morceau = re.sub(r"<!--.*?-->", "", morceau, flags=re.S).strip()
         if not morceau:
@@ -769,8 +773,8 @@ def repartir_par_page(dossier_pages: str, pages: list[int], md_traduit: str,
     plat = []   # (page, type, texte) dans l'ordre du document
     for n in pages:
         d = lire_json_tolerant(os.path.join(dossier_pages, f"page-{n:04d}.json"))
-        if isinstance(d, dict):
-            plat += [(n, k, t) for k, t in d.get("blocs", [])]
+        if isinstance(d, dict):     # les pieds de page ne sont pas dans le fil du texte (voir pieds_traduits)
+            plat += [(n, k, t) for k, t in d.get("blocs", []) if k != "pied"]
     if not plat:
         raise ReconstructionImpossible("Les pages du scan sont vides.")
     titres = [i for i, (_, k, _) in enumerate(plat) if k == "titre"]
@@ -800,7 +804,7 @@ def repartir_par_page(dossier_pages: str, pages: list[int], md_traduit: str,
         suivants = [a for e, a in zip(liste[rang + 1:], ancres[rang + 1:])
                     if a is not None and a > debut and e["niveau"] <= liste[rang]["niveau"]]
         fin = suivants[0] if suivants else len(plat)
-        traduits = chap["blocs"]
+        traduits = [b for b in chap["blocs"] if b[0] != "pied"]
         # Préambule : le texte placé AVANT le premier titre du document est rattaché au premier chapitre par
         # l'extraction. Il appartient aux pages qui précèdent ce titre ; réparti depuis le titre, il laissait ces pages
         # vides et faisait déborder la suite (Cycle I, section 2 : 5 pages blanches, 16 pages au lieu de 10).
@@ -824,6 +828,62 @@ def repartir_par_page(dossier_pages: str, pages: list[int], md_traduit: str,
                 par_page[pages_corps[j]].append((k, t))
                 j += 1
     return par_page
+
+
+def pieds_traduits(dossier_pages: str, pages: list[int], md_traduit: str) -> dict[int, list[str]]:
+    """
+    Pieds de page traduits, par page : le k-ième de la page va à la k-ième boîte de `pieds` du scan. Appariés dans
+    l'ordre du document, pied pour pied : si la traduction n'en a pas autant que le scan (Markdown d'avant les pieds
+    traduits, marque perdue), aucun n'est rendu en texte ; la reconstruction recopie alors l'image de l'original.
+    """
+    source = []     # page de chaque pied, dans l'ordre du document
+    for n in pages:
+        d = lire_json_tolerant(os.path.join(dossier_pages, f"page-{n:04d}.json"))
+        if isinstance(d, dict):
+            source += [n for k, _ in d.get("blocs", []) if k == "pied"]
+    traduits = [t for c in chapitres_traduits(md_traduit) for k, t in c["blocs"] if k == "pied"]
+    if not source or len(source) != len(traduits):
+        return {}
+    par_page: dict[int, list[str]] = {}
+    for n, t in zip(source, traduits):
+        par_page.setdefault(n, []).append(t)
+    return par_page
+
+
+def _dessiner_pied(page, rect, boite_lue, texte: str, ech: float, largeur_page: float,
+                   hauteur_lue: float | None = None) -> None:
+    """
+    Pied de page traduit dessiné à la place de l'original : même hauteur de lettre, calé du même côté (à gauche
+    pour un folio de page gauche, à droite pour une page droite, centré sinon). Plus long que l'original, il s'étend
+    vers le milieu de la page, puis rapetisse.
+    La taille vient de la boîte des mots LUS (`boite_lue`, pieds du scan), pas de `rect` : étendu à l'encre voisine
+    (_etendre_pied), `rect` englobe le gros folio en gras (31 px contre 11 px de texte, Cycle I chap. 4) et le pied
+    redessiné sortait presque trois fois trop gros (02/12/2026). `hauteur_lue` (px, commune au document) : la
+    boîte d'un pied qui porte un folio en gras est plus haute (14 px contre 11) ; mesurés un à un, les pieds de
+    droite sortaient plus gros que ceux de gauche.
+    """
+    import pymupdf
+
+    x0, y0, x1, y1 = (v * ech for v in rect)
+    if hauteur_lue:
+        hauteur = max(4.0, hauteur_lue * ech)
+    elif boite_lue:
+        hauteur = max(4.0, (boite_lue[3] - boite_lue[1]) * ech)
+    else:
+        hauteur = max(4.0, (y1 - y0) - 8 * ech)
+    taille = hauteur * 1.15     # boîte OCR ≈ du haut des capitales au bas des jambages : un peu moins d'un corps
+    cx = (x0 + x1) / 2
+    cote = "gauche" if cx < 0.4 * largeur_page else "droite" if cx > 0.6 * largeur_page else "centre"
+    dispo = (largeur_page / 2 - x0 - 6) if cote == "gauche" else (x1 - largeur_page / 2 - 6) if cote == "droite" \
+        else largeur_page * 0.6
+    dispo = max(dispo, x1 - x0)
+    while taille > 4 and pymupdf.get_text_length(texte, fontname="tiro", fontsize=taille) > dispo:
+        taille -= 0.25
+    longueur = pymupdf.get_text_length(texte, fontname="tiro", fontsize=taille)
+    x = x0 + 4 * ech if cote == "gauche" else x1 - 4 * ech - longueur if cote == "droite" else cx - longueur / 2
+    bas = boite_lue[3] * ech if boite_lue else y1 - 4 * ech
+    base = bas - 0.2 * taille      # ligne de base : bas des mots lus, moins la jambe des p et des g
+    page.insert_text((x, base), texte, fontname="tiro", fontsize=taille, color=(0.12, 0.1, 0.08))
 
 
 def _pages_des_blocs(corps: list[tuple[str, str]], source: list[tuple[int, str, str]]) -> list[int]:
@@ -1004,7 +1064,12 @@ def generer_pdf(chemin_traduit: str) -> dict:
     manifeste = preparer_geometrie(loc["pdf"], loc["dossier_illus"], loc["pages"], loc["double_page"],
                                    loc["dossier_pages"])
     with open(chemin_traduit, encoding="utf-8") as f:
-        par_page = repartir_par_page(loc["dossier_pages"], loc["pages"], f.read(), titres_source(loc["source_md"]))
+        md_traduit = f.read()
+    par_page = repartir_par_page(loc["dossier_pages"], loc["pages"], md_traduit, titres_source(loc["source_md"]))
+    pieds_tr = pieds_traduits(loc["dossier_pages"], loc["pages"], md_traduit)
+    # une seule hauteur de lettre pour tous les pieds : celle du texte courant (les boîtes basses, sans folio en gras)
+    hauteurs = sorted(b[3] - b[1] for n in loc["pages"] for b in manifeste["pages"][str(n)].get("pieds_scan") or [])
+    hauteur_pied = hauteurs[len(hauteurs) // 4] if hauteurs else None
 
     ech = 72 / scan_colonnes.DPI_RENDU * ECHELLE_SORTIE
     archive = pymupdf.Archive(loc["dossier_illus"])     # les pictogrammes y sont lus par leur nom
@@ -1022,10 +1087,20 @@ def generer_pdf(chemin_traduit: str) -> dict:
             page.insert_image(pymupdf.Rect(x0 * ech, y0 * ech, x1 * ech, y1 * ech),
                               filename=os.path.join(loc["dossier_illus"], ill["fichier"]))
             nb_illus += 1
-        for pied in info.get("pieds") or []:      # folio et titre courant du livre, tels quels
+        # folio et titre courant du livre : traduits et redessinés en texte ; sinon (traduction sans ses pieds),
+        # recopiés en image
+        textes = pieds_tr.get(n) or []
+        if len(textes) != len(info.get("pieds") or []):
+            textes = []
+        for k, pied in enumerate(info.get("pieds") or []):
             x0, y0, x1, y1 = pied["rect"]
-            page.insert_image(pymupdf.Rect(x0 * ech, y0 * ech, x1 * ech, y1 * ech),
-                              filename=os.path.join(loc["dossier_illus"], pied["fichier"]))
+            if textes:
+                lues = info.get("pieds_scan") or []
+                _dessiner_pied(page, pied["rect"], lues[k] if k < len(lues) else None, textes[k], ech, W,
+                               hauteur_pied)
+            else:
+                page.insert_image(pymupdf.Rect(x0 * ech, y0 * ech, x1 * ech, y1 * ech),
+                                  filename=os.path.join(loc["dossier_illus"], pied["fichier"]))
         blocs = par_page.get(n) or []
         if not blocs:
             continue

@@ -59,7 +59,7 @@ ECHELLE_OCR = 3            # agrandissement avant Tesseract (mesuré : ×3 suffi
 CONFIANCE_MIN_LIGNE = 55   # sous ce seuil, la ligne est du bruit (illustration, ombre de reliure)
 CONFIANCE_MIN_ZONE = 40    # dans une zone déclarée texte par l'utilisateur (voir ocr_lignes)
 CONFIANCE_MIN_TITRE = 70   # idem pour une bande de titre (voir ocr_titre)
-VERSION_ALGO = 15           # à incrémenter quand un résultat de page n'est plus valable (invalide le cache)
+VERSION_ALGO = 16           # à incrémenter quand un résultat de page n'est plus valable (invalide le cache)
 # Redressement (voir estimer_inclinaison). Mesuré sur les 23 pages du Cycle I : les scans à plat restent sous 1°
 # (bruit de mesure ±0,7°), la double page photographiée de biais (section 2, p. 8) est à -4,2° / -5,1°. Sous 1°, on
 # ne touche pas l'image : une rotation déplacerait les réglages déjà posés à la main pour un gain nul.
@@ -86,7 +86,10 @@ HAUTEUR_MIN_ENCADRE = 18
 # keyword “Labyrinth X” instructs you to », p. 2) et les encadrés d'une ligne étaient jetés sans être lus.
 HAUTEUR_MIN_SEGMENT = 12
 DEBORD_ENCADRE = 3      # px lus au-delà d'un encadré détecté (le fond lissé le rogne d'autant)
-PART_MAX_ENCADRE = 0.95        # au-delà, la colonne n'a pas d'encadré : son papier est blanc (Cycle I : vrais encadrés jusqu'à 81 %, page blanche 100 %)
+SEUIL_ENCADRE = 248            # fond d'un encadré blanc (85ᵉ centile de la ligne) ; papier ≈ 231
+SEUIL_MIN_ENCADRE = 242        # jamais plus bas : un papier clair taché passerait pour un encadré
+CONTRASTE_ENCADRE = 12         # un encadré teinté se lit dès qu'il dépasse le papier de la colonne d'autant
+PART_MAX_ENCADRE = 0.95       # au-delà, la colonne n'a pas d'encadré : son papier est blanc (Cycle I : vrais encadrés jusqu'à 81 %, page blanche 100 %)
 # Encre clairsemée (numéros d'une table des matières) : invisible au 70ᵉ centile, visible au 85ᵉ.
 CENTILE_ENCRE_CLAIRSEMEE = 85
 LARGEUR_MIN_CLAIRSEMEE = 40    # px ; en dessous, c'est un trait ou une ombre
@@ -107,6 +110,9 @@ NB_MAX_ZONES = 60
 # Un texte à ne pas traduire est écrit entre ces deux lignes dans le Markdown nettoyé : translator les masque
 # (le modèle ne voit jamais ce texte) et le lecteur de la Bibliothèque n'affiche pas les commentaires.
 MARQUE_CONSERVER = ("<!-- conserver -->", "<!-- /conserver -->")
+# Pied de page (titre courant + folio) : traduit comme le reste, mais hors du fil du texte. La reconstruction le
+# dessine à la place de l'original ; la lecture l'affiche en repère de page discret, la synthèse vocale le saute.
+MARQUE_PIED = "<!-- pied -->"
 TRAVAILLEURS_PAR_DEFAUT = 3
 MARQUEUR_ICONE = "⟦icône⟧"
 # Pictogramme situé : « ⟦icône:page.n⟧ ». La page lue (traiter_page avec `numero`) range la boîte de chaque
@@ -312,7 +318,13 @@ def decouper_segments(gris_colonne) -> list[tuple[str, int, int]]:
     """
     np = _numpy()
     fond = _lisser(np.percentile(gris_colonne, 85, axis=1), 5)
-    boite = fond >= 248
+    # Encadré à peine teinté sur papier sombre : le tableau « The Catch » (Cycle I chap. 4 p. 19, fond ≈ 247-249 sur
+    # papier ≈ 231) oscillait autour de 248 ; ses rangées 7–8 à Ω tombaient sous le seuil et étaient lues comme du
+    # texte courant (« 910? », « 9 Sowing and Reaping » pris pour un titre, 02/12/2026). Seuil abaissé seulement
+    # quand le papier de la colonne est nettement plus sombre (contraste ≥ CONTRASTE_ENCADRE).
+    papier = float(np.percentile(fond, 20)) if len(fond) else 255.0
+    seuil = max(SEUIL_MIN_ENCADRE, min(SEUIL_ENCADRE, papier + CONTRASTE_ENCADRE))
+    boite = fond >= seuil
     if len(boite) and boite.mean() > PART_MAX_ENCADRE:
         boite = np.zeros_like(boite)
     sortie, y = [], 0
@@ -610,7 +622,8 @@ def est_pied_de_page(texte: str, y_abs: float, hauteur_page: int) -> bool:
 
 def lignes_vers_blocs(lignes: list[dict], largeur_col: float, hauteur_page: int,
                       filtrer: bool = True, icones: dict | None = None,
-                      corps_defaut: float | None = None, pieds: list | None = None) -> list[tuple[str, str]]:
+                      corps_defaut: float | None = None, pieds: list | None = None,
+                      textes_pieds: list | None = None) -> list[tuple[str, str]]:
     """Lignes → paragraphes. Nouveau paragraphe sur retrait ou sur ligne courte finissant
     une phrase ; les mots coupés en fin de ligne sont recollés.
     filtrer=False (zone dessinée à la main) : rien n'est jeté, ni paragraphe court ni ligne prise pour un pied de
@@ -646,11 +659,14 @@ def lignes_vers_blocs(lignes: list[dict], largeur_col: float, hauteur_page: int,
                 continue
         txt = texte_ligne(L, icones)
         if txt and filtrer and est_pied_de_page(txt, L["haut"], hauteur_page):
-            # pas traduit, mais recopié à sa place par la reconstruction (folio « 4 What is this book? »)
+            # hors du fil du texte ; redessiné à sa place par la reconstruction (folio « 4 What is this book? »),
+            # traduit (`textes_pieds`, même rang que sa boîte dans `pieds`)
             boites = [m["boite"] for m in L["mots"] if "boite" in m]
             if pieds is not None and boites:
                 pieds.append([min(b[0] for b in boites), min(b[1] for b in boites),
                               max(b[2] for b in boites), max(b[3] for b in boites)])
+                if textes_pieds is not None:
+                    textes_pieds.append(txt)
             continue
         if not txt:
             continue
@@ -814,6 +830,8 @@ def blocs_vers_markdown(blocs: list[tuple[str, str]]) -> str:
             md.append(f"**{t}**\n")
         elif k == "tirage":
             md.append(t + "\n")
+        elif k == "pied":
+            md.append(f"{MARQUE_PIED}\n{t}\n")
         else:
             md.append(t + "\n")
     return "\n".join(md)
@@ -861,6 +879,299 @@ def _segments_lus(gris, a: int, b: int, retirees: list | None):
         if genre == "encadre" and _retiree([a, y0, b, y1], retirees):
             genre = "texte"
         yield genre, y0, y1
+
+
+PART_MIN_FILET = 0.6        # part de la largeur d'une ligne de pixels sombres (< 215) : un filet de tableau
+EPAISSEUR_MAX_FILET = 3     # px ; plus épais, c'est une ligne de texte gras (0,5 à 0,6 sur 6 px, Cycle I sect. 5 p. 6)
+
+
+def _trait_fin(part, a: int, b: int) -> bool:
+    """Les lignes [a, b) forment un trait fin : au plus EPAISSEUR_MAX_FILET px, papier clair juste au-dessus et
+    au-dessous (une ligne de texte dense passe la part d'encre, mais sur toute la hauteur de ses lettres)."""
+    if b - a > EPAISSEUR_MAX_FILET:
+        return False
+    avant = part[a - 2] if a >= 2 else 0.0
+    apres = part[b + 1] if b + 1 < len(part) else 0.0
+    return avant < 0.3 and apres < 0.3
+
+
+def _lire_encadre(image_lue, x0: int, x1: int, haut: int, bas: int, langue: str) -> list[dict]:
+    """Lignes OCR d'un encadré. Un petit encadré d'une ligne écarté par la confiance (rangée de tableau : « 3-4 » lu
+    « go » à 0 %, case à cocher à 49 %) est relu avec les seuils d'une zone."""
+    lignes = _ancrer(ocr_lignes(image_lue.crop((x0, haut, x1, bas)), langue, y_decalage=haut), x0)
+    if not lignes and bas - haut <= HAUTEUR_MAX_RANGEE:
+        lignes = _ancrer(ocr_lignes(image_lue.crop((x0, haut, x1, bas)), langue, y_decalage=haut, zone=True), x0)
+    return lignes
+
+
+def _rangees_aux_filets(gris, image_lue, a: int, b: int, y0: int, y1: int, h: int, langue: str) -> list | None:
+    """
+    Encadré coupé à ses filets (voir _couper_aux_filets) et lu rangée par rangée → [(haut, lignes)], SEULEMENT si
+    chaque rangée lue est une rangée de tirage. Sinon None : l'encadré est lu d'un bloc. Une liste à filets qui n'est
+    pas un tableau de tirage (« Scroll 13914152012118 », Cycle I sect. 5 p. 4) perdait ses rangées, une à une
+    écartées comme du bruit (un seul vrai mot chacune).
+    """
+    morceaux = _couper_aux_filets(gris[y0:y1, a:b])
+    if len(morceaux) < 2:
+        return None
+    sortie = []
+    for p, q in morceaux:
+        haut, bas = max(0, y0 + p - DEBORD_ENCADRE), min(h, y0 + q + DEBORD_ENCADRE)
+        lignes = _lire_encadre(image_lue, a + 4, b - 4, haut, bas, langue)
+        if not lignes or any(_rangee(L, image_lue, langue) is None for L in lignes):
+            return None
+        sortie.append((y0 + p, lignes))
+    return sortie
+
+
+def _couper_aux_filets(gris_encadre) -> list[tuple[int, int]]:
+    """
+    Encadré coupé aux filets horizontaux qui le traversent, quand chaque morceau a la hauteur d'une rangée (voir
+    HAUTEUR_MAX_RANGEE) : un tableau sur un seul fond teinté (« The Catch », Cycle I chap. 4 p. 19) devient une
+    rangée par encadré, comme les tableaux d'une boîte par rangée. Lu d'un bloc, Tesseract mêlait deux rangées
+    (« 6 A. Light in the Dark ie 8 Beachhead »). Sans filet, ou avec un morceau plus haut qu'une rangée (encadré de
+    texte), l'encadré reste entier.
+    """
+    h = len(gris_encadre)
+    part = (gris_encadre < 215).mean(axis=1)
+    bornes = [(a, b) for a, b in plages(part >= PART_MIN_FILET, 1) if _trait_fin(part, a, b)]
+    if not bornes:
+        return [(0, h)]
+    morceaux, y = [], 0
+    for a, b in bornes:
+        if a > y:
+            morceaux.append((y, a))
+        y = b
+    if y < h:
+        morceaux.append((y, h))
+    morceaux = [(p, q) for p, q in morceaux if q - p >= HAUTEUR_MIN_SEGMENT]
+    if len(morceaux) < 2 or any(q - p > HAUTEUR_MAX_RANGEE for p, q in morceaux):
+        return [(0, h)]
+    return morceaux
+
+
+# ── En-tête de rubrique ──────────────────────────────────────────────────────
+# « α  The Catch ⊡ | Heritage » (Cycle I chap. 4, 02/12/2026) : grosse clé du tableau de tirage, filet horizontal
+# au-dessus du titre, pictogramme, barre verticale, catégorie en italique. Lue comme une ligne de texte, la clé α
+# devenait « CX », le pictogramme « GE_ » ou disparaissait dans le mot voisin (« CatchGE_ »), la barre « I ». La
+# géométrie (filet + barre) la reconnaît ; chaque partie est lue à part : clé (comme une clé de tirage), titre,
+# pictogramme (recopié en image), catégorie.
+PART_MIN_FILET_RUBRIQUE = 0.5   # longueur du filet / largeur de la colonne
+RETRAIT_MIN_RUBRIQUE = 0.08     # le filet commence après la clé : jamais au bord gauche de la colonne
+HAUTEUR_MIN_BARRE = 20          # px de barre verticale sous le filet
+HAUTEUR_MAX_BARRE = 60
+LONGUEUR_MIN_RESTE_FILET = 25   # px : course d'encre horizontale plus longue qu'aucune lettre (reste de filet)
+# clés lues autrement qu'en tableau (la clé d'en-tête est plus grosse) ; complètent CLES_LETTRES
+CLES_RUBRIQUE = {"CX": "α", "Cx": "α", "cx": "α", "ct": "α", "(X": "α", "OQ": "Ω", "QO": "Ω"}
+
+
+def detecter_rubriques(gris, a: int, b: int) -> list[dict]:
+    """En-têtes de rubrique d'une colonne : [{y0, y1, filet (x0, x1), barre}] en coordonnées de la page."""
+    np = _numpy()
+    largeur = b - a
+    col = gris[:, a:b]
+    sombre = col < 170
+    # filet légèrement penché : réunion de 3 lignes de pixels, petits trous comblés
+    union = sombre[:-2] | sombre[1:-1] | sombre[2:]
+    sortie, y = [], 0
+    while y < len(union):
+        rangee = union[y]
+        if rangee.mean() < PART_MIN_FILET_RUBRIQUE * 0.9:
+            y += 1
+            continue
+        runs = plages(_lisser(rangee.astype(float), 7) > 0.5, int(PART_MIN_FILET_RUBRIQUE * largeur))
+        run = max(runs, key=lambda r: r[1] - r[0], default=None)
+        if run is None or run[0] < RETRAIT_MIN_RUBRIQUE * largeur or run[1] < largeur * 0.88:
+            y += 1
+            continue
+        x0, x1 = run
+        # un trait fin : papier clair juste au-dessus et au-dessous (des lignes de texte identiques empilées passent
+        # la longueur, pas la finesse)
+        if (y >= 3 and sombre[y - 3, x0:x1].mean() >= 0.3) or (y + 5 < len(sombre) and sombre[y + 5, x0:x1].mean() >= 0.3):
+            y += 1
+            continue
+        # barre verticale fine qui descend du filet, dans la moitié droite du filet
+        bas_barre, barre = None, None
+        for x in range(x0 + (x1 - x0) // 3, x1 - 4):
+            colonne = col[y + 2:y + 2 + HAUTEUR_MAX_BARRE, x] < 200
+            n = 0
+            while n < len(colonne) and colonne[n]:
+                n += 1
+            if n < HAUTEUR_MIN_BARRE or (bas_barre is not None and n <= bas_barre - y - 2):
+                continue
+            cotes = [col[y + 2:y + 2 + n, xc] < 200 for xc in (x - 3, x + 3) if 0 <= xc < largeur]
+            if any(c.mean() >= 0.5 for c in cotes):     # trop large pour une barre : une lettre, un aplat
+                continue
+            bas_barre, barre = y + 2 + n, a + x
+        if barre is None:
+            y += 1
+            continue
+        sortie.append(dict(y0=max(0, y - 4), y1=min(len(gris), bas_barre + 4), filet=(a + x0, a + x1), barre=barre))
+        y = bas_barre + 4
+    return sortie
+
+
+def _hors_bandes(segments, bandes: list[tuple[int, int]]):
+    """Segments (genre, y0, y1) privés des bandes [y0, y1) : un segment qui en contient une est coupé en deux, pour
+    que le texte d'après la bande vienne APRÈS elle dans l'ordre de lecture (clé = haut du morceau)."""
+    for genre, y0, y1 in segments:
+        morceaux = [(y0, y1)]
+        for p, q in bandes:
+            morceaux = [m for s, e in morceaux for m in ((s, min(e, p)), (max(s, q), e)) if m[1] > m[0]]
+        for s, e in morceaux:
+            yield genre, s, e
+
+
+def _mots_tsv(image, psm: int, langue: str) -> list[dict]:
+    """Mots d'un recadrage (une ligne), en pixels du recadrage : {txt, c, x0, x1, y0, y1}."""
+    mots = []
+    for ligne in _tesseract(image, psm, langue, tsv=True).splitlines()[1:]:
+        f = ligne.split("\t")
+        if len(f) >= 12 and f[11].strip():
+            x, y = int(f[6]) // ECHELLE_OCR, int(f[7]) // ECHELLE_OCR
+            w, h = int(f[8]) // ECHELLE_OCR, int(f[9]) // ECHELLE_OCR
+            mots.append(dict(txt=f[11], c=float(f[10]), x0=x, x1=x + max(1, w), y0=y, y1=y + max(1, h)))
+    return mots
+
+
+def _cle_rubrique(image, langue: str) -> str | None:
+    """Clé d'une rubrique (« α », « 2–3 », « Ω ») ; None si illisible (jamais une clé inventée). Lue en ligne (psm 7)
+    puis en mot (psm 8) : la ligne lit « 2-3 » que le mot lit « 25 », le mot lit « CX » (α) que la ligne ne lit pas."""
+    cles = {**CLES_LETTRES, **CLES_RUBRIQUE}
+    try:
+        for psm in (7, 8):
+            t = re.sub(r"\s", "", " ".join(m["txt"] for m in _mots_tsv(image, psm, langue))).strip(".,;:'’‘_")
+            if t in cles:
+                return cles[t]
+            t = re.sub(r"[—–]", "-", t)
+            if _RE_CLE_TIRAGE.match(t):
+                return t.replace("-", "–")
+        relu = _tesseract(image, 7, langue, options=["-c", "tessedit_char_whitelist=0123456789-"]).strip()
+        relu = re.sub(r"\s", "", relu)
+        return relu.replace("-", "–") if _RE_CLE_TIRAGE.match(relu) else None
+    except ScanColonnesEchec:
+        return None
+
+
+def _boite_encre(encre, x0: int, x1: int) -> tuple[int, int, int, int] | None:
+    """Boîte de l'encre (masque booléen) de encre[:, x0:x1], en coordonnées du masque ; None s'il n'y en a pas."""
+    np = _numpy()
+    zone = encre[:, max(0, x0):max(0, x1)]
+    xs, ys = np.nonzero(zone.any(axis=0))[0], np.nonzero(zone.any(axis=1))[0]
+    if not len(xs):
+        return None
+    return x0 + int(xs[0]), int(ys[0]), x0 + int(xs[-1]) + 1, int(ys[-1]) + 1
+
+
+def _caracteres(image, langue: str) -> list[dict]:
+    """Caractères d'une ligne avec leur boîte (« makebox » de Tesseract), en pixels du recadrage : {c, x0, x1, h}."""
+    try:
+        sortie = _tesseract(image, 7, langue, options=["makebox"])
+    except ScanColonnesEchec:
+        return []
+    car = []
+    for ligne in sortie.splitlines():
+        f = ligne.split(" ")
+        if len(f) >= 5 and len(f[0]) == 1:
+            car.append(dict(c=f[0], x0=int(f[1]) // ECHELLE_OCR, x1=int(f[3]) // ECHELLE_OCR,
+                            h=(int(f[4]) - int(f[2])) // ECHELLE_OCR))
+    return car
+
+
+def lire_rubrique(image_lue, gris, rub: dict, a: int, b: int, langue: str, icones: dict | None) -> str | None:
+    """
+    Texte d'un en-tête de rubrique : « α The Catch ⟦icône:p.k⟧ | Heritage ». None si le titre est illisible (la bande
+    est alors lue comme du texte ordinaire).
+    Clé + titre sont lus d'une seule ligne : le filet ne dit pas où commence le titre (il passe parfois au-dessus de
+    la clé). La clé, ce sont les caractères de tête nettement plus hauts que ceux du titre (boîtes de caractères de
+    Tesseract ; celles des mots étaient trop bruitées), relus à part comme une clé de tirage. Le pictogramme suit le
+    titre : l'OCR le colle au mot (« CatchGE_ », « MinosGE~ »), le lit à part (« GE_ ») ou l'avale (« Catch » lu sur
+    la largeur du mot ET du pictogramme) ; c'est donc l'encre qui suit la dernière lettre du titre, jusqu'à la barre.
+    """
+    np = _numpy()
+    y0, y1, barre = rub["y0"], rub["y1"], rub["barre"]
+    # entre les deux filets : lus avec le texte, ils faisaient perdre des mots entiers à Tesseract (« Minotaurites »)
+    ya, yb = y0 + 6, y1 - 6
+    bande = image_lue.crop((a, ya, barre - 3, yb))
+    encre = gris[ya:yb] < 150
+    # reste d'un filet penché (longue course d'encre horizontale) : effacé, sinon il relie titre et pictogramme
+    for r in range(len(encre)):
+        if any(q - p >= LONGUEUR_MIN_RESTE_FILET for p, q in plages(encre[r, a:barre], 1)):
+            encre[r] = False
+    try:
+        mots = _mots_tsv(bande, 7, langue)
+        cat = " ".join(m["txt"] for m in _mots_tsv(image_lue.crop((barre + 3, ya, b, yb)), 7, langue))
+    except ScanColonnesEchec:
+        return None
+    cat = re.sub(r"^[^A-Za-z]+|[^A-Za-z]+$", "", cat)
+    car = _caracteres(bande, langue)
+    if not car:
+        return None
+    h_med = st.median(c["h"] for c in car)
+    n_cle = 0       # la clé : caractères de tête hauts (tiret compris entre deux chiffres : « 2–3 »)
+    while n_cle < len(car) and (car[n_cle]["h"] > 1.3 * h_med
+                                or (car[n_cle]["c"] in "-–—" and n_cle and n_cle + 1 < len(car)
+                                    and car[n_cle + 1]["h"] > 1.3 * h_med)):
+        n_cle += 1
+    fin_cle = car[n_cle - 1]["x1"] if n_cle else None
+    # le titre : les mots qui commencent après la clé
+    corps = [m for m in mots if fin_cle is None or m["x0"] >= fin_cle - 1]
+    # mots de queue sans lettre minuscule (« GE_ », « GE~ », « | ») : le pictogramme ou la barre, pas le titre
+    while corps and not re.search(r"[a-z]", corps[-1]["txt"]):
+        corps.pop()
+    if not corps or not any(re.search(r"[a-z]{2}", m["txt"]) for m in corps):
+        return None
+    dernier = corps[-1]
+    colle = re.match(r"^(.*[a-z’'])[A-Z]{1,3}[^A-Za-z0-9]{0,2}$", dernier["txt"])
+    propre = colle.group(1) if colle else re.sub(r"[^A-Za-z’'\-]+$", "", dernier["txt"])
+    titre = re.sub(r"^[‘’'\"“”]+", "", " ".join([m["txt"] for m in corps[:-1]] + [propre]).strip())
+
+    def image_de(boite) -> str:
+        """Partie recopiée en image (pictogramme, ou clé illisible) : un pictogramme situé."""
+        if icones is None or not icones.get("page"):
+            return MARQUEUR_ICONE
+        x0, yh, x1, yl = boite
+        icones["boites"].append([x0 - 1, ya + yh - 1, x1 + 1, ya + yl + 1])
+        return f"⟦icône:{icones['page']}.{len(icones['boites'])}⟧"
+
+    # clé : relue sur son encre ; illisible, elle est recopiée telle quelle plutôt que devinée
+    cle = ""
+    boite_cle = _boite_encre(encre, a, a + fin_cle + 1) if fin_cle else None
+    if boite_cle:
+        kx0, ky0, kx1, ky1 = boite_cle
+        cle = _cle_rubrique(image_lue.crop((kx0 - 3, ya + ky0 - 3, kx1 + 3, ya + ky1 + 3)), langue) \
+            or image_de(boite_cle)
+    # pictogramme : l'encre qui suit la dernière lettre du titre (sa dernière occurrence dans les caractères lus)
+    chaine = "".join(c["c"] for c in car)
+    cible = propre.replace(" ", "")
+    i = chaine.rfind(cible) if cible else -1
+    colonnes = encre.any(axis=0)
+    if i >= 0:
+        # Boîte de la dernière lettre, bornée par la suivante (le « l » de « Bull » chevauche le pictogramme) et par
+        # une largeur de lettre plausible (le « h » de « Catch » était lu sur 34 px, pictogramme compris).
+        j = i + len(cible) - 1
+        largeur = st.median(c["x1"] - c["x0"] for c in car)
+        fin = min(car[j]["x1"], car[j]["x0"] + int(1.3 * largeur) + 1)
+        if j + 1 < len(car):
+            fin = min(fin, max(car[j]["x0"] + 1, car[j + 1]["x0"]))
+        x = a + fin
+        # le blanc entre la lettre et le pictogramme, s'il est tout près : c'est là que commence le pictogramme
+        blancs = [c for c in range(x - 4, x + 5) if a <= c < barre - 3 and not colonnes[c]]
+        if blancs:
+            x = min(blancs, key=lambda c: abs(c - x)) + 1
+    else:       # caractères lus autrement que les mots : fin estimée par la largeur moyenne d'une lettre
+        surs = [m for m in corps if m["c"] >= 80 and len(m["txt"]) >= 2]
+        largeur_lettre = (sum(m["x1"] - m["x0"] for m in surs) / sum(len(m["txt"]) for m in surs)) if surs \
+            else (dernier["x1"] - dernier["x0"]) / max(1, len(dernier["txt"]))
+        x = a + min(dernier["x1"], dernier["x0"] + int(round(len(propre) * largeur_lettre)))
+        while x < barre - 3 and colonnes[x]:       # fin de la lettre entamée
+            x += 1
+    picto = ""
+    boite = _boite_encre(encre, x, barre - 3)
+    if boite and boite[2] - boite[0] >= 0.6 * h_med:     # plus étroit : une poussière, un point
+        picto = image_de(boite)
+    texte = " ".join(m for m in (cle, titre, picto) if m)
+    return f"{texte} | {cat}" if cat else texte
 
 
 def _bandes_retenues(gris_segment, a: int, b: int, y0: int, retirees: list | None) -> list[tuple[int, int]]:
@@ -956,7 +1267,13 @@ def traiter_page(image, langue: str = "eng", double_page: bool | None = None, re
     for mi, moitie in enumerate(mise["moities"]):
         avert += moitie["alertes"]
         for ci, (a, b) in enumerate(moitie["colonnes"]):
-            for genre, y0, y1 in _segments_lus(gris, a, b, retirees):
+            bandes = []     # en-têtes de rubrique lus : retirés du texte de la colonne (voir detecter_rubriques)
+            for rub in detecter_rubriques(gris, a, b):
+                texte = lire_rubrique(image_lue, gris, rub, a, b, langue, icones)
+                if texte:
+                    blocs.append(((mi, ci, rub["y0"]), "intertitre", texte))
+                    bandes.append((rub["y0"], rub["y1"]))
+            for genre, y0, y1 in _hors_bandes(_segments_lus(gris, a, b, retirees), bandes):
                 if y1 - y0 < HAUTEUR_MIN_SEGMENT:
                     continue
                 sous = (_decouper_titres(gris[y0:y1, a:b], image_lue.crop((a, y0, b, y1)), langue, (a, y0), retirees)
@@ -971,16 +1288,16 @@ def traiter_page(image, langue: str = "eng", double_page: bool | None = None, re
                     marge = 4 if sk == "encadre" else 0   # évite les coins arrondis du cadre
                     if s1 - s0 < 8:
                         continue
+                    if sk == "encadre":
+                        rangees = _rangees_aux_filets(gris, image_lue, a, b, y0 + s0, y0 + s1, h, langue)
+                        if rangees:
+                            lus += [((mi, ci, yr), "encadre", lignes, b - a) for yr, lignes in rangees]
+                            continue
                     # verticalement, un encadré est lu un peu AU-DELÀ de ses bords détectés (voir DEBORD_ENCADRE)
                     haut = max(0, y0 + s0 - DEBORD_ENCADRE) if sk == "encadre" else y0 + s0
                     bas = min(h, y0 + s1 + DEBORD_ENCADRE) if sk == "encadre" else y0 + s1
-                    lignes = _ancrer(ocr_lignes(image_lue.crop((a + marge, haut, b - marge, bas)),
-                                                langue, y_decalage=haut), a + marge)
-                    if not lignes and sk == "encadre" and bas - haut <= HAUTEUR_MAX_RANGEE:
-                        # petit encadré d'une ligne écarté par la confiance (rangée de tableau : « 3-4 » lu « go » à
-                        # 0 %, case à cocher à 49 %) : relu avec les seuils d'une zone
-                        lignes = _ancrer(ocr_lignes(image_lue.crop((a + marge, haut, b - marge, bas)),
-                                                    langue, y_decalage=haut, zone=True), a + marge)
+                    lignes = (_lire_encadre(image_lue, a + marge, b - marge, haut, bas, langue) if sk == "encadre"
+                              else _ancrer(ocr_lignes(image_lue.crop((a, haut, b, bas)), langue, y_decalage=haut), a))
                     if lignes:
                         lus.append((cle, sk, lignes, b - a))
     lus = _regrouper_tirages(lus, image_lue, langue)
@@ -989,16 +1306,21 @@ def traiter_page(image, langue: str = "eng", double_page: bool | None = None, re
     medianes = [st.median(m["h"] for m in L["mots"]) for _, _, lignes, _ in lus for L in lignes if L["mots"]]
     corps_page = st.median(medianes) if len(medianes) >= 3 else None
     pieds: list = []
+    textes_pieds: list = []
     for cle, sk, lignes, largeur in lus:
         if sk == "tirage":
             blocs.append((cle, "tirage", _texte_tirage(lignes, icones)))
             continue
-        for k, t in lignes_vers_blocs(lignes, largeur, h, icones=icones, corps_defaut=corps_page, pieds=pieds):
+        for k, t in lignes_vers_blocs(lignes, largeur, h, icones=icones, corps_defaut=corps_page, pieds=pieds,
+                                      textes_pieds=textes_pieds):
             # lignes_vers_blocs renvoie des 'para' (et numéros, intertitres) ; dans un encadré, 'para' → 'encadre'
             blocs.append((cle, "encadre" if sk == "encadre" and k == "para" else k, t))
     for z in zones:
         blocs += [(_cle_zone(mise, z["rect"]), k, t) for k, t in _lire_zone(image, z, langue, h, avert, icones)]
     blocs.sort(key=lambda b: b[0])      # tri stable : sans zone, l'ordre est celui de la boucle
+    # pieds en fin de page, dans l'ordre de leurs boîtes : la reconstruction apparie le k-ième pied traduit de la
+    # page à la k-ième boîte (voir reconstruction.pieds_traduits)
+    blocs += [(None, "pied", t) for t in textes_pieds]
     return {"blocs": [(k, t) for _, k, t in blocs], "avertissements": avert,
             "icones": icones["boites"] if icones else [], "pieds": pieds}
 
@@ -1020,8 +1342,11 @@ CLES_LETTRES = {"a": "α", "α": "α", "@": "α", "Q": "Ω", "O": "Ω", "Ω": "�
 def _cellules(L: dict) -> list[list[dict]]:
     """Mots d'une ligne groupés en cellules (blanc de plus de ECART_CELLULE hauteurs de lettre entre deux mots)."""
     mots = sorted(L["mots"], key=lambda m: m["l"])
-    # hauteur d'une lettre du libellé : le quartile bas, la clé et la case étant plus hautes que le texte
-    h = sorted(m["h"] for m in mots)[len(mots) // 4] or 1
+    # hauteur d'une lettre du libellé : celle de ses vrais mots (3 lettres et plus), sinon le quartile bas, la clé et
+    # la case étant plus hautes que le texte. Le quartile seul tombait sur la clé quand elle est lue en deux
+    # morceaux (« j= 8 Beachhead ») : le blanc avant le libellé ne comptait plus.
+    mots_libelle = [m["h"] for m in mots if len(re.sub(r"[^A-Za-z]", "", m["txt"])) >= 3]
+    h = (min(mots_libelle) if mots_libelle else sorted(m["h"] for m in mots)[len(mots) // 4]) or 1
     cellules = [[mots[0]]]
     for a, b in zip(mots, mots[1:]):
         if b["l"] - (a["l"] + a["w"]) > ECART_CELLULE * h:
@@ -1049,17 +1374,29 @@ def _cle_lue(mot: dict, image, langue: str) -> str | None:
 
 
 def _rangee(L: dict, image, langue: str) -> dict | None:
-    """Ligne → {cle, mots du libellé, case} si c'est une rangée de tirage, sinon None."""
-    cellules = _cellules(L)
-    if not 2 <= len(cellules) <= 3 or len(cellules[0]) != 1:
+    """Ligne → {cle, mots du libellé, case} si c'est une rangée de tirage, sinon None.
+    Une poussière lue comme un mot (« _ » entre « 9-10 » et son libellé) est ignorée ; une clé lue en deux morceaux
+    (« j= 8 » pour « 7–8 ») est relue d'un bloc (voir _cle_lue)."""
+    mots = [m for m in L["mots"] if re.sub(r"[^A-Za-z0-9α-ωΑ-Ω@☐]", "", m["txt"])]
+    if not mots:
         return None
-    cle = _cle_lue(cellules[0][0], image, langue)
+    cellules = _cellules(dict(L, mots=mots))
+    if not 2 <= len(cellules) <= 3 or len(cellules[0]) > 2:
+        return None
+    tete = cellules[0]
+    if len(tete) == 2:
+        if not all("boite" in m for m in tete):
+            return None
+        bs = [m["boite"] for m in tete]
+        tete = [dict(tete[0], txt="".join(m["txt"] for m in tete),
+                     boite=[min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)])]
+    cle = _cle_lue(tete[0], image, langue)
     if cle is None:
         return None
     libelle, case = cellules[1], False
     if len(cellules) == 3:
-        if len(cellules[2]) > 1:
-            return None
+        if len(cellules[2]) > 2 or any(len(m["txt"]) > 2 for m in cellules[2][1:]):
+            return None     # une case lue en deux bouts (« E ] ») reste une case ; trois mots, non
         case = True     # seule à droite, après un grand blanc : la case (lue « 8 », « S », « ea », « @ »)
     elif len(libelle) > 1:
         dernier = libelle[-1]
@@ -1069,19 +1406,21 @@ def _rangee(L: dict, image, langue: str) -> dict | None:
 
 
 def _regrouper_tirages(lus: list, image, langue: str) -> list:
-    """Suites d'au moins RANGEES_MIN_TIRAGE encadrés d'une ligne, dans la même colonne, qui sont des rangées de
-    tirage → une entrée « tirage » (lignes = rangées). Le reste est rendu tel quel."""
+    """Suites d'au moins RANGEES_MIN_TIRAGE rangées de tirage, dans la même colonne → une entrée « tirage »
+    (lignes = rangées). Le reste est rendu tel quel. Un encadré peut porter une rangée (une boîte par rangée) ou
+    plusieurs (tableau d'un seul fond teinté, rangées séparées par des filets : « The Catch », Cycle I chap. 4) ;
+    il n'en fait partie que si TOUTES ses lignes sont des rangées."""
     sortie, i = [], 0
     while i < len(lus):
         j, rangees = i, []
         while j < len(lus):
             cle, sk, lignes, _ = lus[j]
-            if sk != "encadre" or len(lignes) != 1 or (rangees and cle[:2] != lus[i][0][:2]):
+            if sk != "encadre" or (rangees and cle[:2] != lus[i][0][:2]):
                 break
-            r = _rangee(lignes[0], image, langue)
-            if r is None:
+            rs = [_rangee(L, image, langue) for L in lignes]
+            if not rs or any(r is None for r in rs):
                 break
-            rangees.append(r)
+            rangees += rs
             j += 1
         if len(rangees) >= RANGEES_MIN_TIRAGE:
             sortie.append((lus[i][0], "tirage", rangees, lus[i][3]))

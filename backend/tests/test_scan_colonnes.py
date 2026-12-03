@@ -277,7 +277,7 @@ def test_pdf_a_trois_colonnes_dans_le_bon_ordre(tmp_path):
         res = S.traiter_page(S.rendre_page(doc, 1), "eng", double_page=False)
     finally:
         doc.close()
-    texte = " ".join(t for _, t in res["blocs"])
+    texte = " ".join(t for k, t in res["blocs"] if k != "pied")     # pieds de page : hors du fil du texte
     # l'ordre colonne par colonne : tout Alpha avant tout Bravo avant tout Charlie
     assert 0 <= texte.find("Alpha") < texte.find("Bravo") < texte.find("Charlie")
     assert texte.rfind("Alpha") < texte.find("Bravo")
@@ -859,3 +859,124 @@ def test_zone_texte_dessinee_en_bas_de_page_n_est_pas_jetee(monkeypatch):
                          "eng", 2000, avert)
     assert blocs and blocs[0][0] == "para" and "note" in blocs[0][1]
     assert avert == []
+
+
+# ── Cycle I chap. 4 p. 19 (02/12/2026) : tableau teinté, en-têtes de rubrique, pieds de page ─────────────────────────
+
+def test_encadre_teinte_sur_papier_sombre_est_un_encadre():
+    """Le tableau « The Catch » (fond ≈ 247 sur papier ≈ 231) oscillait autour du seuil blanc (248) : ses rangées du
+    bas étaient lues comme du texte courant. Le seuil suit le papier de la colonne quand le contraste est net."""
+    import numpy as np
+    img = Image.new("L", (300, 900), PAPIER)
+    ImageDraw.Draw(img).rectangle([10, 300, 290, 620], fill=246)
+    assert [g for g, _, _ in S.decouper_segments(np.array(img))] == ["texte", "encadre", "texte"]
+    # papier clair : un fond à 246 n'est PAS un encadré (le seuil ne descend que sur papier nettement plus sombre)
+    clair = Image.new("L", (300, 900), 240)
+    ImageDraw.Draw(clair).rectangle([10, 300, 290, 620], fill=246)
+    assert [g for g, _, _ in S.decouper_segments(np.array(clair))] == ["texte"]
+
+
+def test_tableau_d_un_seul_fond_coupe_a_ses_filets_mais_pas_un_encadre_de_texte():
+    import numpy as np
+    img = Image.new("L", (240, 300), 248)
+    d = ImageDraw.Draw(img)
+    for y in (37, 74, 111, 148, 185, 222, 259):
+        d.line([4, y, 236, y], fill=120)                        # filets de 1 px
+    morceaux = S._couper_aux_filets(np.array(img))
+    assert len(morceaux) == 8 and all(q - p <= S.HAUTEUR_MAX_RANGEE for p, q in morceaux)
+    # ligne de texte gras : dense sur 6 px, ce n'est pas un filet (Cycle I sect. 5 p. 6)
+    texte = Image.new("L", (240, 120), 255)
+    ImageDraw.Draw(texte).rectangle([0, 50, 240, 55], fill=60)
+    assert S._couper_aux_filets(np.array(texte)) == [(0, 120)]
+
+
+def test_rangee_cle_en_deux_morceaux_poussiere_et_case_en_deux_bouts():
+    """« j= 8 Beachhead E ] » et « 9-10 _ Minotaurites fz] » (Cycle I chap. 4) : rangées de tirage malgré tout."""
+    def m(txt, l, w, h, c=90):
+        return dict(l=l, t=0, w=w, h=h, c=c, txt=txt, sat=0.0, boite=[l // 3, 0, (l + w) // 3, h // 3])
+    r = S._rangee(dict(mots=[m("7-", 18, 60, 42), m("8", 80, 30, 44), m("Beachhead", 300, 270, 29),
+                             m("E", 660, 30, 60), m("]", 695, 20, 60)]), None, "eng")
+    assert r and r["cle"] == "7–8" and [x["txt"] for x in r["mots"]] == ["Beachhead"] and r["case"]
+    r = S._rangee(dict(mots=[m("9-10", 30, 120, 44, 32), m("_", 170, 20, 52, 28), m("Minotaurites", 300, 300, 27),
+                             m("fz]", 700, 40, 70, 49)]), None, "eng")
+    assert r and r["cle"] == "9–10" and [x["txt"] for x in r["mots"]] == ["Minotaurites"] and r["case"]
+
+
+def _en_tete(d, x, y, largeur, barre):
+    d.line([x + 40, y, x + largeur, y], fill=60)                # filet au-dessus du titre, après la clé
+    d.line([x + 40, y + 34, x + largeur, y + 34], fill=60)      # filet du bas
+    d.line([barre, y, barre, y + 34], fill=60)                  # barre verticale
+
+
+def test_en_tete_de_rubrique_reconnu_par_filet_et_barre():
+    import numpy as np
+    img = Image.new("L", (300, 400), PAPIER)
+    d = ImageDraw.Draw(img)
+    _en_tete(d, 20, 100, 260, 200)
+    for y in range(200, 380, 13):                               # lignes de texte empilées : pas un en-tête
+        d.rectangle([20, y, 280, y + 6], fill=30)
+    rubs = S.detecter_rubriques(np.array(img), 10, 290)
+    assert len(rubs) == 1 and abs(rubs[0]["barre"] - 200) <= 1 and rubs[0]["y0"] <= 100 <= rubs[0]["y1"]
+
+
+def test_segments_coupes_autour_d_un_en_tete():
+    segs = [("texte", 0, 500), ("encadre", 500, 600)]
+    assert list(S._hors_bandes(segs, [(200, 240)])) == [("texte", 0, 200), ("texte", 240, 500), ("encadre", 500, 600)]
+
+
+def _pdf_en_tete(chemin):
+    from reportlab.pdfgen import canvas
+
+    # une colonne que l'en-tête occupe en entier, à l'échelle du scan du Cycle I (colonne ≈ 240 px à 200 dpi)
+    k = 0.3
+    c = canvas.Canvas(str(chemin), pagesize=(380 * k, 320 * k))
+    c.scale(k, k)
+    H = 320
+    x, y = 20, H - 60
+    c.setFont("Times-Bold", 30)
+    c.drawString(x, y, "2-3")
+    c.setLineWidth(2)
+    c.line(x + 75, y + 22, x + 330, y + 22)
+    c.line(x + 75, y - 8, x + 330, y - 8)
+    c.line(x + 250, y + 22, x + 250, y - 8)
+    c.setFont("Times-Bold", 17)
+    c.drawString(x + 85, y, "Discarded")
+    c.rect(x + 172, y, 10, 12)                                  # le pictogramme : un carré et trois traits
+    for k in range(3):
+        c.line(x + 185, y + 2 + 4 * k, x + 200, y + 2 + 4 * k)
+    c.setFont("Times-Italic", 17)
+    c.drawString(x + 265, y, "Dream")
+    c.setFont("Times-Roman", 12)
+    for i in range(8):
+        c.drawString(x, y - 40 - 16 * i, "You come across a small coastal settlement near the old pier.")
+    c.save()
+
+
+@avec_tesseract
+def test_en_tete_de_rubrique_lu_cle_titre_pictogramme_categorie(tmp_path):
+    pdf = tmp_path / "rubrique.pdf"
+    _pdf_en_tete(pdf)
+    doc = S._ouvrir_pdf(str(pdf))
+    try:
+        res = S.traiter_page(S.rendre_page(doc, 1), "eng", double_page=False, numero=1)
+    finally:
+        doc.close()
+    titres = [t for k, t in res["blocs"] if k == "intertitre"]
+    assert titres == ["2–3 Discarded ⟦icône:1.1⟧ | Dream"]
+    x0, _, x1, _ = res["icones"][0]
+    assert x1 - x0 < 70                     # le pictogramme seul, pas le mot qui le précède
+    assert res["blocs"].index(("intertitre", titres[0])) < next(
+        i for i, (_, t) in enumerate(res["blocs"]) if "coastal" in t)
+
+
+def test_pied_de_page_au_markdown_avec_sa_marque():
+    md = S.blocs_vers_markdown([("para", "Texte."), ("pied", "38 Plight of the People")])
+    assert "<!-- pied -->\n38 Plight of the People" in md
+
+
+def test_pied_de_page_garde_son_texte_et_sa_boite():
+    L = dict(mots=[_mot_situe("38"), _mot_situe("Plight", x=10), _mot_situe("of", x=20), _mot_situe("the", x=30),
+                   _mot_situe("People", x=40)], gauche=0, droite=100, haut=1960)
+    pieds, textes = [], []
+    blocs = S.lignes_vers_blocs([L], 400, 2000, pieds=pieds, textes_pieds=textes)
+    assert blocs == [] and len(pieds) == 1 and textes == ["38 Plight of the People"]

@@ -649,6 +649,8 @@ html.avance .biblio-lecture {
   padding: 0.2em 0.5em; }
 
 /* Tableau de tirage d'un scan (« | 1–2 | Forêt | ☐ | ») */
+.lecture-pied { text-align: right; font-size: 0.75em; color: var(--text-2);
+  border-top: 1px dashed var(--border); padding-top: 0.2em; margin: 0.6em 0; }
 .lecture-tirage { border-collapse: collapse; margin: 0.8em 0; border: 1px solid var(--border); }
 .lecture-tirage td { padding: 0.25em 0.7em; border-bottom: 1px solid var(--border); }
 .lecture-tirage td:first-child { font-weight: 600; text-align: center; border-right: 1px solid var(--border); }

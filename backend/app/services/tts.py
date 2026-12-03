@@ -146,7 +146,9 @@ def nettoyer_markdown_pour_lecture(md: str) -> str:
     retire les commentaires HTML, blocs de code, symboles de mise en forme,
     et garde le texte des liens sans les URLs.
     """
-    texte = re.sub(r"<!--.*?-->", " ", md, flags=re.DOTALL)
+    # pied de page d'un scan (titre courant + folio, scan_colonnes.MARQUE_PIED) : pas lu à voix haute
+    texte = re.sub(r"(?m)^<!-- pied -->\n[^\n]*", " ", md)
+    texte = re.sub(r"<!--.*?-->", " ", texte, flags=re.DOTALL)
     texte = re.sub(r"```.*?```", " ", texte, flags=re.DOTALL)
     texte = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texte)          # images
     texte = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", texte)        # liens → texte

@@ -833,3 +833,19 @@ def test_papier_gris_aux_encadres_blancs_n_est_pas_pris_pour_une_illustration():
     gris[300:400, 50:750] = 255
     assert abs(reconstruction._ton_papier(gris) - 215) <= 4
     assert reconstruction.detecter_illustrations(Image.fromarray(gris).convert("RGB")) == []
+
+
+def test_pieds_de_page_traduits_hors_du_fil_et_apparies_par_page(tmp_path):
+    """Cycle I chap. 4 (02/12/2026) : le titre courant + folio, recopié en image, n'était pas traduit. Il passe par
+    la traduction (marque « <!-- pied --> ») et revient à sa page, hors du fil du texte."""
+    _page_json(tmp_path, 1, [["titre", "Un"], ["para", "s" * 100], ["pied", "38 Plight of the People"]])
+    _page_json(tmp_path, 2, [["para", "s" * 100], ["pied", "Plight of the People 39"]])
+    md = ("<!-- === chapitre 0 : Un === -->\n\n## Uno\n\n" + "c" * 100 + "\n\n<!-- pied -->\n38 Le sort du peuple\n\n"
+          + "l" * 100 + "\n\n<!-- pied -->\nLe sort du peuple 39\n")
+    par_page = reconstruction.repartir_par_page(str(tmp_path), [1, 2], md)
+    assert ("para", "c" * 100) in par_page[1] and ("para", "l" * 100) in par_page[2]      # 1 pour 1 malgré les pieds
+    assert all(k != "pied" for blocs in par_page.values() for k, _ in blocs)
+    assert reconstruction.pieds_traduits(str(tmp_path), [1, 2], md) == {1: ["38 Le sort du peuple"],
+                                                                         2: ["Le sort du peuple 39"]}
+    # un pied perdu à la traduction : aucun n'est apparié (l'image de l'original sera recopiée)
+    assert reconstruction.pieds_traduits(str(tmp_path), [1, 2], md.split("<!-- pied -->\nLe sort")[0]) == {}

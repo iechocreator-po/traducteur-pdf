@@ -131,12 +131,15 @@ _RE_TAG_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
 # Rangée de tableau de tirage (scan_colonnes._texte_tirage) : « | 1–2 | Mazed Forest | ☐ | ». Seul le libellé est
 # traduit ; la clé et la case sont des sentinelles, comme le « > » d'un encadré.
 _TIRAGE = r"(?m:^\| [^|\n]{1,5} \| )|(?m: \|(?: ☐ \|)?$)"
+# Marque d'un pied de page du scan (scan_colonnes.MARQUE_PIED) : la ligne qui la suit est traduite, la marque revient
+# telle quelle (sans elle, la reconstruction prendrait le pied pour un paragraphe du texte).
+_PIED = r"(?m:^<!-- pied -->$)"
 _RE_PROTEGE = re.compile(
     r"!\[[^\]]*\]\([^)]*\)|<!-- conserver -->\n.*?\n<!-- /conserver -->|⟦icône(?::\d+\.\d+)?⟧"
-    r"|(?m:^\*\*[\d?]{4}\*\*$)|(?m:^> )|" + _TIRAGE, re.S)
+    r"|(?m:^\*\*[\d?]{4}\*\*$)|(?m:^> )|" + _PIED + "|" + _TIRAGE, re.S)
 _RE_ENTREE_SEULE = re.compile(r"(?m)^(\*\*[\d?]{4}\*\*)[ \t]*$")
 # Ce qui doit se retrouver tel quel dans toute traduction (voir marqueurs_perdus).
-_RE_MARQUEUR_OBLIGATOIRE = re.compile(r"⟦icône(?::\d+\.\d+)?⟧|(?m:^\*\*[\d?]{4}\*\*$)|(?m:^> )|" + _TIRAGE)
+_RE_MARQUEUR_OBLIGATOIRE = re.compile(r"⟦icône(?::\d+\.\d+)?⟧|(?m:^\*\*[\d?]{4}\*\*$)|(?m:^> )|" + _PIED + "|" + _TIRAGE)
 
 
 _RE_GRAS_SEUL = re.compile(r"^\*\*(.+)\*\*$", re.S)
@@ -253,6 +256,10 @@ def _restaurer_images(traduit: str, tags: list[str]) -> str:
             continue
         if sentinelle in traduit and tag.startswith(" |"):   # fin de rangée : collée au libellé, puis fin de ligne
             traduit = re.sub(rf"[ \t]*{re.escape(sentinelle)}[ \t]*\n?", lambda _: tag + "\n", traduit).rstrip("\n")
+            continue
+        if sentinelle in traduit and tag == "<!-- pied -->":   # seule sur sa ligne, en tête de son paragraphe
+            traduit = re.sub(rf"[ \t]*\n?[ \t]*{re.escape(sentinelle)}[ \t]*\n?", f"\n\n{tag}\n", traduit)
+            traduit = re.sub(r"\n{3,}", "\n\n", traduit).strip("\n")
             continue
         if sentinelle in traduit and re.fullmatch(r"\*\*[\d?]{4}\*\*", tag):
             # numéro d'entrée : toujours seul sur sa ligne, même si le modèle a collé la sentinelle à une phrase

@@ -423,3 +423,19 @@ def test_tableau_markdown_ordinaire_n_est_pas_un_tirage(monkeypatch):
     deux_colonnes = "| Name | Age |\n| --- | --- |\n| Bob | 32 |"
     assert not T._est_tirage(deux_colonnes)
     assert T._est_tirage("| α | Comes a Savior |\n| 1–2 | Mazed Forest | ☐ |\n| Ω | Till Death |")
+
+
+def test_marque_de_pied_de_page_masquee_et_restauree():
+    """Pied de page du scan (scan_colonnes.MARQUE_PIED) : la ligne est traduite, la marque revient seule sur sa
+    ligne, au-dessus d'elle (sans elle, la reconstruction prendrait le pied pour un paragraphe)."""
+    from app.services import translator as T
+    src = "Fin.\n\n<!-- pied -->\n38 Plight of the People\n\nSuite."
+    masque, tags = T._masquer_images(src)
+    assert "<!-- pied -->" not in masque and "Plight of the People" in masque
+    # le modèle a recollé la sentinelle à la ligne traduite
+    tr = masque.replace("Fin.", "Fin.").replace("\n38 Plight of the People", " 38 Le sort du peuple") \
+        .replace("Suite.", "Suite.")
+    sortie = T._restaurer_images(tr, tags)
+    assert "\n\n<!-- pied -->\n38 Le sort du peuple" in sortie
+    assert T.marqueurs_perdus(src, sortie) == []
+    assert T.marqueurs_perdus(src, "Fin.\n\n38 Le sort du peuple\n\nSuite.") == ["<!-- pied -->"]
