@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
-  <link rel="stylesheet" href="css/style.css?v=52">
+  <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
+  <link rel="stylesheet" href="css/style.css?v=53">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -520,11 +521,12 @@
       <p class="aide">Ce que toledo pourrait devenir, et ce qui en est déjà sorti. Une <strong>maquette</strong> ne fait rien : rien n'y est branché, elle sert à juger l'idée avant d'écrire le code. Une carte épinglée (📌) reste en haut ; l'épingle est gardée dans ce navigateur.</p>
     </details>
 
-    <!-- Cartes rendues par js/module-anticipation.js depuis anticipation/cards.json, à l'image de l'onglet local de
-         castellana ; créées dynamiquement, elles n'ont pas de repère d'interface. -->
+    <!-- Cartes rendues par le module partagé anticipation (vendor/anticipation/, démarré par js/module-anticipation.js)
+         depuis GET /api/anticipation (cartes de anticipation/cards.json) ; créées dynamiquement, elles n'ont pas de
+         repère d'interface. -->
     <div class="ds-card">
       <div class="antic-section-titre">Maquettes à venir</div>
-      <div id="anticipation-liste"><p class="aide">Chargement…</p></div>
+      <div id="antic-content"><p class="aide">Chargement…</p></div>
     </div>
   </main>
 
@@ -1138,7 +1140,8 @@
   <script src="js/bibliotheque-exports.js?v=8"></script>
   <script src="js/module-laboratoire.js?v=13"></script>
   <script src="js/module-chronique.js?v=2"></script>
-  <script src="js/module-anticipation.js?v=4"></script>
+  <script src="vendor/anticipation/anticipation-ui.js"></script>
+  <script src="js/module-anticipation.js?v=5"></script>
   <script src="js/labo-scan-colonnes.js?v=16"></script>
   <script src="js/labo-scan-etapes.js?v=8"></script>
   <script src="js/labo-decoupe.js?v=3"></script>

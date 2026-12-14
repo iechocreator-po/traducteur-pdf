@@ -1,0 +1,12 @@
+{
+  "name": "anticipation",
+  "version": "1.2.0",
+  "description": "Cartes de fonctionnalités à venir avec maquettes, votes limités par compte et propositions libres.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"*.test.js\"",
+    "exemple": "node exemple/serveur.mjs"
+  }
+}

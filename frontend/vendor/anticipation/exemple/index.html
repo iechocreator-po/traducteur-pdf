@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anticipation : produit d'exemple</title>
+<style>
+  /* Jetons que anticipation.css attend (un produit iecho les tient de design-system/tokens.css). */
+  :root { --bg: #f7f7f5; --surface: #fff; --surface-2: #f2f2ef; --text: #1d1d1f; --text-2: #5f6368; --border: #e3e3df; --accent: #2f5fd0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --surface: #1d1d20; --surface-2: #232327; --text: #ececee; --text-2: #a0a0a8; --border: #2e2e33; --accent: #7fa2ff; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-top: 16px; }
+  /* Équivalents minimaux des composants du design system utilisés par le module. */
+  .ds-badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--border); }
+  .ds-badge--warning { color: #9a6200; } .ds-badge--success { color: #1f7a4d; } .ds-badge--danger { color: #b3261e; }
+  .ds-btn { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  input, textarea, select { font: inherit; width: 100%; box-sizing: border-box; margin-top: 4px; }
+  label { display: block; margin-top: 8px; }
+</style>
+<link rel="stylesheet" href="anticipation.css">
+</head>
+<body>
+<main>
+  <h1>Ce que le produit pourrait devenir</h1>
+  <p>Produit d'exemple du module anticipation : un seul compte fictif (« demo »), votes et propositions en mémoire.</p>
+  <section>
+    <div id="antic-content">Chargement…</div>
+  </section>
+  <section>
+    <strong>Proposer une amélioration</strong>
+    <form onsubmit="anticSubmitProposal(event)">
+      <label>Titre<input name="titre" maxlength="120" required></label>
+      <label>Onglet concerné<select name="onglet"><option>Historique</option><option>Réglages</option><option>Autre</option></select></label>
+      <label>Ce que vous voudriez voir<textarea name="description" rows="3" maxlength="2000" required></textarea></label>
+      <p><button type="submit" class="ds-btn">Envoyer</button> <span id="antic-status" role="status"></span></p>
+    </form>
+    <div id="antic-mine"></div>
+  </section>
+</main>
+<script src="anticipation-ui.js"></script>
+<script>anticipationDemarrer({ merci: 'Proposition enregistrée (en mémoire).' });</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+/* Module « anticipation » : styles du composant (anticipation-ui.js). Utilise les jetons SÉMANTIQUES du design system
+   iecho (--border, --accent, --surface, --surface-2, --text-2) et ses composants .ds-badge, .ds-btn, .ds-select ;
+   un produit sans ce design system définit ces variables (ou les remplace ici dans sa copie). */
+.antic-sub { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+.antic-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.antic-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.antic-chip { font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-2); cursor: pointer; }
+.antic-chip.is-on { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.antic-list { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.antic-card { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.antic-card.is-pinned { border-color: var(--accent); }
+.antic-pinned { margin-bottom: 14px; }
+.antic-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.antic-pin { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; cursor: pointer; filter: grayscale(1); }
+.antic-pin.is-on { border-color: var(--accent); color: var(--accent); filter: none; }
+.antic-revue { list-style: none; margin: 6px 0 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); display: grid; gap: 4px; }
+.antic-vote { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; flex-shrink: 0; }
+.antic-vote-btn { width: 52px; height: 52px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit; font-weight: 700; padding: 0; }
+.antic-vote-btn.is-on { border-color: var(--accent); color: var(--accent); }
+.antic-vote-btn:disabled { opacity: .45; cursor: not-allowed; }
+.antic-main { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.antic-title { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.35; }
+.antic-numero { font-family: var(--ds-font-mono, ui-monospace, Menlo, monospace); font-size: 13px; font-weight: 600; color: var(--accent); }
+.antic-desc { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-2); }
+.antic-frame-wrap { margin-top: 8px; }
+.antic-elements { list-style: none; margin: 2px 0; padding: 0; font-size: 13.5px; display: flex; flex-direction: column; gap: 8px; }
+.antic-elements > li { border-left: 2px solid var(--border); padding: 2px 0 2px 10px; display: flex; flex-direction: column; gap: 3px; }
+.antic-commits { text-align: left; }
+.antic-commits code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+.antic-frame { width: 100%; height: 560px; border: 1px dashed var(--border); border-radius: 8px; background: #17181a; }
+.antic-frame--live { height: 85vh; min-height: 560px; } /* maquette fonctionnelle (carte `scripts: true`) : on s'en sert, pas seulement on la regarde */

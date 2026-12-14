@@ -53,6 +53,7 @@ modules chargés depuis `frontend/js/` (`commun.js` + un fichier par module) :
   sortie `<base>_fiche_<xx>.md`), export HTML autonome (flag `export_fiche_html`). Exports « ⬇ PDF mis en page » /
   « ⬇ HTML interactif » : scan → `reconstruction.py` (format d'origine) ; tout autre document → `export_document.py`
   (PDF A4 à signets, page autonome avec l'original en regard). Mêmes noms de sortie (`_mise_en_page.pdf`, `_interactif.html`).
+- **Anticipation** : écran du module partagé `anticipation` (copie vendorée `frontend/vendor/anticipation/`, jamais retouchée : on corrige dans `modules/anticipation`, on tague, on revendore). Cartes dans `frontend/anticipation/cards.json` (`page` = page sous `docs/`) ; le backend n'a pas de Node : `services/anticipation.py` réécrit en Python les deux routes de lecture seule, et `tests/test_anticipation_parite.py` le compare au noyau JS vendoré. Pas de votes ni de propositions (un seul utilisateur).
 - **Laboratoire** (mode avancé seulement) : état système, glossaire, TTS, voix clonées, outils document, **Scan multi-colonnes**
   (OCR par colonne des PDF scannés, sans LLM, flag `extraction_scan_colonnes`), **Chronique** (historique jetons/durées de chaque
   traitement, estimateur de durée).

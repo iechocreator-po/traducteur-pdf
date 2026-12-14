@@ -1,0 +1,35 @@
+{
+  "_note": "Cartes du produit d'exemple. Un vrai produit garde ce fichier dans son dépôt (ex. anticipation/cards.json) : c'est son contenu, pas celui du module.",
+  "cards": [
+    {
+      "id": "export-csv",
+      "numero": "E01",
+      "titre": "Exporter mes données en CSV",
+      "description": "Un bouton qui télécharge l'historique au format CSV, pour l'ouvrir dans un tableur.",
+      "onglet": "Réglages",
+      "statut": "maquette",
+      "date": "2026-12-01",
+      "maquette": "export-csv.html"
+    },
+    {
+      "id": "mode-sombre",
+      "numero": "E02",
+      "titre": "Mode sombre",
+      "description": "Suivre le réglage clair ou sombre du système.",
+      "onglet": "Toute l'application",
+      "statut": "planifiee",
+      "date": "2026-11-20",
+      "liens": [{ "titre": "prefers-color-scheme (MDN)", "url": "https://developer.mozilla.org/fr/docs/Web/CSS/@media/prefers-color-scheme" }]
+    },
+    {
+      "id": "recherche",
+      "numero": "E03",
+      "titre": "Recherche dans l'historique",
+      "description": "Retrouver une entrée par mot clé.",
+      "onglet": "Historique",
+      "statut": "livree",
+      "date": "2026-10-15",
+      "commits": ["0123abc"]
+    }
+  ]
+}

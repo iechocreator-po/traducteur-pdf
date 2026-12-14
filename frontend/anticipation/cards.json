@@ -202,6 +202,59 @@
     "fa43c6e",
     "1f6dbfd"
    ]
+  },
+  {
+   "id": "illustrer-recit",
+   "featureId": 614,
+   "titre": "Illustrer un récit traduit avec des images par IA (Midjourney, moteur local)",
+   "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag prévu : illustration_recit. Rien n'est construit.",
+   "onglet": "Bibliothèque",
+   "statut": "idee",
+   "date": "2026-12-14",
+   "elements": [
+    {
+     "titre": "Découpage d'un chapitre en scènes illustrables",
+     "statut": "idee",
+     "featureId": 615
+    },
+    {
+     "titre": "Fiche de personnages et de style (cohérence visuelle)",
+     "statut": "idee",
+     "featureId": 616
+    },
+    {
+     "titre": "Générateur de prompts d'image et export Midjourney",
+     "statut": "idee",
+     "featureId": 617
+    },
+    {
+     "titre": "Import des images générées et rattachement aux scènes",
+     "statut": "idee",
+     "featureId": 618
+    },
+    {
+     "titre": "Interface moteur d'image pluggable et moteur local",
+     "statut": "idee",
+     "featureId": 619
+    },
+    {
+     "titre": "Adaptateur API cloud optionnel avec consentement",
+     "statut": "idee",
+     "featureId": 620
+    },
+    {
+     "titre": "Illustrations dans les exports PDF/HTML et l'app macOS",
+     "statut": "idee",
+     "featureId": 621
+    }
+   ],
+   "liens": [
+    {
+     "titre": "Midjourney : état de l'accès par API (Unifically)",
+     "url": "https://unifically.com/blogs/midjourney-api",
+     "note": "Source commerciale ; aucune annonce officielle trouvée"
+    }
+   ]
   }
  ]
 }

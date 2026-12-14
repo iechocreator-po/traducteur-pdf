@@ -86,6 +86,25 @@ def feature_flags() -> dict[str, bool]:
     return charger_flags()
 
 
+@router.get("/anticipation")
+def anticipation_etat() -> dict:
+    """Cartes de l'onglet Anticipation, en lecture seule (voir services/anticipation.py)."""
+    from app.services.anticipation import etat_lecture_seule
+
+    return etat_lecture_seule()
+
+
+@router.get("/anticipation/{id_carte}/maquette")
+def anticipation_maquette(id_carte: str) -> Response:
+    """HTML autonome de la page d'une carte, pour une iframe `sandbox` ; seule une page nommée par une carte sort."""
+    from app.services.anticipation import entetes_maquette, html_page
+
+    html = html_page(id_carte)
+    if html is None:
+        raise HTTPException(status_code=404, detail="Maquette inconnue.")
+    return Response(content=html, media_type="text/html; charset=utf-8", headers=entetes_maquette())
+
+
 @router.get("/config/extracteurs")
 def liste_extracteurs() -> dict:
     return {"extracteurs": EXTRACTEURS_PDF, "defaut": EXTRACTEUR_PAR_DEFAUT}
