@@ -19,6 +19,9 @@ def test_cards_json_coherent():
     assert cards, "au moins une carte"
     ids = [c["id"] for c in cards]
     assert len(set(ids)) == len(ids), "ids uniques"
+    numeros = [c.get("numero") for c in cards]
+    assert all(re.fullmatch(r"E\d{2,}", str(n)) for n in numeros), "chaque carte est une épopée numérotée E01, E02…"
+    assert len(set(numeros)) == len(numeros), "numéros uniques (jamais réutilisés)"
     for c in cards:
         assert c["statut"] in STATUTS, c["id"]
         assert c["titre"] and c["description"] and re.fullmatch(r"\d{4}-\d{2}-\d{2}", c["date"]), c["id"]

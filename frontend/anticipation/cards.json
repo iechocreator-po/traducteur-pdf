@@ -1,8 +1,9 @@
 {
- "_note": "Cartes de l'onglet Anticipation de toledo (format de castellana, sans votes). Source de vérité des features : bilbao ; ce fichier en est la vue publiée, mise à jour à la main. `featureId` = identifiant bilbao. `statut` : idee | maquette | planifiee | en_construction | livree | rejetee. `date` : livraison pour une carte livree, proposition sinon, dernière mise à jour pour une carte de suivi. `page` = page autonome du frontend affichée dans la carte (chemin sous docs/, sans ..), `libelleBouton` son bouton. Champs facultatifs : `epingle` (true = épinglée par défaut, en haut), `derniereRevue` et `dernierAudit` ({date, statut (revue seulement : corrigee | constats_ouverts | en_cours), portee, resultat, commits}, mis à jour à la main après chaque /revue-code, jamais inventés), `elements` (sous-entrées {titre, statut, featureId, description, commits}), `commits` (affichés si livree), `liens` ({titre, url http(s), note}).",
+ "_note": "Cartes de l'onglet Anticipation de toledo (format de castellana, sans votes). Source de vérité des features : bilbao ; ce fichier en est la vue publiée, mise à jour à la main. `numero` = numéro d'épopée `E01`, `E02`… (obligatoire, unique, jamais réutilisé : une nouvelle carte prend le suivant). `featureId` = identifiant bilbao. `statut` : idee | maquette | planifiee | en_construction | livree | rejetee. `date` : livraison pour une carte livree, proposition sinon, dernière mise à jour pour une carte de suivi. `page` = page autonome du frontend affichée dans la carte (chemin sous docs/, sans ..), `libelleBouton` son bouton. Champs facultatifs : `epingle` (true = épinglée par défaut, en haut), `derniereRevue` et `dernierAudit` ({date, statut (revue seulement : corrigee | constats_ouverts | en_cours), portee, resultat, commits}, mis à jour à la main après chaque /revue-code, jamais inventés), `elements` (sous-entrées {titre, statut, featureId, description, commits}), `commits` (affichés si livree), `liens` ({titre, url http(s), note}).",
  "cards": [
   {
    "id": "audit-code",
+   "numero": "E15",
    "featureId": null,
    "titre": "Audit du code : ≈ 63 % du code actuel audité, ≈ 85 % relu en comptant les revues, deux zones à auditer",
    "description": "Taille de toledo, zones auditées avec les défauts trouvés, constats de chaque revue et ce qui reste à faire par priorité (skill commune /revue-code). Une revue ne lit que le code ajouté : elle ne vaut pas un audit.",
@@ -33,6 +34,7 @@
   },
   {
    "id": "cartographie-refonte",
+   "numero": "E14",
    "featureId": null,
    "titre": "Cartographie de la refonte : ce que toledo fait et comment les usages s'y rattachent",
    "description": "Produit, architecture, transformations (ingestion, préparation, extraction, traduction, sorties) avec huit scénarios, les fonctions et le stockage de chacun, les 60 routes, les fonctions de chaque onglet, une carte de douze usages et le plan de refonte. Mise à jour au 23/11/2026 (première version du 19/10) : onglet Transformations, qui explique pourquoi le PDF mis en page n'existe que pour Documents complexes et donne trois pistes pour l'étendre.",
@@ -56,6 +58,7 @@
   },
   {
    "id": "test-intermittent",
+   "numero": "E08",
    "featureId": 508,
    "titre": "Test intermittent de l'historique (test_stats)",
    "description": "Un échec sur 21 suites complètes le 7/11, déjà vu une fois sur quatre le 6/11, cause non trouvée. Le test affiche maintenant le statut et les lignes reçues : le prochain échec dira quoi regarder.",
@@ -65,6 +68,7 @@
   },
   {
    "id": "tests-enchainement",
+   "numero": "E09",
    "featureId": 509,
    "titre": "Tests de l'enchaînement scan vers traduction et du parcours",
    "description": "Aucune vérification automatique : pas de relance sans transition, pas de traduction d'un scan avec des pages en erreur, flags respectés. À écrire avec node, sur le patron de test_anticipation_frontend.py.",
@@ -74,6 +78,7 @@
   },
   {
    "id": "titres-traduits",
+   "numero": "E02",
    "featureId": 348,
    "titre": "Traduire les titres de la table des matières",
    "description": "La barre latérale de lecture, l'export HTML et la fiche d'étude affichent toujours le titre source des chapitres, jamais sa traduction : le marqueur écrit par le moteur porte le titre de la source pour garder l'alignement avec Nouveau document et la relecture comparative.",
@@ -83,6 +88,7 @@
   },
   {
    "id": "artefacts-openvoice",
+   "numero": "E01",
    "featureId": 77,
    "titre": "Nettoyer les artefacts VAD d'OpenVoice",
    "description": "Le clonage vocal écrit ses segments dans backend/processed/ et ne les nettoie pas : ils s'accumulent à chaque voix clonée. L'extraction écrirait dans un dossier temporaire supprimé ensuite.",
@@ -92,6 +98,7 @@
   },
   {
    "id": "plan-et-fiche",
+   "numero": "E03",
    "featureId": null,
    "titre": "Plan recommandé et fiche document",
    "description": "Une autre présentation du parcours : l'analyse d'un document propose un plan, et chaque document a sa fiche avec ses onglets.",
@@ -102,6 +109,7 @@
   },
   {
    "id": "documents-complexes-etapes",
+   "numero": "E13",
    "featureId": null,
    "titre": "Documents complexes (C8) en trois étapes",
    "description": "Refonte du flux de la carte C8 : choisir le PDF, vérifier les colonnes (facultatif), nettoyer. Chaque explication tient en une ligne au-dessus de son bouton ; réglages rares, légende et éditeur repliés ; choix final « nettoyer seulement » ou « nettoyer puis traduire » ; pages redressées signalées (#570).",
@@ -114,6 +122,7 @@
   },
   {
    "id": "documents-complexes",
+   "numero": "E12",
    "featureId": 512,
    "titre": "Documents complexes : régions réglées à la main, page par page (livré)",
    "description": "Ex-Scan multi-colonnes. Dans l'aperçu : mode de chaque demi-page, gouttière et bords de colonnes déplaçables, zones dessinées (illustration, titre, texte, ne pas traduire, ignorer), titres et encadrés détectés modifiables. Au clavier comme à la souris.",
@@ -130,6 +139,7 @@
   },
   {
    "id": "decouper-pdf",
+   "numero": "E10",
    "featureId": 511,
    "titre": "Découper un PDF en sections de N pages (livré)",
    "description": "Laboratoire › Découper : un gros PDF devient des sections importables dans le lot, signets conservés. Une section qui commence au milieu d'un chapitre garde ses premières pages à la traduction (correctif du 9/11).",
@@ -143,6 +153,7 @@
   },
   {
    "id": "objectif-etapes",
+   "numero": "E04",
    "featureId": 483,
    "titre": "Accueil : démarrer par l'objectif, avec une barre d'étapes (livré)",
    "description": "On choisit ce qu'on veut faire ; la barre d'étapes montre où l'on en est et le bouton propose la suite. Chaque étape ne s'allume que sur un signal réel.",
@@ -156,6 +167,7 @@
   },
   {
    "id": "reconstruction-scan",
+   "numero": "E05",
    "featureId": 481,
    "titre": "Document scanné traduit recréé avec ses illustrations (livré)",
    "description": "PDF mis en page au format d'origine, illustrations replacées et texte coulé dans les colonnes ; HTML autonome avec le scan d'origine en regard, sommaire, recherche et thème.",
@@ -168,6 +180,7 @@
   },
   {
    "id": "signature-pdf",
+   "numero": "E06",
    "featureId": 482,
    "titre": "Signature visuelle d'un PDF (livré)",
    "description": "Signature dessinée, tapée ou importée, placée à la souris, avec une mention facultative, dans une copie _signe.pdf. Ce n'est pas une signature numérique certifiée.",
@@ -180,6 +193,7 @@
   },
   {
    "id": "strategies-fiche",
+   "numero": "E07",
    "featureId": 484,
    "titre": "Fiches d'étude : bénéfice de chaque stratégie expliqué (livré)",
    "description": "Sections ou condensation : un tableau comparatif dit ce que chaque stratégie apporte.",
@@ -192,6 +206,7 @@
   },
   {
    "id": "onglet-anticipation",
+   "numero": "E11",
    "featureId": 510,
    "titre": "Onglet Anticipation à l'image de castellana (livré)",
    "description": "Cet onglet, créé le 3/11 (#480) et refait le 7/11 sur le modèle de la version locale de castellana : maquettes et rapport affichés dans la carte, cartes tirées de bilbao, sans votes ni propositions.",
@@ -205,6 +220,7 @@
   },
   {
    "id": "illustrer-recit",
+   "numero": "E16",
    "featureId": 614,
    "titre": "Illustrer un récit traduit avec des images par IA (Midjourney, moteur local)",
    "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag prévu : illustration_recit. Rien n'est construit.",
