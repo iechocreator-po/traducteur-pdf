@@ -56,6 +56,13 @@ OLLAMA_NUM_PREDICT_MAX = 2048
 OLLAMA_NUM_PREDICT_ETUDE: int | None = 2048
 OLLAMA_NUM_PREDICT_CONDENSATION: int | None = 4096
 
+# Plafond de génération de l'extraction de scènes (illustration.py, épopée E16). MESURÉ le 15/12/2026 avec qwen3.8:27b sur
+# trois sections de 8 000 caractères d'un vrai chapitre traduit (Cycle I, section 3) : 413, 390 et 551 jetons de sortie
+# (2 à 3 scènes chacune). 1 536 ≈ 2,8× le maximum : de la marge pour un passage riche (3 scènes très détaillées) sans
+# laisser une boucle de répétition tourner indéfiniment. tests/test_illustration.py garde le plafond au-dessus.
+OLLAMA_NUM_PREDICT_ILLUSTRATION: int | None = 1536
+MAX_ILLUSTRATION_MESURE = 551
+
 # ── Retry des appels Ollama ───────────────────────────────────────────────────
 # Une panne d'Ollama (arrêt, redémarrage, Mac réveillé après une mise en veille)
 # ne doit jamais faire perdre des sections : on réessaie avec un backoff

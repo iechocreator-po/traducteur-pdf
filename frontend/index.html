@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=53">
+  <link rel="stylesheet" href="css/style.css?v=54">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -422,6 +422,49 @@
             </div>
           </details>
           <div id="ia-resultats" class="ia-resultats"></div>
+
+          <!-- Épopée E16 « Illustrer un récit » (flag illustration_recit) : scènes d'un chapitre TRADUIT, puis prompts
+               Midjourney à copier. Rien n'est envoyé nulle part. Logique : js/bibliotheque-illustration.js. -->
+          <section class="illu-panneau" id="illu-panneau" hidden aria-labelledby="illu-titre">
+            <div class="sidebar-titre" id="illu-titre">Illustrer</div>
+            <p class="aide">Coche les chapitres traduits : l'IA locale en tire des scènes à illustrer, puis compose un prompt Midjourney par scène à copier dans Midjourney (aucun envoi automatique).</p>
+            <div class="illu-chapitres" id="illu-chapitres" role="group" aria-label="Chapitres à illustrer"></div>
+            <div class="ia-ligne">
+              <button type="button" id="illu-extraire" class="ds-btn ds-btn--sm ds-btn--primary" disabled>Extraire les scènes</button>
+              <label class="ia-choix-puce"><input type="checkbox" id="illu-regenerer"> Refaire les chapitres déjà analysés</label>
+            </div>
+            <p id="illu-statut" class="aide" role="status" aria-live="polite"></p>
+            <div class="illu-options" id="illu-options" hidden>
+              <div class="ia-ligne">
+                <label class="ia-libelle" for="illu-style">Style</label>
+                <input type="text" class="ds-input" id="illu-style" maxlength="300" placeholder="ex. watercolor, soft light, muted palette">
+              </div>
+              <div class="ia-ligne">
+                <label class="ia-libelle" for="illu-ratio">Ratio</label>
+                <select class="ds-select" id="illu-ratio">
+                  <option value="3:2" selected>3:2 (paysage)</option>
+                  <option value="16:9">16:9 (large)</option>
+                  <option value="1:1">1:1 (carré)</option>
+                  <option value="2:3">2:3 (portrait)</option>
+                  <option value="9:16">9:16 (vertical)</option>
+                </select>
+              </div>
+              <div class="ia-ligne">
+                <label class="ia-libelle" for="illu-sref">Réf. style</label>
+                <input type="text" class="ds-input" id="illu-sref" placeholder="URL d'image (facultatif, --sref)">
+              </div>
+              <div class="ia-ligne">
+                <label class="ia-libelle" for="illu-cref">Réf. perso</label>
+                <input type="text" class="ds-input" id="illu-cref" placeholder="URL d'image (facultatif, --cref)">
+              </div>
+              <div class="ia-ligne">
+                <label class="ia-libelle" for="illu-version">Version</label>
+                <input type="text" class="ds-input ia-nb" id="illu-version" inputmode="decimal" placeholder="défaut" title="Vide = la version par défaut de ton compte Midjourney">
+              </div>
+              <button type="button" id="illu-exporter" class="ds-btn ds-btn--sm">⬇ Exporter les prompts (.md)</button>
+            </div>
+            <div id="illu-scenes" class="illu-scenes"></div>
+          </section>
         </div>
       </aside>
 
@@ -1138,6 +1181,7 @@
   <script src="js/module-import.js?v=22"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
   <script src="js/bibliotheque-exports.js?v=8"></script>
+  <script src="js/bibliotheque-illustration.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=13"></script>
   <script src="js/module-chronique.js?v=2"></script>
   <script src="vendor/anticipation/anticipation-ui.js"></script>

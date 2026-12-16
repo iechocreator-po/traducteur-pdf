@@ -10,7 +10,8 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, Response, Upl
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
-from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, ResultatAnalyse
+from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, EtatJobIllustration, ResultatAnalyse
+from app.services.illustration_prompts import OptionsPrompt
 from app.services.translator import lister_modeles_disponibles
 from app.api.validation import EXTENSIONS_IMAGE, resoudre_source, valider_chemin_source
 
@@ -824,6 +825,96 @@ def estimer_fiche_etude(req: EtudeRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(e))
     est = estimer_etude(chapitres, contenus, req.modele_ollama, req.strategie, req.avec_points, req.avec_quiz)
     return {**est, "description_base": decrire_base_estimation(est)}
+
+
+class IllustrationRequest(BaseModel):
+    chemin_md: str
+    chapitres_selectionnes: list[int]
+    # Absent : le modèle qui a traduit le document (jamais un menu, piège 2).
+    modele_ollama: str | None = None
+    regenerer: bool = False
+
+    @model_validator(mode="after")
+    def valider(self):
+        if not self.chemin_md.strip():
+            raise ValueError("chemin_md est requis.")
+        if self.modele_ollama is not None and not self.modele_ollama.strip():
+            raise ValueError("modele_ollama ne peut pas être vide.")
+        return self
+
+
+@router.post("/illustration")
+def extraire_scenes_illustration(req: IllustrationRequest) -> dict:
+    """
+    Enfile l'extraction des scènes illustrables des chapitres TRADUITS choisis (épopée E16, flag `illustration_recit`).
+    Les chapitres déjà analysés sont gardés (tous refaits avec `regenerer`). `taches` = 0 : rien à faire.
+    """
+    _exiger_flag("illustration_recit")
+    chemin_sortie = resoudre_source(None, req.chemin_md, extensions=(".md",))
+
+    from app.services.illustration_runner import demarrer_illustration
+
+    try:
+        etat = demarrer_illustration(
+            chemin_sortie, req.chapitres_selectionnes, (req.modele_ollama or "").strip(), req.regenerer,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"job_id": etat.job_id, "chemin_sortie": etat.chemin_sortie, "taches": etat.total_etapes}
+
+
+@router.get("/illustration/statut", response_model=EtatJobIllustration | None)
+def statut_illustration(chemin_md: str) -> EtatJobIllustration | None:
+    """État (et scènes) de l'extraction pour ce document traduit. Reste ouvert flag éteint : une extraction déjà faite se lit."""
+    chemin_sortie = resoudre_source(None, chemin_md, extensions=(".md",))
+
+    from app.services.illustration_runner import lire_statut_illustration
+
+    return lire_statut_illustration(chemin_sortie)
+
+
+class PromptsIllustrationRequest(BaseModel):
+    chemin_md: str
+    # Vide ou absent : tous les chapitres qui ont des scènes.
+    chapitres: list[int] | None = None
+    options: OptionsPrompt = Field(default_factory=OptionsPrompt)
+
+    @model_validator(mode="after")
+    def valider(self):
+        if not self.chemin_md.strip():
+            raise ValueError("chemin_md est requis.")
+        return self
+
+
+def _etat_illustration_avec_scenes(chemin_md: str) -> EtatJobIllustration:
+    _exiger_flag("illustration_recit")
+    chemin_sortie = resoudre_source(None, chemin_md, extensions=(".md",))
+
+    from app.services.illustration_runner import lire_statut_illustration
+
+    etat = lire_statut_illustration(chemin_sortie)
+    if etat is None or not any(c.scenes for c in etat.chapitres):
+        raise HTTPException(status_code=404, detail="Aucune scène extraite pour ce document : lance d'abord l'extraction.")
+    return etat
+
+
+@router.post("/illustration/prompts")
+def prompts_illustration(req: PromptsIllustrationRequest) -> dict:
+    """Un prompt d'image par scène (composé, sans appel au modèle). Rien n'est envoyé à Midjourney : l'utilisateur copie."""
+    from app.services.illustration_prompts import lister_prompts
+
+    return {"prompts": lister_prompts(_etat_illustration_avec_scenes(req.chemin_md), req.options, req.chapitres)}
+
+
+@router.post("/illustration/export")
+def export_illustration(req: PromptsIllustrationRequest) -> dict:
+    """Document Markdown des prompts (par chapitre), que le navigateur propose en téléchargement."""
+    from app.services.illustration_prompts import exporter_markdown
+
+    etat = _etat_illustration_avec_scenes(req.chemin_md)
+    base = os.path.splitext(os.path.basename(etat.chemin_sortie))[0]
+    suffixe = "_".join(str(i) for i in sorted(req.chapitres)) if req.chapitres else "tout"
+    return {"nom": f"{base}_prompts_ch{suffixe}.md", "markdown": exporter_markdown(etat, req.options, req.chapitres)}
 
 
 @router.get("/etude/statut", response_model=EtatJobEtude | None)

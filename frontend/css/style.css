@@ -1372,3 +1372,16 @@ details.reglages-lot > summary .aide { margin: 0; }
 
 /* Boutons de mise en page hors Scan multi-colonnes : visibles mais inactifs (js/bibliotheque-exports.js › regler). */
 .ds-btn.is-indisponible { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Illustrer un récit (épopée E16, js/bibliotheque-illustration.js) ─────────────────────────────────────────── */
+.illu-panneau { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem; }
+.illu-chapitres { display: flex; flex-direction: column; gap: 0.15rem; max-height: 11rem; overflow-y: auto; font-size: 0.82rem; }
+.illu-options { display: flex; flex-direction: column; gap: 0.45rem; }
+.illu-options .ds-input, .illu-options .ds-select { flex: 1 1 10rem; min-width: 0; }
+.illu-options .ia-nb { flex: 0 0 5rem; }
+.illu-scenes { display: flex; flex-direction: column; gap: 0.5rem; }
+.illu-chap-titre { margin: 0.4rem 0 0; font-size: 0.8rem; font-weight: 700; color: var(--text-2); }
+.illu-scene { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.65rem; background: var(--surface); }
+.illu-scene-titre { font-weight: 600; font-size: 0.84rem; }
+.illu-scene-reperes { margin: 0.15rem 0 0.35rem; font-size: 0.76rem; color: var(--text-3); }
+.illu-prompt { margin: 0 0 0.35rem; padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); background: var(--surface-2, var(--surface)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem; white-space: pre-wrap; word-break: break-word; user-select: all; }

@@ -72,12 +72,20 @@ def _appeler_ollama_json(modele: str, system: str, prompt: str) -> str:
     return _envoyer(modele, system, prompt, OLLAMA_NUM_PREDICT_ETUDE, format_json=True)
 
 
-def _generer_valide(modele: str, system: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
-    """Appelle Ollama et valide la réponse ; une seconde tentative si JSON invalide."""
+def _generer_valide(
+    modele: str, system: str, prompt: str, schema: type[BaseModel], plafond: int | None = None,
+) -> BaseModel:
+    """Appelle Ollama et valide la réponse ; une seconde tentative si JSON invalide.
+
+    `plafond` : `num_predict` d'une autre famille d'appels JSON (les scènes d'illustration) ; sans lui, celui des
+    fiches d'étude. Un seul chemin d'envoi, donc un seul endroit où une réponse coupée est refusée."""
     derniere_erreur: Exception | None = None
     for _ in range(2):
         try:
-            brut = _appeler_ollama_json(modele, system, prompt)
+            if plafond is None:
+                brut = _appeler_ollama_json(modele, system, prompt)
+            else:
+                brut = _envoyer(modele, system, prompt, plafond, format_json=True)
         except ReponseTronquee as e:
             derniere_erreur = e   # une répétition est parfois un accident : une 2ᵉ tentative a sa chance
             continue

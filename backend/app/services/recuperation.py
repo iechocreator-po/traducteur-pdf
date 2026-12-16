@@ -1,5 +1,5 @@
 """
-Récupération des jobs interrompus au démarrage — TOUTES les familles.
+Récupération des jobs interrompus au démarrage — TOUTES les familles (traduction, étude, scènes d'illustration, TTS, clonage).
 
 Le défaut corrigé (F7 de l'audit du 27/7) : `recuperer_jobs_interrompus()` ne
 connaissait que la traduction. Un job d'étude coupé par un redémarrage restait
@@ -53,6 +53,26 @@ def recuperer_jobs_etude() -> int:
             "Interrompu par un arrêt du serveur — relancez la génération."
         )
         _sauvegarder_etat(etat)
+        recuperes += 1
+    return recuperes
+
+
+def recuperer_jobs_illustration() -> int:
+    """
+    Même traitement pour l'extraction des scènes (épopée E16) : un passage resté `en_cours`/`en_attente` au démarrage
+    est passé en `erreur`, statut terminal que l'interface reconnaît, pour que « Extraire les scènes » redevienne
+    cliquable. Les chapitres déjà analysés sont gardés ; relancer ne refait que les autres.
+    """
+    from app.services.illustration_runner import charger_etat_illustration, sauvegarder_etat
+
+    recuperes = 0
+    for chemin in _etats_sur_disque("*.scenes.json"):
+        etat = charger_etat_illustration(chemin)
+        if etat is None or etat.statut.value not in _STATUTS_INTERROMPUS:
+            continue
+        etat.statut = StatutJob.ERREUR
+        etat.erreurs.append("Interrompu par un arrêt du serveur — relancez l'extraction des scènes.")
+        sauvegarder_etat(etat)
         recuperes += 1
     return recuperes
 
@@ -141,6 +161,7 @@ def recuperer_tout() -> dict[str, int]:
     for nom, fonction in (
         ("traduction", recuperer_jobs_interrompus),
         ("etude", recuperer_jobs_etude),
+        ("illustration", recuperer_jobs_illustration),
         ("tts", recuperer_jobs_tts),
         ("clonage", recuperer_voix_en_cours),
     ):

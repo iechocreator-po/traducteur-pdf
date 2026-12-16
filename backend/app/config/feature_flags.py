@@ -63,6 +63,10 @@ FLAGS_PAR_DEFAUT = {
     # Laboratoire › « Découper un PDF » : sections de N pages écrites à côté de la source
     # (services/decoupe.py). La source n'est jamais modifiée → « on » par défaut.
     "decoupe_pdf": True,
+    # Épopée E16 « Illustrer un récit traduit » : extraction des scènes d'un chapitre traduit, prompts d'image et export
+    # pour Midjourney (services/illustration*.py). Lit des chapitres déjà traduits et n'écrit qu'à côté (`.scenes.json`),
+    # mais l'épopée est en cours de construction → « off » par défaut, activé par la Console de bilbao.
+    "illustration_recit": False,
 }
 
 EXTRACTEURS_PDF = [

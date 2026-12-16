@@ -150,6 +150,54 @@ class EtatJobEtude(BaseModel):
     journal: list[str] = Field(default_factory=list)
 
 
+class SceneIllustrable(BaseModel):
+    """Une scène qu'une image peut figer (épopée E16, illustrations d'un récit traduit)."""
+
+    # « <chapitre>-<n> », donné après la fusion des sections d'un chapitre : stable tant que le chapitre n'est pas refait.
+    id: str = ""
+    titre: str = Field(min_length=1)
+    lieu: str = ""
+    personnages: list[str] = Field(default_factory=list)
+    action: str = ""
+    ambiance: str = ""
+    # Ce qu'on VOIT, en anglais (les générateurs d'images lisent l'anglais) : base du prompt d'image.
+    description_visuelle: str = Field(min_length=1)
+
+
+class IllustrationChapitre(BaseModel):
+    """Scènes d'un chapitre. Écrites d'un bloc : jamais un chapitre à moitié analysé (comme la traduction)."""
+
+    index: int
+    titre: str
+    # en_attente → scenes → termine (ou erreur)
+    etape: str = "en_attente"
+    scenes: list[SceneIllustrable] = Field(default_factory=list)
+    # Vrai une fois le chapitre analysé en entier : distingue « aucune scène visuelle » (termine, scenes vide) de « pas encore fait ».
+    analyse: bool = False
+    a_faire: bool = False
+
+
+class EtatJobIllustration(BaseModel):
+    """État persistant d'un job d'extraction de scènes (suivi + reprise). Un fichier par traduction."""
+
+    job_id: str
+    # Le document TRADUIT dont on lit les chapitres ; l'état est écrit à côté (`<sortie>.scenes.json`).
+    chemin_sortie: str
+    modele_ollama: str
+    # Langue des titres, lieux, actions et ambiances : celle de la traduction (jamais un menu, piège 2).
+    langue: str = "français"
+    statut: StatutJob
+    chapitres: list[IllustrationChapitre] = Field(default_factory=list)
+    # Une étape = une section de chapitre envoyée au modèle.
+    etapes_completees: int = 0
+    total_etapes: int = 0
+    temps_debut: float | None = None
+    temps_ecoule_secondes: float = 0.0
+    echecs_passage: list[int] = Field(default_factory=list)
+    erreurs: list[str] = Field(default_factory=list)
+    journal: list[str] = Field(default_factory=list)
+
+
 class ResultatAnalyse(BaseModel):
     """Résultat de l'analyse préliminaire d'un PDF (avant traduction complète)."""
 
