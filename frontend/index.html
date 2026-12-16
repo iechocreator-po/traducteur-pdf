@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=54">
+  <link rel="stylesheet" href="css/style.css?v=55">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -435,10 +435,25 @@
             </div>
             <p id="illu-statut" class="aide" role="status" aria-live="polite"></p>
             <div class="illu-options" id="illu-options" hidden>
-              <div class="ia-ligne">
-                <label class="ia-libelle" for="illu-style">Style</label>
-                <input type="text" class="ds-input" id="illu-style" maxlength="300" placeholder="ex. watercolor, soft light, muted palette">
-              </div>
+              <!-- Fiche visuelle du document (#616) : style, apparence fixe de chaque personnage et lieu, ajoutés aux prompts
+                   des scènes où ils apparaissent. Enregistrée à côté de la traduction (PUT /api/illustration/fiche). -->
+              <details class="illu-fiche" id="illu-fiche">
+                <summary>Fiche visuelle : style, personnages, lieux</summary>
+                <div class="ia-ligne">
+                  <label class="ia-libelle" for="illu-fiche-style">Style</label>
+                  <input type="text" class="ds-input" id="illu-fiche-style" maxlength="300" placeholder="en anglais, ex. watercolor, soft light, muted palette">
+                </div>
+                <p class="aide">Décris l'apparence <strong>en anglais</strong> : elle est ajoutée telle quelle au prompt des scènes où le personnage ou le lieu apparaît.</p>
+                <div class="sidebar-titre">Personnages</div>
+                <div id="illu-fiche-personnages" class="illu-fiche-liste"></div>
+                <button type="button" id="illu-fiche-ajout-perso" class="bouton-lien">+ personnage</button>
+                <div class="sidebar-titre">Lieux</div>
+                <div id="illu-fiche-lieux" class="illu-fiche-liste"></div>
+                <button type="button" id="illu-fiche-ajout-lieu" class="bouton-lien">+ lieu</button>
+                <div class="ia-ligne">
+                  <button type="button" id="illu-fiche-enregistrer" class="ds-btn ds-btn--sm ds-btn--primary">Enregistrer la fiche</button>
+                </div>
+              </details>
               <div class="ia-ligne">
                 <label class="ia-libelle" for="illu-ratio">Ratio</label>
                 <select class="ds-select" id="illu-ratio">
@@ -1181,7 +1196,7 @@
   <script src="js/module-import.js?v=22"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
   <script src="js/bibliotheque-exports.js?v=8"></script>
-  <script src="js/bibliotheque-illustration.js?v=1"></script>
+  <script src="js/bibliotheque-illustration.js?v=2"></script>
   <script src="js/module-laboratoire.js?v=13"></script>
   <script src="js/module-chronique.js?v=2"></script>
   <script src="vendor/anticipation/anticipation-ui.js"></script>

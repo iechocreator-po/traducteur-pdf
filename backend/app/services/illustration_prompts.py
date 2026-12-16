@@ -16,6 +16,7 @@ import time
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.schemas import EtatJobIllustration, SceneIllustrable
+from app.services.illustration_fiche import FicheVisuelle, cle_nom
 
 _RE_RATIO = re.compile(r"^\d{1,2}:\d{1,2}$")
 _RE_VERSION = re.compile(r"^\d{1,2}(\.\d{1,2})?$")
@@ -67,11 +68,30 @@ class OptionsPrompt(BaseModel):
         return v
 
 
-def composer_prompt(scene: SceneIllustrable, options: OptionsPrompt) -> str:
-    """`<description>, <style> --ar 3:2 [--sref …] [--cref …] [--v 7]`. Les paramètres sont toujours en fin de prompt."""
+def _apparences(scene: SceneIllustrable, fiche: FicheVisuelle | None) -> list[str]:
+    """Descriptions fixes de la fiche pour les personnages de la scène, puis son lieu (une seule fois chacune)."""
+    if fiche is None:
+        return []
+    par_perso = {cle_nom(e.nom): e.description for e in fiche.personnages}
+    par_lieu = {cle_nom(e.nom): e.description for e in fiche.lieux}
+    trouvees = [par_perso.get(cle_nom(p), "") for p in scene.personnages] + [par_lieu.get(cle_nom(scene.lieu), "")]
+    vues: list[str] = []
+    for d in (_texte_sur(t).rstrip(" .,;") for t in trouvees):
+        if d and d not in vues:
+            vues.append(d)
+    return vues
+
+
+def composer_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: FicheVisuelle | None = None) -> str:
+    """
+    `<description>, <apparences de la fiche>, <style> --ar 3:2 [--sref …] [--cref …] [--v 7]`.
+    Les paramètres sont toujours en fin de prompt. Le style des options l'emporte sur celui de la fiche (qui est le
+    défaut du document).
+    """
     # Le point final de la description est retiré : « …at dawn., watercolor » est un prompt mal formé.
     description = _texte_sur(scene.description_visuelle).rstrip(" .,;")
-    corps = ", ".join(t for t in (description, _texte_sur(options.style)) if t)
+    style = _texte_sur(options.style) or _texte_sur(fiche.style if fiche else "")
+    corps = ", ".join(t for t in [description, *_apparences(scene, fiche), style] if t)
     parametres = [f"--ar {options.ratio}"]
     if options.sref:
         parametres.append("--sref " + " ".join(options.sref))
@@ -86,16 +106,22 @@ def _chapitres_voulus(etat: EtatJobIllustration, chapitres: list[int] | None):
     return [c for c in sorted(etat.chapitres, key=lambda c: c.index) if c.scenes and (not chapitres or c.index in chapitres)]
 
 
-def lister_prompts(etat: EtatJobIllustration, options: OptionsPrompt, chapitres: list[int] | None = None) -> list[dict]:
+def lister_prompts(
+    etat: EtatJobIllustration, options: OptionsPrompt, chapitres: list[int] | None = None,
+    fiche: FicheVisuelle | None = None,
+) -> list[dict]:
     """Un prompt par scène des chapitres demandés (tous ceux qui ont des scènes si `chapitres` est vide)."""
     return [
         {"id": s.id, "chapitre": c.index, "titre_chapitre": c.titre, "titre": s.titre,
-         "prompt": composer_prompt(s, options)}
+         "prompt": composer_prompt(s, options, fiche)}
         for c in _chapitres_voulus(etat, chapitres) for s in c.scenes
     ]
 
 
-def exporter_markdown(etat: EtatJobIllustration, options: OptionsPrompt, chapitres: list[int] | None = None) -> str:
+def exporter_markdown(
+    etat: EtatJobIllustration, options: OptionsPrompt, chapitres: list[int] | None = None,
+    fiche: FicheVisuelle | None = None,
+) -> str:
     """
     Document Markdown à garder à côté du livre : par chapitre, chaque scène avec ses repères (lieu, personnages, action,
     dans la langue du document) et son prompt dans un bloc de code, prêt à copier. Le prompt est le seul texte en anglais.
@@ -107,7 +133,9 @@ def exporter_markdown(etat: EtatJobIllustration, options: OptionsPrompt, chapitr
         f"<!-- toledo | scènes extraites par : {etat.modele_ollama} | export du {time.strftime('%Y-%m-%d')} -->",
         "",
         "Copie chaque bloc dans Midjourney (site ou Discord) : rien n'est envoyé automatiquement. "
-        f"Ratio {options.ratio}" + (f", style « {_texte_sur(options.style)} »" if options.style.strip() else "") + ".",
+        f"Ratio {options.ratio}"
+        + (f", style « {_texte_sur(options.style or (fiche.style if fiche else ''))} »"
+           if (options.style or (fiche.style if fiche else "")).strip() else "") + ".",
         "",
     ]
     if not voulus:
@@ -120,5 +148,5 @@ def exporter_markdown(etat: EtatJobIllustration, options: OptionsPrompt, chapitr
                 ("Lieu", s.lieu), ("Personnages", ", ".join(s.personnages)), ("Action", s.action), ("Ambiance", s.ambiance),
             ]
             lignes += [f"- {nom} : {_texte_sur(v)}" for nom, v in reperes if v.strip()]
-            lignes += ["", "```", composer_prompt(s, options), "```", ""]
+            lignes += ["", "```", composer_prompt(s, options, fiche), "```", ""]
     return "\n".join(lignes).rstrip() + "\n"

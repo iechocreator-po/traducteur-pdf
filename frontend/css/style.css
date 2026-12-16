@@ -1385,3 +1385,10 @@ details.reglages-lot > summary .aide { margin: 0; }
 .illu-scene-titre { font-weight: 600; font-size: 0.84rem; }
 .illu-scene-reperes { margin: 0.15rem 0 0.35rem; font-size: 0.76rem; color: var(--text-3); }
 .illu-prompt { margin: 0 0 0.35rem; padding: 0.35rem 0.5rem; border-radius: var(--radius-sm); background: var(--surface-2, var(--surface)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem; white-space: pre-wrap; word-break: break-word; user-select: all; }
+.illu-fiche summary { cursor: pointer; color: var(--text-2); font-weight: 600; font-size: 0.8rem; }
+.illu-fiche { display: flex; flex-direction: column; gap: 0.4rem; }
+.illu-fiche-liste { display: flex; flex-direction: column; gap: 0.3rem; }
+.illu-fiche-ligne { display: flex; gap: 0.35rem; }
+.illu-fiche-ligne .ds-input { min-width: 0; }
+.illu-fiche-ligne .illu-fiche-nom { flex: 0 0 7rem; }
+.illu-fiche-ligne .illu-fiche-desc { flex: 1 1 auto; }

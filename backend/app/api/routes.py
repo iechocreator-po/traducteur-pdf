@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
 from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, EtatJobIllustration, ResultatAnalyse
+from app.services.illustration_fiche import FicheVisuelle, charger_fiche, enregistrer_fiche, noms_suggeres
 from app.services.illustration_prompts import OptionsPrompt
 from app.services.translator import lister_modeles_disponibles
 from app.api.validation import EXTENSIONS_IMAGE, resoudre_source, valider_chemin_source
@@ -903,7 +904,8 @@ def prompts_illustration(req: PromptsIllustrationRequest) -> dict:
     """Un prompt d'image par scène (composé, sans appel au modèle). Rien n'est envoyé à Midjourney : l'utilisateur copie."""
     from app.services.illustration_prompts import lister_prompts
 
-    return {"prompts": lister_prompts(_etat_illustration_avec_scenes(req.chemin_md), req.options, req.chapitres)}
+    etat = _etat_illustration_avec_scenes(req.chemin_md)
+    return {"prompts": lister_prompts(etat, req.options, req.chapitres, charger_fiche(etat.chemin_sortie))}
 
 
 @router.post("/illustration/export")
@@ -914,7 +916,37 @@ def export_illustration(req: PromptsIllustrationRequest) -> dict:
     etat = _etat_illustration_avec_scenes(req.chemin_md)
     base = os.path.splitext(os.path.basename(etat.chemin_sortie))[0]
     suffixe = "_".join(str(i) for i in sorted(req.chapitres)) if req.chapitres else "tout"
-    return {"nom": f"{base}_prompts_ch{suffixe}.md", "markdown": exporter_markdown(etat, req.options, req.chapitres)}
+    return {"nom": f"{base}_prompts_ch{suffixe}.md", "markdown": exporter_markdown(etat, req.options, req.chapitres, charger_fiche(etat.chemin_sortie))}
+
+
+@router.get("/illustration/fiche")
+def lire_fiche_illustration(chemin_md: str) -> dict:
+    """Fiche visuelle du document (personnages, lieux, style) et noms des scènes extraites pas encore décrits."""
+    from app.services.illustration_runner import lire_statut_illustration
+
+    _exiger_flag("illustration_recit")
+    chemin_sortie = resoudre_source(None, chemin_md, extensions=(".md",))
+    fiche = charger_fiche(chemin_sortie)
+    return {"fiche": fiche, "suggestions": noms_suggeres(lire_statut_illustration(chemin_sortie), fiche)}
+
+
+class FicheIllustrationRequest(BaseModel):
+    chemin_md: str
+    fiche: FicheVisuelle
+
+    @model_validator(mode="after")
+    def valider(self):
+        if not self.chemin_md.strip():
+            raise ValueError("chemin_md est requis.")
+        return self
+
+
+@router.put("/illustration/fiche")
+def enregistrer_fiche_illustration(req: FicheIllustrationRequest) -> dict:
+    """Enregistre la fiche (remplace la précédente). Les entrées sans description sont gardées : le nom reste suggéré."""
+    _exiger_flag("illustration_recit")
+    chemin_sortie = resoudre_source(None, req.chemin_md, extensions=(".md",))
+    return {"fiche": enregistrer_fiche(chemin_sortie, req.fiche)}
 
 
 @router.get("/etude/statut", response_model=EtatJobEtude | None)

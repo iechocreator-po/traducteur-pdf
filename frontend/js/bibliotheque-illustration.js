@@ -12,7 +12,8 @@
 (function () {
   const SUIVI_MS = 2000;
   const STATUTS_FINIS = new Set(["termine", "erreur", "annule", "en_pause"]);
-  const CLE_OPTIONS = "illustrationOptions";   // style, ratio, références, version : mémorisés pour ce navigateur
+  const CLE_OPTIONS = "illustrationOptions";   // ratio, références, version : mémorisés pour ce navigateur
+  let fiche = { style: "", personnages: [], lieux: [] };   // fiche visuelle du document (#616), en cours d'édition
   let doc = null;
   let chapitres = [];
   let coches = new Set();
@@ -26,8 +27,9 @@
 
   function options() {
     const urls = (id) => $(id).value.split(/\s+/).filter(Boolean);
+    // Le style vient de la fiche du document (enregistrée) : pas de second champ qui la contredirait.
     return {
-      style: $("illu-style").value.trim(),
+      style: "",
       ratio: $("illu-ratio").value,
       sref: urls("illu-sref"),
       cref: urls("illu-cref"),
@@ -37,13 +39,12 @@
 
   function memoriserOptions() {
     const o = options();
-    localStorage.setItem(CLE_OPTIONS, JSON.stringify({ ...o, sref: $("illu-sref").value, cref: $("illu-cref").value }));
+    localStorage.setItem(CLE_OPTIONS, JSON.stringify({ ratio: o.ratio, version: o.version, sref: $("illu-sref").value, cref: $("illu-cref").value }));
   }
 
   function restaurerOptions() {
     try {
       const o = JSON.parse(localStorage.getItem(CLE_OPTIONS) || "{}");
-      $("illu-style").value = o.style || "";
       if (o.ratio) $("illu-ratio").value = o.ratio;
       $("illu-sref").value = o.sref || "";
       $("illu-cref").value = o.cref || "";
@@ -88,9 +89,11 @@
   async function rendreScenes() {
     const zone = $("illu-scenes");
     const avec = etat ? etat.chapitres.filter((c) => c.scenes.length > 0) : [];
+    const avaitOptions = !$("illu-options").hidden;
     $("illu-options").hidden = avec.length === 0;
     zone.textContent = "";
     if (avec.length === 0) return;
+    if (!avaitOptions) await chargerFiche();
     const courant = doc;
     let prompts = [];
     try {
@@ -206,6 +209,68 @@
     }
   }
 
+  // ── Fiche visuelle (#616) ────────────────────────────────────────────────────────────────────────────────────
+  function ligneFiche(liste, entree) {
+    const ligne = document.createElement("div");
+    ligne.className = "illu-fiche-ligne";
+    const nom = document.createElement("input");
+    nom.type = "text"; nom.className = "ds-input illu-fiche-nom"; nom.maxLength = 80;
+    nom.value = entree.nom; nom.placeholder = "Nom"; nom.setAttribute("aria-label", "Nom");
+    const desc = document.createElement("input");
+    desc.type = "text"; desc.className = "ds-input illu-fiche-desc"; desc.maxLength = 300;
+    desc.value = entree.description; desc.placeholder = "Apparence, en anglais"; desc.setAttribute("aria-label", "Apparence");
+    const retirer = document.createElement("button");
+    retirer.type = "button"; retirer.className = "bouton-lien"; retirer.textContent = "✕"; retirer.title = "Retirer";
+    retirer.addEventListener("click", () => ligne.remove());
+    ligne.append(nom, desc, retirer);
+    liste.append(ligne);
+  }
+
+  function rendreFiche() {
+    $("illu-fiche-style").value = fiche.style;
+    for (const [id, items] of [["illu-fiche-personnages", fiche.personnages], ["illu-fiche-lieux", fiche.lieux]]) {
+      $(id).textContent = "";
+      items.forEach((e) => ligneFiche($(id), e));
+    }
+  }
+
+  function lireFiche() {
+    const lignes = (id) => [...$(id).children]
+      .map((l) => ({ nom: l.querySelector(".illu-fiche-nom").value.trim(), description: l.querySelector(".illu-fiche-desc").value.trim() }))
+      .filter((e) => e.nom);
+    return { style: $("illu-fiche-style").value.trim(), personnages: lignes("illu-fiche-personnages"), lieux: lignes("illu-fiche-lieux") };
+  }
+
+  async function chargerFiche() {
+    const courant = doc;
+    try {
+      const r = await apiGet(`/illustration/fiche?chemin_md=${encodeURIComponent(doc.chemin_sortie)}`);
+      if (courant !== doc) return;
+      fiche = r.fiche;
+      // Les noms des scènes pas encore décrits sont proposés en lignes vides : il ne reste qu'à écrire l'apparence.
+      for (const n of r.suggestions.personnages) fiche.personnages.push({ nom: n, description: "" });
+      for (const n of r.suggestions.lieux) fiche.lieux.push({ nom: n, description: "" });
+      rendreFiche();
+    } catch (e) { statut(`⚠ ${e.message}`); }
+  }
+
+  async function apiPut(route, corps) {
+    const rep = await fetch(`${API_BASE}${route}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps),
+    });
+    const data = await rep.json().catch(() => ({}));
+    if (!rep.ok) throw new ErreurApi(rep.status, data);
+    return data;
+  }
+
+  async function enregistrerFiche() {
+    try {
+      await apiPut("/illustration/fiche", { chemin_md: doc.chemin_sortie, fiche: lireFiche() });
+      statut("✓ Fiche enregistrée : les prompts sont à jour.");
+      await rendreScenes();
+    } catch (e) { statut(`⚠ ${e.message}`); }
+  }
+
   async function ouvrir(nouveau) {
     arreterSuivi();
     doc = nouveau;
@@ -232,7 +297,10 @@
   restaurerOptions();
   $("illu-extraire").addEventListener("click", extraire);
   $("illu-exporter").addEventListener("click", exporter);
-  for (const id of ["illu-style", "illu-ratio", "illu-sref", "illu-cref", "illu-version"]) {
+  $("illu-fiche-enregistrer").addEventListener("click", enregistrerFiche);
+  $("illu-fiche-ajout-perso").addEventListener("click", () => ligneFiche($("illu-fiche-personnages"), { nom: "", description: "" }));
+  $("illu-fiche-ajout-lieu").addEventListener("click", () => ligneFiche($("illu-fiche-lieux"), { nom: "", description: "" }));
+  for (const id of ["illu-ratio", "illu-sref", "illu-cref", "illu-version"]) {
     $(id).addEventListener("change", () => { memoriserOptions(); if (etat) rendreScenes(); });
   }
   document.addEventListener("doc-actif", (e) => ouvrir(e.detail));

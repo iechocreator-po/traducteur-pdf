@@ -223,7 +223,7 @@
    "numero": "E16",
    "featureId": 614,
    "titre": "Illustrer un récit traduit avec des images par IA (Midjourney, moteur local)",
-   "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag : illustration_recit (désactivé par défaut). Livré le 15/12/2026 : extraction des scènes d'un chapitre traduit (job en file, Bibliothèque › Illustrer) et prompts Midjourney à copier ou à exporter en .md ; le reste est à construire.",
+   "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag : illustration_recit (désactivé par défaut). Livré le 15/12/2026 : extraction des scènes d'un chapitre traduit (job en file, Bibliothèque › Illustrer) prompts Midjourney à copier ou à exporter en .md, fiche visuelle du document (style, apparence fixe des personnages et lieux, ajoutée aux prompts) ; le reste est à construire.",
    "onglet": "Bibliothèque",
    "statut": "en_construction",
    "date": "2026-12-14",
@@ -235,7 +235,7 @@
     },
     {
      "titre": "Fiche de personnages et de style (cohérence visuelle)",
-     "statut": "idee",
+     "statut": "livree",
      "featureId": 616
     },
     {
