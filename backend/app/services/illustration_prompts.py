@@ -82,6 +82,14 @@ def _apparences(scene: SceneIllustrable, fiche: FicheVisuelle | None) -> list[st
     return vues
 
 
+def corps_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: FicheVisuelle | None = None) -> str:
+    """Le prompt SANS paramètres Midjourney (`--ar`, `--sref`…), pour un moteur qui n'est pas Midjourney (ComfyUI, API
+    cloud) : ces moteurs liraient « --ar 3:2 » comme du texte. Le ratio leur est passé à part."""
+    description = _texte_sur(scene.description_visuelle).rstrip(" .,;")
+    style = _texte_sur(options.style) or _texte_sur(fiche.style if fiche else "")
+    return ", ".join(t for t in [description, *_apparences(scene, fiche), style] if t)
+
+
 def composer_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: FicheVisuelle | None = None) -> str:
     """
     `<description>, <apparences de la fiche>, <style> --ar 3:2 [--sref …] [--cref …] [--v 7]`.

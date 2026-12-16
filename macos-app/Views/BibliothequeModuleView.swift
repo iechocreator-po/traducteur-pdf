@@ -659,6 +659,12 @@ struct BibliothequeModuleView: View {
                         .background(.background.secondary, in: RoundedRectangle(cornerRadius: DS.radiusSm))
                     }
                 }
+
+                // Épopée E16 : scènes et prompts Midjourney (flag illustration_recit).
+                if env.flags["illustration_recit"] == true, let doc = vm.docActif {
+                    IllustrationPanneauView(cheminMd: doc.cheminSortie, chapitreActif: vm.chapActif)
+                        .id(doc.cheminSortie)
+                }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)

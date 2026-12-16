@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=56">
+  <link rel="stylesheet" href="css/style.css?v=57">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -104,6 +104,45 @@
               <label class="ui-switch-knob" for="cloud-toggle" aria-label="Modèles cloud"></label>
               <input type="checkbox" id="cloud-toggle">
             </div>
+          </div>
+        </div>
+        <!-- Moteurs d'image de « Illustrer » (flag illustration_recit) : ComfyUI local et API cloud avec consentement.
+             Logique : js/reglages-illustration.js. La clé n'est jamais relue : le champ reste vide, « définie » s'affiche. -->
+        <div class="ds-card carte" id="reglages-carte-illustration" hidden>
+          <h2>Illustrations — moteurs d'image</h2>
+          <p class="aide"><strong>Midjourney</strong> n'a pas d'API publique : ses prompts se copient à la main. Ici, deux moteurs qui génèrent l'image directement.</p>
+          <div class="sidebar-titre">ComfyUI — local, rien ne quitte l'ordinateur</div>
+          <div class="reglages-ligne reglages-illu-champs">
+            <label for="regl-illu-comfy-url">Adresse</label>
+            <input type="text" class="ds-input" id="regl-illu-comfy-url" placeholder="http://127.0.0.1:8188">
+            <label for="regl-illu-comfy-modele">Modèle</label>
+            <input type="text" class="ds-input" id="regl-illu-comfy-modele" placeholder="vide = le premier modèle installé dans ComfyUI">
+          </div>
+          <p class="aide" id="regl-illu-comfy-etat" role="status"></p>
+          <div class="sidebar-titre">API cloud — le texte des scènes part chez le fournisseur</div>
+          <div class="reglages-ligne reglages-illu-champs">
+            <label for="regl-illu-cloud-url">Adresse</label>
+            <input type="text" class="ds-input" id="regl-illu-cloud-url" placeholder="https://api.openai.com/v1">
+            <label for="regl-illu-cloud-modele">Modèle</label>
+            <input type="text" class="ds-input" id="regl-illu-cloud-modele" placeholder="gpt-image-1">
+            <label for="regl-illu-cloud-cle">Clé d'API</label>
+            <input type="password" class="ds-input" id="regl-illu-cloud-cle" autocomplete="off" placeholder="saisir pour la définir ou la remplacer">
+          </div>
+          <div class="reglages-ligne">
+            <div class="aide">
+              <p>OFF par défaut. Activé, la description visuelle de chaque scène (tirée de votre récit), avec le style et l'apparence des personnages de la fiche, est envoyée à ce fournisseur pour générer l'image. Retirer le consentement bloque tout envoi suivant.</p>
+              <p id="regl-illu-cloud-etat"></p>
+            </div>
+            <div class="ui-switch" id="regl-illu-cloud-switch">
+              <span class="ui-switch-state" id="regl-illu-cloud-state">OFF</span>
+              <label class="ui-switch-knob" for="regl-illu-cloud-toggle" aria-label="API cloud d'images"></label>
+              <input type="checkbox" id="regl-illu-cloud-toggle">
+            </div>
+          </div>
+          <div class="reglages-ligne">
+            <button type="button" id="regl-illu-enregistrer" class="ds-btn ds-btn--sm ds-btn--primary">Enregistrer les réglages</button>
+            <button type="button" id="regl-illu-retirer-cle" class="ds-btn ds-btn--sm">Retirer la clé</button>
+            <span class="aide" id="regl-illu-statut" role="status"></span>
           </div>
         </div>
         <div class="ds-card carte" id="reglages-carte-lab">
@@ -478,6 +517,12 @@
               </div>
               <button type="button" id="illu-exporter" class="ds-btn ds-btn--sm">⬇ Exporter les prompts (.md)</button>
             </div>
+            <!-- Moteur d'image (#619, #620) : ComfyUI local ou API cloud avec consentement. Midjourney reste manuel. -->
+            <div class="illu-moteur" id="illu-moteur-zone">
+              <label class="ia-libelle" for="illu-moteur">Générer avec</label>
+              <select class="ds-select" id="illu-moteur" aria-describedby="illu-moteur-aide"></select>
+            </div>
+            <p class="aide" id="illu-moteur-aide" role="status"></p>
             <div id="illu-scenes" class="illu-scenes"></div>
           </section>
         </div>
@@ -1196,7 +1241,7 @@
   <script src="js/module-import.js?v=22"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
   <script src="js/bibliotheque-exports.js?v=8"></script>
-  <script src="js/bibliotheque-illustration.js?v=3"></script>
+  <script src="js/bibliotheque-illustration.js?v=4"></script>
   <script src="js/module-laboratoire.js?v=13"></script>
   <script src="js/module-chronique.js?v=2"></script>
   <script src="vendor/anticipation/anticipation-ui.js"></script>
@@ -1206,6 +1251,7 @@
   <script src="js/labo-decoupe.js?v=3"></script>
   <script src="js/ui-ids.js?v=2"></script>
   <script src="js/reglages.js?v=6"></script>
+  <script src="js/reglages-illustration.js?v=1"></script>
   <script src="js/reglages-styles.js?v=2"></script>
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=12"></script>

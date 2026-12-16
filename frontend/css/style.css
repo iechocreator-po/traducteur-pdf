@@ -1395,3 +1395,7 @@ details.reglages-lot > summary .aide { margin: 0; }
 .illu-image { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.4rem; }
 .illu-vignette { max-width: 100%; max-height: 14rem; border-radius: var(--radius-sm); border: 1px solid var(--border); }
 .illu-scene.is-depot { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.reglages-illu-champs { display: grid; grid-template-columns: 6rem 1fr; gap: 0.35rem 0.6rem; align-items: center; }
+.reglages-illu-champs label { font-size: 0.78rem; color: var(--text-3); }
+.illu-moteur { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.illu-moteur .ds-select { max-width: 16rem; }

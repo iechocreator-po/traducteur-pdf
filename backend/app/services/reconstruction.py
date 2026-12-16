@@ -29,7 +29,7 @@ import os
 import re
 import time
 
-from app.services import scan_colonnes
+from app.services import illustration_images, scan_colonnes
 from app.services.controle_langue import MARQUE_NON_TRADUIT
 from app.services.persistance import ecrire_binaire_atomique, ecrire_json_atomique, ecrire_texte_atomique, lire_json_tolerant
 
@@ -1151,6 +1151,20 @@ def generer_pdf(chemin_traduit: str) -> dict:
             pages_suite.append(n)
         calque.close()
 
+    # Annexe (E16) : les images générées pour les scènes, une page chacune. Le scan garde sa mise en page d'origine ;
+    # une scène n'a pas de position sur ces pages, d'où l'annexe plutôt qu'une insertion dans le texte.
+    scenes = illustration_images.images_pour_export(chemin_traduit)
+    if scenes:
+        derniere = sortie[sortie.page_count - 1].rect if sortie.page_count else pymupdf.paper_rect("a4")
+        W, H = derniere.width, derniere.height
+        for sc in scenes:
+            page = sortie.new_page(width=W, height=H)
+            legende = f"Illustration — {sc['titre_chapitre']} · {sc['titre']}"
+            page.insert_htmlbox(pymupdf.Rect(W * 0.06, H * 0.03, W * 0.94, H * 0.09), html_mod.escape(legende),
+                                css="* { font-family: sans-serif; font-size: 10pt; color: #404040; }")
+            page.insert_image(pymupdf.Rect(W * 0.06, H * 0.10, W * 0.94, H * 0.94), filename=sc["chemin"])
+            nb_illus += 1
+
     sortie.set_metadata({"title": os.path.basename(os.path.splitext(chemin_traduit)[0]),
                          "creator": "Traducteur PDF (toledo) — mise en page reconstruite"})
     ecrire_binaire_atomique(loc["sortie_pdf"], sortie.tobytes(garbage=3, deflate=True))
@@ -1227,6 +1241,22 @@ def generer_html(chemin_traduit: str, titre: str | None = None) -> dict:
             f'<img loading="lazy" src="{_data_uri(os.path.join(loc["dossier_illus"], info["apercu"]))}" '
             f'alt="Scan d\'origine, page {n}"><figcaption>Scan d\'origine — page {n}</figcaption></figure>'
             f'<div class="texte">{"".join(morceaux) or "<p class=vide>(page sans texte)</p>"}</div></div></section>')
+
+    scenes = illustration_images.images_pour_export(chemin_traduit)
+    if scenes:
+        # Annexe (E16) : images générées pour les scènes, groupées par chapitre ; les pages du scan gardent leur forme.
+        figures, chapitre = [], None
+        for sc in scenes:
+            if sc["chapitre"] != chapitre:
+                chapitre = sc["chapitre"]
+                figures.append(f'<h2>{html_mod.escape(sc["titre_chapitre"])}</h2>')
+            figures.append(f'<figure class="illus"><img loading="lazy" src="{_data_uri(sc["chemin"])}" '
+                           f'alt="{html_mod.escape(sc["titre"])}"><figcaption>{html_mod.escape(sc["titre"])}</figcaption></figure>')
+        sommaire.append(("illustrations-generees", "Illustrations générées", n))
+        pages_html.append('<section class="page" id="illustrations-generees"><div class="page-tete">'
+                          '<span class="folio">Illustrations générées</span></div>'
+                          f'<div class="page-corps"><div class="texte">{"".join(figures)}</div></div></section>')
+        nb_illus += len(scenes)
 
     titre = titre or os.path.basename(os.path.splitext(chemin_traduit)[0])
     toc = "".join(f'<li><a href="#{a}">{inline_html(t)}</a> <span class="p">p. {p}</span></li>' for a, t, p in sommaire)

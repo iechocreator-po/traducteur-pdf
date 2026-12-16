@@ -298,6 +298,36 @@ class _RegistreImages:
         return json.dumps(self.donnees).replace("</", "<\\/")
 
 
+def figures_scenes(chemin_traduit: str, index: int, attribut: Callable[[str], str | None]) -> tuple[str, int]:
+    """
+    Images générées rattachées aux scènes du chapitre `index` (épopée E16, #618) → (HTML des figures, nombre).
+
+    Placées en fin de chapitre : une scène n'a pas de position dans le texte. Rien si le flag `illustration_recit` est
+    éteint (les exports restent alors ce qu'ils étaient) ou si le chapitre n'a aucune image. Les images vivent à côté de la
+    traduction : `attribut` (même garde que les images extraites) les lit comme n'importe quelle image du dossier.
+    """
+    from app.config.feature_flags import charger_flags
+    from app.services.illustration_images import trouver_image
+    from app.services.illustration_runner import lire_statut_illustration
+
+    if not charger_flags().get("illustration_recit"):
+        return "", 0
+    etat = lire_statut_illustration(chemin_traduit)
+    if etat is None:
+        return "", 0
+    figures: list[str] = []
+    for chap in etat.chapitres:
+        if chap.index != index:
+            continue
+        for sc in chap.scenes:
+            chemin = trouver_image(chemin_traduit, sc.id)
+            attr = attribut(os.path.basename(chemin)) if chemin else None
+            if attr:
+                figures.append(f'<figure><img {attr} alt="{html_mod.escape(sc.titre)}">'
+                               f'<figcaption>{html_mod.escape(sc.titre)}</figcaption></figure>')
+    return "".join(figures), len(figures)
+
+
 def _etat(chemin_traduit: str):
     try:
         from app.services.job_manager import charger_etat
@@ -390,7 +420,9 @@ def generer_html(chemin_traduit: str, titre: str | None = None) -> dict:
         titre_c = _titre_chapitre(c)
         titres: list[tuple[int, str, str]] = []
         corps, n = markdown_en_html(md, images_trad, ident, titres, titre_c)
-        nb_images += n
+        figures, n_scenes = figures_scenes(chemin_traduit, c["index"], images_trad)
+        corps += figures
+        nb_images += n + n_scenes
         original = doc["source"].get(c["index"])
         bloc_orig = ""
         if original and _a_du_texte(original):
@@ -449,6 +481,7 @@ ul.sommaire a { color: #1a1a1a; text-decoration: none; }
 a { color: #0f5c5a; }
 img { width: 100%; }
 figure { margin: 6pt 0; text-align: center; }
+figcaption { font-size: 8.5pt; color: #666; margin-top: 2pt; }
 blockquote { margin: 6pt 0 6pt 12pt; color: #444; }
 pre { font-family: monospace; font-size: 8pt; background-color: #f2f2f2; padding: 4pt; }
 code { font-family: monospace; font-size: 9pt; }
@@ -478,7 +511,9 @@ def generer_pdf(chemin_traduit: str, titre: str | None = None) -> dict:
         ident = f"c{c['index']}"
         titre_c = _titre_chapitre(c)
         corps, n = markdown_en_html(md, images, ident, None, titre_c)
-        nb_images += n
+        figures, n_scenes = figures_scenes(chemin_traduit, c["index"], images)
+        corps += figures
+        nb_images += n + n_scenes
         sections.append(f'<h2 id="{ident}">{html_mod.escape(titre_c)}</h2>{corps}')
         sommaire.append(f'<li><a href="#{ident}">{html_mod.escape(titre_c)}</a></li>')
     if not sections:
@@ -577,6 +612,7 @@ h3, h4, h5 { text-align:left; line-height:1.3; }
 h3 { font-size:1.3em; color:var(--accent); margin:1.5em 0 .5em; } h4 { font-size:1.12em; margin:1.3em 0 .4em; } h5 { font-size:1em; font-style:italic; margin:1.1em 0 .3em; }
 figure { margin:1.2em 0; text-align:center; }
 figure img { max-width:100%; height:auto; min-height:2em; border-radius:6px; cursor:zoom-in; background:#fff; }
+figcaption { font-size:.85em; opacity:.7; margin-top:.3em; }
 blockquote { margin:1em 0; padding:.2em 0 .2em 1em; border-left:3px solid var(--bord); color:var(--doux); }
 pre { background:var(--fond); border:1px solid var(--bord); border-radius:6px; padding:.8em 1em; overflow:auto; font-size:.8em; line-height:1.45; text-align:left; }
 code { font-family:ui-monospace, Menlo, monospace; font-size:.88em; }

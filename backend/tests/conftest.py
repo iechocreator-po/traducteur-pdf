@@ -65,3 +65,11 @@ def ollama_client_isole(tmp_path, monkeypatch):
     # Cache « toujours frais » et vide : aucune requête réelle. Un test qui veut lire /api/tags remet `instant` à 0.
     monkeypatch.setitem(ollama_client._cache, "modeles", [])
     monkeypatch.setitem(ollama_client._cache, "instant", float("inf"))
+
+
+@pytest.fixture(autouse=True)
+def reglages_illustration_isoles(tmp_path, monkeypatch):
+    """Réglages des moteurs d'image (clé d'API, consentement) dans un fichier temporaire : jamais le vrai
+    `reglages_illustration.json` du développeur, qui porte une clé."""
+    from app.services import illustration_moteurs
+    monkeypatch.setattr(illustration_moteurs, "_FICHIER_REGLAGES", str(tmp_path / "reglages_illustration_test.json"))

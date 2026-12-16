@@ -11,7 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
 from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, EtatJobIllustration, ResultatAnalyse
-from app.services import illustration_images
+from app.services import illustration_images, illustration_moteurs
 from app.services.illustration_fiche import FicheVisuelle, charger_fiche, enregistrer_fiche, noms_suggeres
 from app.services.illustration_prompts import OptionsPrompt
 from app.services.translator import lister_modeles_disponibles
@@ -1003,6 +1003,94 @@ def retirer_image_illustration(chemin_md: str, scene: str) -> dict:
     if not illustration_images.retirer_image(chemin_sortie, scene):
         raise HTTPException(status_code=404, detail="Aucune image pour cette scène.")
     return {"ok": True}
+
+
+# ── Moteurs d'image (#619 ComfyUI local, #620 API cloud avec consentement) ──────────────────────────────────────
+
+@router.get("/illustration/moteurs")
+def moteurs_illustration() -> dict:
+    """Moteurs d'image et leur état réel (joignable ou non, avec la raison) + réglages sans la clé."""
+    _exiger_flag("illustration_recit")
+    return {"moteurs": illustration_moteurs.etats_moteurs(), "reglages": illustration_moteurs.reglages_publics()}
+
+
+class ReglagesMoteursRequest(BaseModel):
+    comfyui_url: str | None = None
+    comfyui_checkpoint: str | None = None
+    cloud_url: str | None = None
+    cloud_modele: str | None = None
+    cloud_cle: str | None = None
+    retirer_cle: bool = False
+
+
+@router.put("/illustration/reglages")
+def regler_moteurs_illustration(req: ReglagesMoteursRequest) -> dict:
+    """Enregistre les réglages fournis. La clé n'est jamais renvoyée : seulement « définie »."""
+    _exiger_flag("illustration_recit")
+    try:
+        return illustration_moteurs.enregistrer_reglages(**req.model_dump())
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+class ConsentementImageRequest(BaseModel):
+    autorise: bool
+
+
+@router.post("/illustration/reglages/cloud")
+def consentement_cloud_illustration(req: ConsentementImageRequest) -> dict:
+    """Donne ou retire le consentement à envoyer le texte des scènes à l'API cloud. Vérifié à chaque envoi."""
+    _exiger_flag("illustration_recit")
+    try:
+        return illustration_moteurs.enregistrer_consentement_cloud(req.autorise)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+class GenererImageRequest(BaseModel):
+    chemin_md: str
+    scene: str
+    moteur: Literal["comfyui", "cloud"]
+    options: OptionsPrompt = Field(default_factory=OptionsPrompt)
+
+
+@router.post("/illustration/generer")
+def generer_image_illustration(req: GenererImageRequest) -> dict:
+    """
+    Enfile la génération de l'image d'UNE scène par le moteur choisi (jamais Midjourney : pas d'API publique). Moteur
+    non joignable, clé absente ou consentement manquant : 409 avec la raison, aucune image factice, aucun repli sur un
+    autre moteur. L'image générée remplace celle de la scène.
+    """
+    import io
+
+    from app.services.illustration_prompts import corps_prompt
+
+    chemin_sortie, etat = _chemin_et_etat_illustration(req.chemin_md)
+    scene = next((s for c in (etat.chapitres if etat else []) for s in c.scenes if s.id == req.scene), None)
+    if scene is None:
+        raise HTTPException(status_code=422, detail="Scène inconnue : extrais d'abord les scènes de ce chapitre.")
+    prompt = corps_prompt(scene, req.options, charger_fiche(chemin_sortie))
+
+    def ecrire(octets: bytes) -> None:
+        illustration_images.enregistrer_image(chemin_sortie, etat, req.scene, io.BytesIO(octets).read)
+
+    try:
+        job_id = illustration_moteurs.demarrer_generation(
+            chemin_sortie, req.scene, req.moteur, prompt, req.options.ratio, ecrire)
+    except illustration_moteurs.MoteurIndisponible as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return {"job_id": job_id}
+
+
+@router.get("/illustration/generer/statut")
+def statut_generation_illustration(job_id: str) -> dict:
+    _exiger_flag("illustration_recit")
+    g = illustration_moteurs.etat_generation(job_id)
+    if g is None:
+        raise HTTPException(status_code=404, detail="Génération inconnue.")
+    return {k: g[k] for k in ("job_id", "scene", "moteur", "statut", "erreur")}
 
 
 @router.get("/etude/statut", response_model=EtatJobEtude | None)

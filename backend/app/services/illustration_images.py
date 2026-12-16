@@ -134,3 +134,28 @@ def retirer_image(chemin_sortie: str, scene_id: str) -> bool:
         return False
     os.remove(chemin)
     return True
+
+
+def images_pour_export(chemin_sortie: str) -> list[dict]:
+    """
+    [{chapitre, titre_chapitre, id, titre, chemin}] des scènes qui ont une image, dans l'ordre des chapitres : ce que
+    les exports d'un scan ajoutent en annexe. Vide si le flag `illustration_recit` est éteint (les exports restent alors ce
+    qu'ils étaient) ou s'il n'y a ni état ni image. Les exports d'un document ordinaire placent, eux, chaque image en fin
+    de son chapitre (`export_document.figures_scenes`).
+    """
+    from app.config.feature_flags import charger_flags
+    from app.services.illustration_runner import lire_statut_illustration
+
+    if not charger_flags().get("illustration_recit"):
+        return []
+    etat = lire_statut_illustration(chemin_sortie)
+    if etat is None:
+        return []
+    trouvees = []
+    for chap in sorted(etat.chapitres, key=lambda c: c.index):
+        for sc in chap.scenes:
+            chemin = trouver_image(chemin_sortie, sc.id)
+            if chemin:
+                trouvees.append({"chapitre": chap.index, "titre_chapitre": chap.titre, "id": sc.id,
+                                 "titre": sc.titre, "chemin": chemin})
+    return trouvees

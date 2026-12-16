@@ -310,6 +310,30 @@ actor APIService {
         return try decoder.decode(EtatJobEtude.self, from: data)
     }
 
+    // MARK: - Illustrer un récit (épopée E16, flag illustration_recit)
+
+    /// Enfile l'extraction des scènes des chapitres TRADUITS donnés. 422 (message lisible) si l'un n'est pas entièrement traduit.
+    func extraireScenes(cheminMd: String, chapitres: [Int]) async throws {
+        _ = try await postAny("illustration", body: [
+            "chemin_md": cheminMd,
+            "chapitres_selectionnes": chapitres,
+        ])
+    }
+
+    func illustrationStatut(cheminMd: String) async throws -> EtatJobIllustration? {
+        var components = URLComponents(url: base.appendingPathComponent("illustration/statut"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "chemin_md", value: cheminMd)]
+        let data = try await executer(URLRequest(url: components.url!))
+        if data.isEmpty || data == Data("null".utf8) { return nil }
+        return try decoder.decode(EtatJobIllustration.self, from: data)
+    }
+
+    /// Un prompt Midjourney par scène, composé par le backend (style et apparences de la fiche du document inclus).
+    func promptsIllustration(cheminMd: String) async throws -> [PromptIllustration] {
+        let data = try await postAny("illustration/prompts", body: ["chemin_md": cheminMd])
+        return try decoder.decode(PromptsIllustrationReponse.self, from: data).prompts
+    }
+
     func featureFlags() async throws -> [String: Bool] {
         let data = try await executer(URLRequest(url: base.appendingPathComponent("feature-flags")))
         return (try? decoder.decode([String: Bool].self, from: data)) ?? [:]

@@ -18,6 +18,8 @@
 		C3AA100200000000000A0002 /* ImportModuleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AA100100000000000A0001 /* ImportModuleView.swift */; };
 		C3AA900200000000000F0002 /* VosTraductionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AA900100000000000F0001 /* VosTraductionsView.swift */; };
 		C3AA100400000000000A0004 /* BibliothequeModuleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AA100300000000000A0003 /* BibliothequeModuleView.swift */; };
+		C3E160010000000000160001 /* IllustrationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E160020000000000160002 /* IllustrationModels.swift */; };
+		C3E160030000000000160003 /* IllustrationPanneauView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E160040000000000160004 /* IllustrationPanneauView.swift */; };
 		C3AA100600000000000A0006 /* LaboratoireModuleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AA100500000000000A0005 /* LaboratoireModuleView.swift */; };
 /* End PBXBuildFile section */
 
@@ -54,6 +56,8 @@
 		C3AA100100000000000A0001 /* ImportModuleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportModuleView.swift; sourceTree = "<group>"; };
 		C3AA900100000000000F0001 /* VosTraductionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VosTraductionsView.swift; sourceTree = "<group>"; };
 		C3AA100300000000000A0003 /* BibliothequeModuleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibliothequeModuleView.swift; sourceTree = "<group>"; };
+		C3E160020000000000160002 /* IllustrationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllustrationModels.swift; sourceTree = "<group>"; };
+		C3E160040000000000160004 /* IllustrationPanneauView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllustrationPanneauView.swift; sourceTree = "<group>"; };
 		C3AA100500000000000A0005 /* LaboratoireModuleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaboratoireModuleView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -125,6 +129,7 @@
 			isa = PBXGroup;
 			children = (
 				C3C9B5B22FF1C302007507DA /* AppModels.swift */,
+				C3E160020000000000160002 /* IllustrationModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -142,6 +147,7 @@
 			isa = PBXGroup;
 			children = (
 				C3AA100300000000000A0003 /* BibliothequeModuleView.swift */,
+				C3E160040000000000160004 /* IllustrationPanneauView.swift */,
 				C3EE385D2FF34B09003E6118 /* GlossaireView.swift */,
 				C3AA100100000000000A0001 /* ImportModuleView.swift */,
 				C3AA900100000000000F0001 /* VosTraductionsView.swift */,
@@ -296,6 +302,8 @@
 				C3AEC60D2FF1C8AC00257B8D /* ContentView.swift in Sources */,
 				C3F00D022FF1C8AC00257B8D /* Theme.swift in Sources */,
 				C3C9B5BC2FF1C302007507DA /* AppModels.swift in Sources */,
+				C3E160010000000000160001 /* IllustrationModels.swift in Sources */,
+				C3E160030000000000160003 /* IllustrationPanneauView.swift in Sources */,
 				C3C9B5BD2FF1C302007507DA /* APIService.swift in Sources */,
 				C3C9B5BE2FF1C302007507DA /* BackendLauncher.swift in Sources */,
 				C3EE385B2FF34B09003E6118 /* ScheduledJobsView.swift in Sources */,

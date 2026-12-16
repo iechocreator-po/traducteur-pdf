@@ -21,6 +21,7 @@
   let coches = new Set();
   let suivi = null;
   let etat = null;
+  let moteurs = [];                    // [{id, nom, local, disponible, raison}] : état réel, relu à l'ouverture
 
   const statut = (t) => { $("illu-statut").textContent = t || ""; };
   const actif = () => featureFlags.illustration_recit === true;
@@ -140,6 +141,56 @@
     }
   }
 
+  async function lireMoteurs() {
+    try { moteurs = (await apiGet("/illustration/moteurs")).moteurs; } catch { moteurs = []; }
+    const sel = $("illu-moteur");
+    const choisi = sel.value;
+    sel.textContent = "";
+    const manuel = new Option("Midjourney / autre : prompt à copier (manuel)", "");
+    sel.append(manuel);
+    for (const m of moteurs) {
+      const o = new Option(`${m.nom}${m.local ? "" : " ☁"}${m.disponible ? "" : " — indisponible"}`, m.id);
+      o.disabled = !m.disponible;
+      sel.append(o);
+    }
+    if ([...sel.options].some((o) => o.value === choisi && !o.disabled)) sel.value = choisi;
+    majAideMoteur();
+  }
+
+  function majAideMoteur() {
+    const m = moteurs.find((x) => x.id === $("illu-moteur").value);
+    const indispo = moteurs.filter((x) => !x.disponible).map((x) => `${x.nom} : ${x.raison}`);
+    $("illu-moteur-aide").textContent = m
+      ? (m.local ? "Génération locale : le texte reste sur cet ordinateur."
+                 : "⚠ API cloud : la description visuelle de la scène est envoyée au fournisseur (consentement donné dans ⚙ Réglages).")
+      : indispo.join(" · ");
+    document.querySelectorAll(".illu-generer").forEach((b) => { b.hidden = !m; });
+  }
+
+  async function generer(carte, zone, id, bouton) {
+    const moteur = $("illu-moteur").value;
+    if (!moteur) return;
+    bouton.disabled = true;
+    const avant = bouton.textContent;
+    bouton.textContent = "Génération…";
+    statut(`Génération de l'image de la scène ${id} (${moteur})…`);
+    try {
+      const r = await apiPost("/illustration/generer", { chemin_md: doc.chemin_sortie, scene: id, moteur, options: options() }, API_TIMEOUT_LONG_MS);
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        const g = await apiGet(`/illustration/generer/statut?job_id=${encodeURIComponent(r.job_id)}`);
+        if (g.statut === "termine") break;
+        if (g.statut === "erreur" || g.statut === "annule") throw new Error(g.erreur || "Génération annulée.");
+      }
+      statut(`✓ Image générée pour la scène ${id}.`);
+      rendreImage(carte, zone, id, { version: Date.now() });
+    } catch (e) {
+      statut(`⚠ ${e.message}`);
+      bouton.disabled = false;
+      bouton.textContent = avant;
+    }
+  }
+
   async function envoyerImage(carte, zone, id, fichier) {
     if (!fichier) return;
     const form = new FormData();
@@ -173,6 +224,12 @@
     ajout.textContent = info ? "Remplacer l'image" : "Ajouter l'image";
     ajout.addEventListener("click", () => entree.click());
     zone.append(entree, ajout);
+    const gen = document.createElement("button");
+    gen.type = "button"; gen.className = "ds-btn ds-btn--sm illu-generer";
+    gen.textContent = info ? "Regénérer" : "Générer l'image";
+    gen.hidden = !$("illu-moteur").value;
+    gen.addEventListener("click", () => generer(carte, zone, id, gen));
+    zone.append(gen);
     if (info) {
       const retrait = document.createElement("button");
       retrait.type = "button"; retrait.className = "bouton-lien"; retrait.textContent = "Retirer";
@@ -343,6 +400,7 @@
     majBouton();
     if ($("illu-panneau").hidden) return;
     const courant = doc;
+    await lireMoteurs();
     try {
       const data = await apiPost("/chapitres", { chemin_md: doc.chemin_sortie }, API_TIMEOUT_LONG_MS);
       if (courant !== doc) return;
@@ -357,6 +415,8 @@
 
   restaurerOptions();
   $("illu-extraire").addEventListener("click", extraire);
+  $("illu-moteur").addEventListener("change", majAideMoteur);
+  document.addEventListener("moteurs-image-changes", lireMoteurs);
   $("illu-exporter").addEventListener("click", exporter);
   $("illu-fiche-enregistrer").addEventListener("click", enregistrerFiche);
   $("illu-fiche-ajout-perso").addEventListener("click", () => ligneFiche($("illu-fiche-personnages"), { nom: "", description: "" }));
