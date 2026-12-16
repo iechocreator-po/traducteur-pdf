@@ -1392,3 +1392,6 @@ details.reglages-lot > summary .aide { margin: 0; }
 .illu-fiche-ligne .ds-input { min-width: 0; }
 .illu-fiche-ligne .illu-fiche-nom { flex: 0 0 7rem; }
 .illu-fiche-ligne .illu-fiche-desc { flex: 1 1 auto; }
+.illu-image { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.illu-vignette { max-width: 100%; max-height: 14rem; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.illu-scene.is-depot { outline: 2px dashed var(--accent); outline-offset: 2px; }

@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
 from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, EtatJobIllustration, ResultatAnalyse
+from app.services import illustration_images
 from app.services.illustration_fiche import FicheVisuelle, charger_fiche, enregistrer_fiche, noms_suggeres
 from app.services.illustration_prompts import OptionsPrompt
 from app.services.translator import lister_modeles_disponibles
@@ -947,6 +948,61 @@ def enregistrer_fiche_illustration(req: FicheIllustrationRequest) -> dict:
     _exiger_flag("illustration_recit")
     chemin_sortie = resoudre_source(None, req.chemin_md, extensions=(".md",))
     return {"fiche": enregistrer_fiche(chemin_sortie, req.fiche)}
+
+
+def _chemin_et_etat_illustration(chemin_md: str):
+    from app.services.illustration_runner import lire_statut_illustration
+
+    _exiger_flag("illustration_recit")
+    chemin_sortie = resoudre_source(None, chemin_md, extensions=(".md",))
+    return chemin_sortie, lire_statut_illustration(chemin_sortie)
+
+
+@router.get("/illustration/images")
+def images_illustration(chemin_md: str) -> dict:
+    """Scènes qui ont une image rattachée : {id: {taille_octets, version}}."""
+    chemin_sortie, etat = _chemin_et_etat_illustration(chemin_md)
+    return {"images": illustration_images.lister_images(chemin_sortie, etat)}
+
+
+@router.post("/illustration/image")
+async def envoyer_image_illustration(
+    request: Request, chemin_md: Annotated[str, Form()], scene: Annotated[str, Form()],
+    fichier: UploadFile = File(...),
+) -> dict:
+    """Rattache une image (PNG, JPEG, WebP) à une scène ; remplace la précédente. Garde `Origin` comme /upload."""
+    from app.api.validation import verifier_origine_upload
+
+    verifier_origine_upload(request.headers.get("origin"))
+    chemin_sortie, etat = _chemin_et_etat_illustration(chemin_md)
+    try:
+        return illustration_images.enregistrer_image(
+            chemin_sortie, etat, scene, lambda: fichier.file.read(1024 * 1024),
+        )
+    except illustration_images.ImageInvalide as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.get("/illustration/image")
+def lire_image_illustration(chemin_md: str, scene: str):
+    """Sert l'image d'une scène (le navigateur ne lit pas le disque). 404 sans image."""
+    from fastapi.responses import FileResponse
+
+    chemin_sortie, _ = _chemin_et_etat_illustration(chemin_md)
+    chemin = illustration_images.trouver_image(chemin_sortie, scene)
+    if chemin is None:
+        raise HTTPException(status_code=404, detail="Aucune image pour cette scène.")
+    ext = os.path.splitext(chemin)[1].lstrip(".")
+    return FileResponse(chemin, media_type=illustration_images.media_type(ext), headers={"Cache-Control": "no-cache"})
+
+
+@router.delete("/illustration/image")
+def retirer_image_illustration(chemin_md: str, scene: str) -> dict:
+    """Retire l'image d'une scène (le fichier seulement ; la scène et son prompt restent)."""
+    chemin_sortie, _ = _chemin_et_etat_illustration(chemin_md)
+    if not illustration_images.retirer_image(chemin_sortie, scene):
+        raise HTTPException(status_code=404, detail="Aucune image pour cette scène.")
+    return {"ok": True}
 
 
 @router.get("/etude/statut", response_model=EtatJobEtude | None)

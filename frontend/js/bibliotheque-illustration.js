@@ -5,7 +5,9 @@
  *     filmable, avec une description visuelle en anglais). Le suivi interroge GET /illustration/statut.
  *  2. Scènes affichées par chapitre ; POST /illustration/prompts compose un prompt Midjourney par scène (aucun appel au
  *     modèle) selon le style, le ratio et les références choisis. « Copier » met le prompt dans le presse-papiers.
- *  3. « Exporter » : POST /illustration/export → fichier .md téléchargé par le navigateur.
+ *  3. Image générée (#618) : glissée sur la scène ou choisie avec « Ajouter l'image » (PNG, JPEG, WebP), elle s'affiche en
+ *     vignette ; une par scène, remplaçable, retirable. toledo ne génère rien : l'image vient de Midjourney (ou d'ailleurs).
+ *  4. « Exporter » : POST /illustration/export → fichier .md téléchargé par le navigateur.
  *
  * Rien n'est envoyé à Midjourney : l'utilisateur colle lui-même le prompt. Le document actif arrive par "doc-actif".
  */
@@ -104,6 +106,9 @@
     }
     if (courant !== doc) return;
     const parId = new Map(prompts.map((p) => [p.id, p.prompt]));
+    let images = {};
+    try { images = (await apiGet(`/illustration/images?chemin_md=${encodeURIComponent(doc.chemin_sortie)}`)).images; } catch { /* sans vignettes */ }
+    if (courant !== doc) return;
     for (const c of avec) {
       const t = document.createElement("p");
       t.className = "illu-chap-titre";
@@ -126,10 +131,66 @@
         bouton.className = "ds-btn ds-btn--sm";
         bouton.textContent = "Copier le prompt";
         bouton.addEventListener("click", () => copier(prompt.textContent, bouton));
-        carte.append(titre, reperes, prompt, bouton);
+        const zoneImage = document.createElement("div");
+        zoneImage.className = "illu-image";
+        carte.append(titre, reperes, prompt, bouton, zoneImage);
+        rendreImage(carte, zoneImage, s.id, images[s.id]);
         zone.append(carte);
       }
     }
+  }
+
+  async function envoyerImage(carte, zone, id, fichier) {
+    if (!fichier) return;
+    const form = new FormData();
+    form.append("chemin_md", doc.chemin_sortie);
+    form.append("scene", id);
+    form.append("fichier", fichier);
+    statut(`Envoi de l'image de la scène ${id}…`);
+    try {
+      const rep = await fetch(`${API_BASE}/illustration/image`, { method: "POST", body: form });
+      const data = await rep.json().catch(() => ({}));
+      if (!rep.ok) throw new ErreurApi(rep.status, data);
+      statut(`✓ Image rattachée à la scène ${id}.`);
+      rendreImage(carte, zone, id, { version: Date.now() });
+    } catch (e) { statut(`⚠ ${e.message}`); }
+  }
+
+  function rendreImage(carte, zone, id, info) {
+    zone.textContent = "";
+    if (info) {
+      const img = document.createElement("img");
+      img.className = "illu-vignette";
+      img.alt = `Image de la scène ${id}`;
+      img.src = `${API_BASE}/illustration/image?chemin_md=${encodeURIComponent(doc.chemin_sortie)}&scene=${encodeURIComponent(id)}&v=${info.version}`;
+      zone.append(img);
+    }
+    const entree = document.createElement("input");
+    entree.type = "file"; entree.accept = "image/png,image/jpeg,image/webp"; entree.hidden = true;
+    entree.addEventListener("change", () => envoyerImage(carte, zone, id, entree.files[0]));
+    const ajout = document.createElement("button");
+    ajout.type = "button"; ajout.className = "ds-btn ds-btn--sm";
+    ajout.textContent = info ? "Remplacer l'image" : "Ajouter l'image";
+    ajout.addEventListener("click", () => entree.click());
+    zone.append(entree, ajout);
+    if (info) {
+      const retrait = document.createElement("button");
+      retrait.type = "button"; retrait.className = "bouton-lien"; retrait.textContent = "Retirer";
+      retrait.addEventListener("click", async () => {
+        try {
+          const rep = await fetch(`${API_BASE}/illustration/image?chemin_md=${encodeURIComponent(doc.chemin_sortie)}&scene=${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (!rep.ok) throw new ErreurApi(rep.status, await rep.json().catch(() => ({})));
+          rendreImage(carte, zone, id, null);
+        } catch (e) { statut(`⚠ ${e.message}`); }
+      });
+      zone.append(retrait);
+    }
+    carte.ondragover = (ev) => { ev.preventDefault(); carte.classList.add("is-depot"); };
+    carte.ondragleave = () => carte.classList.remove("is-depot");
+    carte.ondrop = (ev) => {
+      ev.preventDefault(); carte.classList.remove("is-depot");
+      envoyerImage(carte, zone, id, ev.dataTransfer.files[0]);
+    };
   }
 
   function texteProgression(e) {
