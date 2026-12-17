@@ -212,16 +212,16 @@ class MoteurComfyUI:
                                     "ou indique son nom dans ⚙ Réglages.")
         return noms[0]
 
-    def generer(self, prompt: str, ratio: str) -> bytes:
+    def generer(self, prompt: str, ratio: str, negatif: str = "", graine: int | None = None) -> bytes:
         largeur, hauteur = taille_comfyui(ratio)
         flux = {
             "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": self._checkpoint()}},
             "2": {"class_type": "CLIPTextEncode", "inputs": {"text": prompt, "clip": ["1", 1]}},
-            "3": {"class_type": "CLIPTextEncode", "inputs": {"text": NEGATIF_COMFYUI, "clip": ["1", 1]}},
+            "3": {"class_type": "CLIPTextEncode", "inputs": {"text": ", ".join(t for t in (NEGATIF_COMFYUI, negatif) if t), "clip": ["1", 1]}},
             "4": {"class_type": "EmptyLatentImage", "inputs": {"width": largeur, "height": hauteur, "batch_size": 1}},
             "5": {"class_type": "KSampler", "inputs": {
                 "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0],
-                "seed": int.from_bytes(os.urandom(6), "big"), "steps": 25, "cfg": 7.0,
+                "seed": graine if graine is not None else int.from_bytes(os.urandom(6), "big"), "steps": 25, "cfg": 7.0,
                 "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0}},
             "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
             "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "toledo"}},
@@ -267,7 +267,8 @@ class MoteurCloud:
                               "Consentement non donné : le texte des scènes ne part pas hors du poste (⚙ Réglages).")
         return EtatMoteur(self.id, self.nom, False, True)
 
-    def generer(self, prompt: str, ratio: str) -> bytes:
+    def generer(self, prompt: str, ratio: str, negatif: str = "", graine: int | None = None) -> bytes:
+        # L'API d'images n'a ni prompt négatif ni tirage fixe : seul le style écrit dans le prompt assure la cohérence.
         e = self.etat()
         if not e.disponible:
             raise MoteurIndisponible(e.raison)
@@ -336,7 +337,7 @@ def _maj(job_id: str, **champs) -> None:
 
 
 def demarrer_generation(chemin_sortie: str, scene_id: str, moteur_id: str, prompt: str, ratio: str,
-                        ecrire_image) -> str:
+                        ecrire_image, negatif: str = "", graine: int | None = None) -> str:
     """
     Enfile la génération d'UNE image. `ecrire_image(octets)` la rattache à la scène (valide le type, écrit atomiquement) ;
     elle est fournie par la route pour que ce module ne connaisse ni l'état des scènes ni le disque du document.
@@ -368,7 +369,7 @@ def demarrer_generation(chemin_sortie: str, scene_id: str, moteur_id: str, promp
                 return
             _maj(job_id, statut="en_cours")
             # Reconstruit le moteur : consentement et clé sont relus à l'instant de l'envoi, pas à celui de la demande.
-            octets = moteurs()[moteur_id].generer(prompt, ratio)
+            octets = moteurs()[moteur_id].generer(prompt, ratio, negatif, graine)
             ecrire_image(octets)
             _maj(job_id, statut="termine")
         except (MoteurIndisponible, GenerationEchouee) as err:

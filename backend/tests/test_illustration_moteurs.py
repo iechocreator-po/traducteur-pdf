@@ -240,7 +240,7 @@ def test_route_generer_comfyui_rattache_l_image_et_n_envoie_pas_les_parametres_m
     assert _attendre(rep.json()["job_id"])["statut"] == "termine"
     assert illustration_images.trouver_image(doc, "0-1")
     texte = faux.posts()[0]["corps"]["prompt"]["2"]["inputs"]["text"]
-    assert texte == "A woman on a quay, gouache" and "--ar" not in texte
+    assert texte == "gouache, A woman on a quay" and "--ar" not in texte
 
 
 def test_route_generer_moteur_absent_donne_409_sans_image_ni_repli(doc):

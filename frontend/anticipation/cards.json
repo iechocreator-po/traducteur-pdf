@@ -223,8 +223,8 @@
    "numero": "E16",
    "featureId": 614,
    "titre": "Illustrer un récit traduit avec des images par IA (Midjourney, moteur local)",
-   "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag : illustration_recit (désactivé par défaut). Livré le 15/12/2026 : extraction des scènes d'un chapitre traduit (job en file, Bibliothèque › Illustrer) prompts Midjourney à copier ou à exporter en .md, fiche visuelle du document (style, apparence fixe des personnages et lieux, ajoutée aux prompts), import des images générées rattachées aux scènes, images de scènes dans les exports PDF et HTML (document ordinaire : fin de chapitre ; scan : annexe), moteur local ComfyUI et API cloud avec consentement (ComfyUI validé en vrai avec SDXL ; API cloud testée avec un faux serveur seulement, sans vraie clé), panneau macOS partiel (extraction des scènes et prompts à copier, vérifié par swiftc -typecheck, sans build Xcode). Reste : valider l'API cloud en vrai, et sur macOS la fiche visuelle, les images et les moteurs.",
-   "onglet": "Bibliothèque",
+   "description": "Générer des images à partir d'un récit traduit dans toledo. Constat au 14/12/2026 : Midjourney n'a pas d'API publique officielle (site web et bot Discord seulement) ; les « API Midjourney » tierces sont des wrappers non officiels qui violent ses conditions d'utilisation et envoient le texte à un tiers. Proposition : un seul point d'entrée « moteur d'image » avec trois adaptateurs. (1) Midjourney assisté : toledo découpe le chapitre en scènes et produit un prompt par scène (--ar, --sref, --cref), vous les collez dans Midjourney puis glissez les images obtenues dans toledo. (2) Moteur local (ComfyUI, FLUX, SDXL), fidèle au 100 % local. (3) API cloud officielle d'un autre fournisseur, sous consentement explicite comme les modèles Ollama cloud. Flag : illustration_recit (désactivé par défaut). Livré le 15/12/2026 : extraction des scènes d'un chapitre traduit (job en file, onglet Illustrations) prompts Midjourney à copier ou à exporter en .md, fiche visuelle du document (style, apparence fixe des personnages et lieux, ajoutée aux prompts), import des images générées rattachées aux scènes, images de scènes dans les exports PDF et HTML (document ordinaire : fin de chapitre ; scan : annexe), moteur local ComfyUI et API cloud avec consentement (ComfyUI validé en vrai avec SDXL ; API cloud testée avec un faux serveur seulement, sans vraie clé), panneau macOS partiel (extraction des scènes et prompts à copier, vérifié par swiftc -typecheck, sans build Xcode). Reste : valider l'API cloud en vrai, et sur macOS la fiche visuelle, les images et les moteurs.",
+   "onglet": "Illustrations",
    "statut": "en_construction",
    "date": "2026-12-14",
    "elements": [
@@ -262,6 +262,11 @@
      "titre": "Illustrations dans les exports PDF/HTML et l'app macOS",
      "statut": "en_construction",
      "featureId": 621
+    },
+    {
+     "titre": "Onglet Illustrations : un style par document, tirage fixe, génération à la suite",
+     "statut": "en_construction",
+     "featureId": 623
     }
    ],
    "liens": [

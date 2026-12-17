@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
 from app.models.schemas import DemandeTraduction, EtatJob, EtatJobEtude, EtatJobIllustration, ResultatAnalyse
+from app.services.illustration_styles import STYLE_PAR_DEFAUT, graine_du_document, liste_styles, style_choisi
 from app.services import illustration_images, illustration_moteurs
 from app.services.illustration_fiche import FicheVisuelle, charger_fiche, enregistrer_fiche, noms_suggeres
 from app.services.illustration_prompts import OptionsPrompt
@@ -920,6 +921,13 @@ def export_illustration(req: PromptsIllustrationRequest) -> dict:
     return {"nom": f"{base}_prompts_ch{suffixe}.md", "markdown": exporter_markdown(etat, req.options, req.chapitres, charger_fiche(etat.chemin_sortie))}
 
 
+@router.get("/illustration/styles")
+def styles_illustration() -> dict:
+    """Préréglages de style : un par document, appliqué à toutes ses scènes."""
+    _exiger_flag("illustration_recit")
+    return {"styles": liste_styles(), "defaut": STYLE_PAR_DEFAUT}
+
+
 @router.get("/illustration/fiche")
 def lire_fiche_illustration(chemin_md: str) -> dict:
     """Fiche visuelle du document (personnages, lieux, style) et noms des scènes extraites pas encore décrits."""
@@ -1052,6 +1060,7 @@ class GenererImageRequest(BaseModel):
     scene: str
     moteur: Literal["comfyui", "cloud"]
     options: OptionsPrompt = Field(default_factory=OptionsPrompt)
+    variation: bool = False   # True : tirage au hasard (« Regénérer ») ; False : le tirage du document
 
 
 @router.post("/illustration/generer")
@@ -1069,14 +1078,18 @@ def generer_image_illustration(req: GenererImageRequest) -> dict:
     scene = next((s for c in (etat.chapitres if etat else []) for s in c.scenes if s.id == req.scene), None)
     if scene is None:
         raise HTTPException(status_code=422, detail="Scène inconnue : extrais d'abord les scènes de ce chapitre.")
-    prompt = corps_prompt(scene, req.options, charger_fiche(chemin_sortie))
+    fiche = charger_fiche(chemin_sortie)
+    prompt = corps_prompt(scene, req.options, fiche)
+    preset = style_choisi(fiche.style_id, fiche.style)
 
     def ecrire(octets: bytes) -> None:
         illustration_images.enregistrer_image(chemin_sortie, etat, req.scene, io.BytesIO(octets).read)
 
     try:
         job_id = illustration_moteurs.demarrer_generation(
-            chemin_sortie, req.scene, req.moteur, prompt, req.options.ratio, ecrire)
+            chemin_sortie, req.scene, req.moteur, prompt, req.options.ratio, ecrire,
+            negatif=preset["negatif"] if preset else "",
+            graine=None if req.variation else graine_du_document(chemin_sortie, fiche.graine))
     except illustration_moteurs.MoteurIndisponible as e:
         raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:

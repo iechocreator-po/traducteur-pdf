@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.models.schemas import EtatJobIllustration, SceneIllustrable
 from app.services.illustration_fiche import FicheVisuelle, cle_nom
+from app.services.illustration_styles import style_choisi
 
 _RE_RATIO = re.compile(r"^\d{1,2}:\d{1,2}$")
 _RE_VERSION = re.compile(r"^\d{1,2}(\.\d{1,2})?$")
@@ -86,8 +87,16 @@ def corps_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: FicheVi
     """Le prompt SANS paramètres Midjourney (`--ar`, `--sref`…), pour un moteur qui n'est pas Midjourney (ComfyUI, API
     cloud) : ces moteurs liraient « --ar 3:2 » comme du texte. Le ratio leur est passé à part."""
     description = _texte_sur(scene.description_visuelle).rstrip(" .,;")
-    style = _texte_sur(options.style) or _texte_sur(fiche.style if fiche else "")
-    return ", ".join(t for t in [description, *_apparences(scene, fiche), style] if t)
+    # Le style en TÊTE : en fin d'un long prompt, le modèle lui donne moins de poids, et les images divergent.
+    return ", ".join(t for t in [_style(options, fiche), description, *_apparences(scene, fiche)] if t)
+
+
+def _style(options: OptionsPrompt, fiche: FicheVisuelle | None) -> str:
+    """Style des options, sinon celui du document : préréglage puis précisions libres. Sans fiche, rien."""
+    if _texte_sur(options.style) or fiche is None:
+        return _texte_sur(options.style)
+    preset = style_choisi(fiche.style_id, fiche.style)
+    return ", ".join(t for t in [preset["prompt"] if preset else "", _texte_sur(fiche.style)] if t)
 
 
 def composer_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: FicheVisuelle | None = None) -> str:
@@ -98,8 +107,7 @@ def composer_prompt(scene: SceneIllustrable, options: OptionsPrompt, fiche: Fich
     """
     # Le point final de la description est retiré : « …at dawn., watercolor » est un prompt mal formé.
     description = _texte_sur(scene.description_visuelle).rstrip(" .,;")
-    style = _texte_sur(options.style) or _texte_sur(fiche.style if fiche else "")
-    corps = ", ".join(t for t in [description, *_apparences(scene, fiche), style] if t)
+    corps = ", ".join(t for t in [description, *_apparences(scene, fiche), _style(options, fiche)] if t)
     parametres = [f"--ar {options.ratio}"]
     if options.sref:
         parametres.append("--sref " + " ".join(options.sref))

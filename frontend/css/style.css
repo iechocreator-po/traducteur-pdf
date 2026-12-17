@@ -1373,7 +1373,7 @@ details.reglages-lot > summary .aide { margin: 0; }
 /* Boutons de mise en page hors Scan multi-colonnes : visibles mais inactifs (js/bibliotheque-exports.js › regler). */
 .ds-btn.is-indisponible { opacity: 0.45; cursor: not-allowed; }
 
-/* ── Illustrer un récit (épopée E16, js/bibliotheque-illustration.js) ─────────────────────────────────────────── */
+/* ── Illustrer un récit (épopée E16, js/module-illustrations.js) ─────────────────────────────────────────── */
 .illu-panneau { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem; }
 .illu-chapitres { display: flex; flex-direction: column; gap: 0.15rem; max-height: 11rem; overflow-y: auto; font-size: 0.82rem; }
 .illu-options { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -1399,3 +1399,10 @@ details.reglages-lot > summary .aide { margin: 0; }
 .reglages-illu-champs label { font-size: 0.78rem; color: var(--text-3); }
 .illu-moteur { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .illu-moteur .ds-select { max-width: 16rem; }
+.illu-page { display: flex; flex-direction: column; gap: var(--space-4, 1rem); max-width: 56rem; margin: 0 auto; }
+.illu-page h2 { margin: 0 0 0.5rem; font-size: var(--t-carte); }
+.illu-page .ds-card { display: flex; flex-direction: column; gap: 0.5rem; }
+.illu-page .ds-select, .illu-page .ds-input { min-width: 0; }
+.illu-page .ia-ligne .ds-input { flex: 1 1 14rem; }
+.illu-styles { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.illu-style-texte { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

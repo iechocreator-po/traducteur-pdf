@@ -27,7 +27,9 @@ class EntreeFiche(BaseModel):
 
 
 class FicheVisuelle(BaseModel):
-    style: str = Field(default="", max_length=300)
+    style: str = Field(default="", max_length=300)        # précisions libres, ajoutées au préréglage
+    style_id: str = Field(default="", max_length=30)      # préréglage (illustration_styles), un seul par document
+    graine: int | None = Field(default=None, ge=0, lt=2**48)  # tirage du document ; None = dérivé du nom
     personnages: list[EntreeFiche] = Field(default_factory=list, max_length=MAX_ENTREES)
     lieux: list[EntreeFiche] = Field(default_factory=list, max_length=MAX_ENTREES)
 

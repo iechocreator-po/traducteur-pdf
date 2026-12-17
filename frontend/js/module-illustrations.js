@@ -1,21 +1,23 @@
 /**
- * Bibliothèque — panneau « Illustrer » (épopée E16, flag `illustration_recit`).
+ * Onglet « Illustrations » (épopée E16, flag `illustration_recit`), pour un document TRADUIT choisi en haut.
  *
- *  1. Chapitres TRADUITS cochés → POST /illustration : job en file qui extrait les scènes (une scène = un instant
- *     filmable, avec une description visuelle en anglais). Le suivi interroge GET /illustration/statut.
- *  2. Scènes affichées par chapitre ; POST /illustration/prompts compose un prompt Midjourney par scène (aucun appel au
- *     modèle) selon le style, le ratio et les références choisis. « Copier » met le prompt dans le presse-papiers.
- *  3. Image générée (#618) : glissée sur la scène ou choisie avec « Ajouter l'image » (PNG, JPEG, WebP), elle s'affiche en
- *     vignette ; une par scène, remplaçable, retirable. toledo ne génère rien : l'image vient de Midjourney (ou d'ailleurs).
- *  4. « Exporter » : POST /illustration/export → fichier .md téléchargé par le navigateur.
- *
- * Rien n'est envoyé à Midjourney : l'utilisateur colle lui-même le prompt. Le document actif arrive par "doc-actif".
+ *  1. Chapitres cochés → POST /illustration : job en file qui extrait les scènes.
+ *  2. UN style par document (préréglage + précisions), les apparences récurrentes et un tirage, enregistrés dans la fiche :
+ *     toutes les scènes les reçoivent. C'est ce qui rend les images cohérentes.
+ *  3. Images : générées par un moteur (scène par scène ou toutes à la suite), ou importées ; une par scène.
+ *  4. Midjourney reste manuel : « Copier le prompt » ou « Exporter » (.md). Rien ne lui est envoyé.
  */
 (function () {
   const SUIVI_MS = 2000;
   const STATUTS_FINIS = new Set(["termine", "erreur", "annule", "en_pause"]);
+  const CLE_DOC = "illustrationDocument";
   const CLE_OPTIONS = "illustrationOptions";   // ratio, références, version : mémorisés pour ce navigateur
-  let fiche = { style: "", personnages: [], lieux: [] };   // fiche visuelle du document (#616), en cours d'édition
+  let fiche = { style: "", style_id: "", graine: null, personnages: [], lieux: [] };   // fiche visuelle du document
+  let ficheChargee = false;            // jamais enregistrer par-dessus une fiche qu'on n'a pas pu lire
+  let styles = [];                     // préréglages du backend
+  let styleDefaut = "";
+  let lot = false;                     // génération à la suite en cours : style verrouillé
+  let arretDemande = false;
   let doc = null;
   let chapitres = [];
   let coches = new Set();
@@ -92,11 +94,10 @@
   async function rendreScenes() {
     const zone = $("illu-scenes");
     const avec = etat ? etat.chapitres.filter((c) => c.scenes.length > 0) : [];
-    const avaitOptions = !$("illu-options").hidden;
     $("illu-options").hidden = avec.length === 0;
     zone.textContent = "";
+    majLot();
     if (avec.length === 0) return;
-    if (!avaitOptions) await chargerFiche();
     const courant = doc;
     let prompts = [];
     try {
@@ -118,6 +119,7 @@
       for (const s of c.scenes) {
         const carte = document.createElement("div");
         carte.className = "illu-scene";
+        carte.dataset.scene = s.id;
         const titre = document.createElement("div");
         titre.className = "illu-scene-titre";
         titre.textContent = `${s.id} · ${s.titre}`;
@@ -165,17 +167,18 @@
                  : "⚠ API cloud : la description visuelle de la scène est envoyée au fournisseur (consentement donné dans ⚙ Réglages).")
       : indispo.join(" · ");
     document.querySelectorAll(".illu-generer").forEach((b) => { b.hidden = !m; });
+    majLot();
   }
 
-  async function generer(carte, zone, id, bouton) {
+  async function generer(carte, zone, id, bouton, variation) {
     const moteur = $("illu-moteur").value;
-    if (!moteur) return;
+    if (!moteur) return false;
     bouton.disabled = true;
     const avant = bouton.textContent;
     bouton.textContent = "Génération…";
     statut(`Génération de l'image de la scène ${id} (${moteur})…`);
     try {
-      const r = await apiPost("/illustration/generer", { chemin_md: doc.chemin_sortie, scene: id, moteur, options: options() }, API_TIMEOUT_LONG_MS);
+      const r = await apiPost("/illustration/generer", { chemin_md: doc.chemin_sortie, scene: id, moteur, options: options(), variation }, API_TIMEOUT_LONG_MS);
       for (;;) {
         await new Promise((ok) => setTimeout(ok, 1500));
         const g = await apiGet(`/illustration/generer/statut?job_id=${encodeURIComponent(r.job_id)}`);
@@ -184,11 +187,47 @@
       }
       statut(`✓ Image générée pour la scène ${id}.`);
       rendreImage(carte, zone, id, { version: Date.now() });
+      return true;
     } catch (e) {
       statut(`⚠ ${e.message}`);
+      $("illu-lot-statut").textContent = `⚠ Scène ${id} : ${e.message}`;
       bouton.disabled = false;
       bouton.textContent = avant;
+      return false;
     }
+  }
+
+  function majLot() {
+    const pret = !!$("illu-moteur").value && !!document.querySelector("#illu-scenes .illu-scene");
+    $("illu-lot-manquantes").hidden = !pret;
+    $("illu-lot-toutes").hidden = !pret;
+    $("illu-lot-manquantes").disabled = $("illu-lot-toutes").disabled = lot;
+    $("illu-lot-arreter").hidden = !lot;
+    document.querySelectorAll("#illu-styles button, #illu-fiche-enregistrer, #illu-graine-nouvelle, #illu-doc")
+      .forEach((el) => { el.disabled = lot; });
+  }
+
+  // Une image à la fois (le moteur n'en traite qu'une). Arrêt à la première erreur : inutile de la répéter 14 fois.
+  async function genererLot(toutes) {
+    const cartes = [...document.querySelectorAll("#illu-scenes .illu-scene")]
+      .filter((c) => toutes || !c.querySelector(".illu-vignette"));
+    if (!cartes.length) { $("illu-lot-statut").textContent = "Toutes les scènes ont déjà une image."; return; }
+    if (toutes && !confirm(`Refaire les ${cartes.length} images avec le style actuel ? Les images en place, y compris `
+      + "celles que tu as importées, seront remplacées.")) return;
+    const courant = doc;
+    lot = true; arretDemande = false; majLot();
+    let faites = 0;
+    for (const carte of cartes) {
+      if (arretDemande || courant !== doc) break;
+      $("illu-lot-statut").textContent = `Image ${faites + 1}/${cartes.length}…`;
+      const zone = carte.querySelector(".illu-image");
+      const bouton = zone.querySelector(".illu-generer");
+      if (!await generer(carte, zone, carte.dataset.scene, bouton, false)) break;
+      faites += 1;
+    }
+    lot = false; majLot();
+    if (faites === cartes.length) $("illu-lot-statut").textContent = `✓ ${faites} image(s) générée(s) dans le même style.`;
+    else if (arretDemande) $("illu-lot-statut").textContent = `Arrêté : ${faites}/${cartes.length} image(s).`;
   }
 
   async function envoyerImage(carte, zone, id, fichier) {
@@ -228,7 +267,7 @@
     gen.type = "button"; gen.className = "ds-btn ds-btn--sm illu-generer";
     gen.textContent = info ? "Regénérer" : "Générer l'image";
     gen.hidden = !$("illu-moteur").value;
-    gen.addEventListener("click", () => generer(carte, zone, id, gen));
+    gen.addEventListener("click", () => generer(carte, zone, id, gen, !!info));
     zone.append(gen);
     if (info) {
       const retrait = document.createElement("button");
@@ -344,7 +383,32 @@
     liste.append(ligne);
   }
 
+  function styleActif() {
+    if (fiche.style_id) return fiche.style_id;
+    return fiche.style.trim() ? "" : styleDefaut;   // fiche ancienne (texte libre seul) : aucun préréglage
+  }
+
+  function rendreStyles() {
+    const zone = $("illu-styles");
+    zone.textContent = "";
+    const choisi = styleActif();
+    for (const s of styles) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `ds-btn ds-btn--sm${s.id === choisi ? " ds-btn--primary" : ""}`;
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(s.id === choisi));
+      b.textContent = s.nom;
+      b.disabled = lot;
+      b.addEventListener("click", async () => { fiche.style_id = s.id; rendreStyles(); await enregistrerFiche(); });
+      zone.append(b);
+    }
+    $("illu-style-texte").textContent = styles.find((s) => s.id === choisi)?.prompt || "";
+  }
+
   function rendreFiche() {
+    rendreStyles();
+    $("illu-graine").value = fiche.graine ?? "";
     $("illu-fiche-style").value = fiche.style;
     for (const [id, items] of [["illu-fiche-personnages", fiche.personnages], ["illu-fiche-lieux", fiche.lieux]]) {
       $(id).textContent = "";
@@ -356,7 +420,9 @@
     const lignes = (id) => [...$(id).children]
       .map((l) => ({ nom: l.querySelector(".illu-fiche-nom").value.trim(), description: l.querySelector(".illu-fiche-desc").value.trim() }))
       .filter((e) => e.nom);
-    return { style: $("illu-fiche-style").value.trim(), personnages: lignes("illu-fiche-personnages"), lieux: lignes("illu-fiche-lieux") };
+    const graine = $("illu-graine").value.trim();
+    return { style: $("illu-fiche-style").value.trim(), style_id: fiche.style_id, graine: graine === "" ? null : Number(graine),
+             personnages: lignes("illu-fiche-personnages"), lieux: lignes("illu-fiche-lieux") };
   }
 
   async function chargerFiche() {
@@ -365,6 +431,7 @@
       const r = await apiGet(`/illustration/fiche?chemin_md=${encodeURIComponent(doc.chemin_sortie)}`);
       if (courant !== doc) return;
       fiche = r.fiche;
+      ficheChargee = true;
       // Les noms des scènes pas encore décrits sont proposés en lignes vides : il ne reste qu'à écrire l'apparence.
       for (const n of r.suggestions.personnages) fiche.personnages.push({ nom: n, description: "" });
       for (const n of r.suggestions.lieux) fiche.lieux.push({ nom: n, description: "" });
@@ -382,35 +449,67 @@
   }
 
   async function enregistrerFiche() {
+    if (!doc || !ficheChargee) return;
+    const retour = $("illu-fiche-statut");
     try {
-      await apiPut("/illustration/fiche", { chemin_md: doc.chemin_sortie, fiche: lireFiche() });
-      statut("✓ Fiche enregistrée : les prompts sont à jour.");
+      const corps = lireFiche();
+      // Le préréglage affiché est enregistré tel quel : le document garde son style même si le défaut change un jour.
+      corps.style_id = styleActif();
+      fiche = (await apiPut("/illustration/fiche", { chemin_md: doc.chemin_sortie, fiche: corps })).fiche;
+      rendreFiche();
+      retour.textContent = "✓ Enregistré : toutes les scènes suivent ce style.";
       await rendreScenes();
-    } catch (e) { statut(`⚠ ${e.message}`); }
+    } catch (e) { retour.textContent = `⚠ ${e.message}`; }
   }
 
   async function ouvrir(nouveau) {
     arreterSuivi();
     doc = nouveau;
-    chapitres = []; coches = new Set(); etat = null;
-    $("illu-scenes").textContent = "";
+    chapitres = []; coches = new Set(); etat = null; ficheChargee = false; arretDemande = true;
+    fiche = { style: "", style_id: "", graine: null, personnages: [], lieux: [] };
+    rendreFiche();
+    rendreChapitres();
+    for (const id of ["illu-scenes"]) $(id).textContent = "";
+    for (const id of ["illu-fiche-statut", "illu-lot-statut"]) $(id).textContent = "";
     $("illu-options").hidden = true;
     statut("");
-    $("illu-panneau").hidden = !(doc && actif());
-    majBouton();
-    if ($("illu-panneau").hidden) return;
+    majBouton(); majLot();
+    if (!doc || !actif()) return;
     const courant = doc;
     await lireMoteurs();
+    await chargerFiche();
     try {
-      const data = await apiPost("/chapitres", { chemin_md: doc.chemin_sortie }, API_TIMEOUT_LONG_MS);
+      const data = await apiPost("/chapitres", { chemin_md: courant.chemin_sortie }, API_TIMEOUT_LONG_MS);
       if (courant !== doc) return;
       chapitres = data.chapitres;
-    } catch { if (courant !== doc) return; }
+    } catch (e) { if (courant !== doc) return; statut(`⚠ ${e.message}`); }
     await lireEtat();
     if (courant !== doc) return;
     if (etat && !STATUTS_FINIS.has(etat.statut)) suivre();
-    else if (etat) await rendreScenes();
     rendreChapitres();
+  }
+
+  // Liste des documents traduits ; garde la sélection, sinon reprend le document ouvert dans la Bibliothèque.
+  async function lireDocuments(prefere) {
+    let liste = [];
+    try { liste = (await apiGet("/bibliotheque")).documents.filter((d) => d.chemin_sortie); }
+    catch (e) { statut(`⚠ ${e.message}`); return; }
+    const sel = $("illu-doc");
+    sel.textContent = "";
+    for (const d of liste) sel.append(new Option(d.nom, d.chemin_sortie));
+    const voulu = [prefere, doc?.chemin_sortie, localStorage.getItem(CLE_DOC)]
+      .find((c) => c && liste.some((d) => d.chemin_sortie === c)) || liste[0]?.chemin_sortie;
+    if (voulu) sel.value = voulu;
+    const choisi = liste.find((d) => d.chemin_sortie === voulu) || null;
+    if (choisi?.chemin_sortie !== doc?.chemin_sortie || !ficheChargee) await ouvrir(choisi);
+    else await lireMoteurs();
+  }
+
+  let docBibliotheque = null;          // dernier document ouvert dans la Bibliothèque : proposé en arrivant ici
+
+  function afficher() {
+    if (actif() && !$("module-illustrations").hidden) lireDocuments(docBibliotheque);
+    docBibliotheque = null;
   }
 
   restaurerOptions();
@@ -424,6 +523,31 @@
   for (const id of ["illu-ratio", "illu-sref", "illu-cref", "illu-version"]) {
     $(id).addEventListener("change", () => { memoriserOptions(); if (etat) rendreScenes(); });
   }
-  document.addEventListener("doc-actif", (e) => ouvrir(e.detail));
-  document.addEventListener("flags-charges", () => { if (doc) ouvrir(doc); });
+  $("illu-doc").addEventListener("change", () => {
+    const sel = $("illu-doc");
+    localStorage.setItem(CLE_DOC, sel.value);
+    ouvrir({ chemin_sortie: sel.value, nom: sel.selectedOptions[0]?.textContent });
+  });
+  $("illu-lot-manquantes").addEventListener("click", () => genererLot(false));
+  $("illu-lot-toutes").addEventListener("click", () => genererLot(true));
+  $("illu-lot-arreter").addEventListener("click", () => { arretDemande = true; });
+  $("illu-graine-nouvelle").addEventListener("click", () => {
+    $("illu-graine").value = Math.floor(Math.random() * 2 ** 32);
+    enregistrerFiche();
+  });
+  document.addEventListener("doc-actif", (e) => { docBibliotheque = e.detail?.chemin_sortie || null; });
+  document.addEventListener("module-affiche", (e) => { if (e.detail === "illustrations") afficher(); });
+  document.addEventListener("flags-charges", async () => {
+    document.querySelector('.onglet-module[data-module="illustrations"]').hidden = !actif();
+    if (!actif()) {
+      if (localStorage.getItem("module") === "illustrations") activerModule("import");
+      return;
+    }
+    try {
+      const r = await apiGet("/illustration/styles");
+      styles = r.styles; styleDefaut = r.defaut;
+      rendreStyles();
+    } catch (e) { statut(`⚠ ${e.message}`); }
+    afficher();
+  });
 })();
