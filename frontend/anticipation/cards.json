@@ -257,7 +257,7 @@
      "titre": "Adaptateur API cloud optionnel avec consentement",
      "statut": "en_construction",
      "featureId": 620,
-     "description": "Clé et consentement vérifiés à chaque envoi ; « Vérifier la clé » liste les modèles d'image du fournisseur. Génération réelle à valider avec une vraie clé (testée jusqu'ici avec un faux serveur)."
+     "description": "Construit et testé avec un faux serveur ; il manque la validation avec une VRAIE clé OpenAI, que seul JP peut saisir (chaque génération réelle est facturée par le fournisseur). À FAIRE POUR CLORE : 1) ⚙ Réglages › Illustrations › API cloud : saisir la clé, Enregistrer. 2) Cliquer « Vérifier la clé » (aucun texte du récit n'est envoyé) : attendu « Clé acceptée » et l'état du modèle réglé. Si gpt-image-1 n'est pas listé, choisir un modèle d'image de la liste (la page officielle d'OpenAI cite des identifiants plus récents, à confirmer) et enregistrer. 3) Activer le consentement (interrupteur). 4) Onglet Illustrations : choisir une scène, moteur « API cloud », « Générer l'image » ; l'image doit se rattacher à la scène. Noter modèle, taille obtenue et durée. 5) Constater les échecs lisibles, sans jamais afficher la clé : clé refusée (401), quota ou débit (429), modèle inconnu (400 ou 404). 6) Retirer le consentement pendant qu'une demande attend : rien ne doit partir. 7) Si tout passe : marquer #620 livrée dans bilbao et ici. Sinon corriger l'adaptateur (MoteurCloud dans illustration_moteurs.py : modèle par défaut, taille, paramètres) avec un test qui échoue sur l'ancien code, puis recommencer."
     },
     {
      "titre": "Illustrations dans les exports PDF/HTML et l'app macOS",
@@ -277,6 +277,36 @@
      "note": "Source commerciale ; aucune annonce officielle trouvée"
     }
    ]
-  }
+  },
+    {
+     "id": "calque-pdf",
+     "numero": "E17",
+     "featureId": 624,
+     "titre": "Calque : traduire un PDF en gardant la page d'origine (fond et images)",
+     "description": "Retirer le texte d'une page de PDF à couche texte, garder fond, images et mise en forme, puis reposer le texte traduit au même endroit (même idée que Firefly). Prototype validé le 20/12/2026 sur les pages 3, 10 et 25 de Truth or Dare : cartes, sommaire et titres conservés, aucun débordement. Reste : diagnostic par page (texte ou scan), branchement sur le moteur de traduction existant, sortie « _calque.pdf » dans Transformations, validation sur le document entier, choix des polices portables. Les vrais scans (effacer le texte dans l'image) viendront après.",
+     "onglet": "Transformations",
+     "statut": "planifiee",
+     "date": "2026-12-20",
+     "elements": [
+      {
+       "titre": "Nature de la source : texte natif, scan, scan avec couche OCR ou mixte (analyse du document)",
+       "statut": "en_construction",
+       "featureId": 625,
+       "description": "Codé et testé (12 tests) : chaque page est classée sans LLM ni OCR, le document reçoit sa nature et la liste des traitements possibles, affichés à l'import et dans le Laboratoire. Reste à committer et à l'afficher dans l'app macOS."
+      }
+     ]
+    },
+    {
+     "id": "glossaire-document",
+     "numero": "E18",
+     "featureId": 626,
+     "titre": "Glossaire rattaché au document : saisie simple, génération à valider, export",
+     "description": "Un glossaire par document (noms propres, sigles, traductions imposées), alimenté par vous et par une génération de l'IA locale que vous relisez : une proposition n'est appliquée qu'une fois acceptée. Saisie sur une ligne (Entrée enchaîne), liste collée, traduction corrigée dans la ligne, export JSON ou tableur, réutilisation d'un autre document ou d'un modèle. Maquette du 20/12/2026, rien n'est branché.",
+     "onglet": "Laboratoire",
+     "statut": "maquette",
+     "date": "2026-12-20",
+     "page": "docs/maquettes-flux/maquette-4-glossaire-document.html",
+     "libelleBouton": "Ouvrir la maquette"
+    }
  ]
 }

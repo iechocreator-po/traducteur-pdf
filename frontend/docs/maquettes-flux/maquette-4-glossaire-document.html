@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette 4 — Glossaire rattaché au document</title>
+<link rel="stylesheet" href="../../css/tokens.css">
+<link rel="stylesheet" href="../../css/components.css">
+<link rel="stylesheet" href="../../css/theme-toledo.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 var(--font-sans); }
+  .bandeau { background: var(--amber-bg); color: var(--amber); padding: 8px 20px; font-size: 12px; }
+  main { max-width: 900px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 0 0 6px; }
+  .chapeau { color: var(--text-2); margin: 0 0 16px; max-width: 70ch; }
+  .note { color: var(--text-2); font-size: 12px; }
+  .carte { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px; margin-bottom: 14px; }
+  .entete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .doc { background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; font-size: 12px; }
+  .compteur { color: var(--text-2); font-size: 12px; margin-left: auto; }
+
+  /* Saisie : une seule ligne, Entrée ajoute */
+  .saisie { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr) auto; gap: 8px; align-items: end; }
+  .saisie label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+  .saisie .fleche { padding-bottom: 8px; color: var(--text-2); }
+  .aide-saisie { margin: 8px 0 0; }
+  .erreur { color: var(--red); font-size: 12px; min-height: 18px; margin: 6px 0 0; }
+  details.plus { margin-top: 8px; }
+  details.plus > summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+  details.plus textarea { width: 100%; margin-top: 8px; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; align-items: center; }
+  .menu { position: relative; }
+  .menu > .liste { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; min-width: 270px; background: var(--surface);
+                   border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px; display: none; }
+  .menu.ouvert > .liste { display: block; }
+  .menu .liste button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 7px 9px;
+                        border-radius: 7px; font: inherit; cursor: pointer; }
+  .menu .liste button:hover { background: var(--surface-2); }
+  .menu .liste small { display: block; color: var(--text-2); }
+
+  .puces { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .puce { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+  .puce[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr.avalider td { background: color-mix(in srgb, var(--amber-bg) 55%, transparent); }
+  td.source { font-weight: 600; }
+  .cible { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; font: inherit; color: var(--text); }
+  .cible:hover { border-color: var(--border); }
+  .cible:focus { outline: 2px solid var(--accent); background: var(--surface); }
+  .cible::placeholder { color: var(--text-2); font-style: italic; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+  .badge.ia { background: var(--accent-bg); color: var(--accent); }
+  .badge.moi { background: var(--green-bg); color: var(--green); }
+  .occ { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; text-decoration: underline dotted; }
+  .ligne-actions { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+  .icone { background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 7px; cursor: pointer; color: var(--text-2); font: inherit; }
+  .icone:hover { border-color: var(--border); background: var(--surface-2); color: var(--text); }
+  .icone.ok { color: var(--green); } .icone.non { color: var(--red); }
+  .vide { text-align: center; color: var(--text-2); padding: 24px 8px; }
+  .contexte { display: none; margin: 8px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 12px; }
+  .contexte.ouvert { display: block; }
+  .contexte mark { background: var(--amber-bg); color: var(--amber); padding: 0 2px; border-radius: 3px; }
+  .progres { display: none; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 12px; color: var(--text-2); }
+  .progres.actif { display: flex; }
+  .barre { flex: 1; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; max-width: 260px; }
+  .barre > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+  .herite summary { cursor: pointer; color: var(--text-2); font-size: 12px; }
+  .herite ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 12px; }
+  .effet { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .effet > div { background: var(--surface-2); border-radius: 8px; padding: 9px 11px; font-size: 12px; color: var(--text-2); }
+  .effet b { color: var(--text); display: block; margin-bottom: 2px; }
+  pre { background: var(--surface-2); border-radius: 8px; padding: 10px; font: 11px/1.45 var(--font-mono); overflow: auto; margin: 8px 0 0; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px;
+           border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  @media (max-width: 640px) { .saisie { grid-template-columns: 1fr; } .saisie .fleche { display: none; } th.cache, td.cache { display: none; } }
+</style>
+</head>
+<body>
+<div class="bandeau">Maquette (20/12/2026), rien n'est branché : les exemples (Paranoia) sont inventés, l'IA est simulée, rien n'est enregistré. Refonte de la carte « Glossaire » du Laboratoire.</div>
+<main>
+  <div class="entete">
+    <h1>Glossaire du document</h1>
+    <span class="doc" title="Le glossaire est enregistré à côté de ce document">📄 Truth or Dare (2).pdf</span>
+    <span class="compteur" id="compteur"></span>
+  </div>
+  <p class="chapeau">Les mots que la traduction doit <b>garder tels quels</b> (noms propres, sigles) ou <b>traduire toujours de la même façon</b>.
+    Il suit ce document ; vous pouvez l'exporter pour le réutiliser sur d'autres.</p>
+
+  <!-- 1. Saisie -->
+  <section class="carte" aria-labelledby="t-ajout">
+    <h2 id="t-ajout">Ajouter un terme</h2>
+    <form class="saisie" id="form-ajout" autocomplete="off">
+      <label>Terme du document
+        <input class="ds-input" id="in-source" placeholder="ex. Alpha Complex" required>
+      </label>
+      <span class="fleche" aria-hidden="true">→</span>
+      <label>Traduction <span class="note">(vide = garder tel quel)</span>
+        <input class="ds-input" id="in-cible" placeholder="garder tel quel">
+      </label>
+      <button class="ds-btn ds-btn--primary" type="submit">Ajouter</button>
+    </form>
+    <p class="erreur" id="erreur" role="alert"></p>
+    <p class="note aide-saisie">Entrée ajoute et revient au premier champ : on peut en saisir dix à la suite.</p>
+    <details class="plus">
+      <summary>Coller une liste</summary>
+      <textarea class="ds-textarea" id="coller" rows="4" placeholder="Un terme par ligne&#10;Alpha Complex&#10;Troubleshooter => Dépanneur"></textarea>
+      <div class="actions" style="margin-top:8px"><button class="ds-btn" type="button" id="btn-coller">Ajouter ces lignes</button>
+        <span class="note">Même écriture qu'aujourd'hui : <code>terme =&gt; traduction</code>.</span></div>
+    </details>
+  </section>
+
+  <!-- 2. Liste -->
+  <section class="carte" aria-labelledby="t-liste">
+    <h2 id="t-liste">Termes du document</h2>
+    <div class="actions">
+      <button class="ds-btn ds-btn--shine" type="button" id="btn-ia">✨ Proposer un glossaire depuis le document</button>
+      <div class="menu" id="menu-reutiliser">
+        <button class="ds-btn" type="button" data-menu>📚 Réutiliser…</button>
+        <div class="liste" role="menu">
+          <button type="button" data-reuse="Paranoia (modèle)" role="menuitem">Paranoia (modèle)<small>41 termes · modifié le 12/12</small></button>
+          <button type="button" data-reuse="Aeon Trespass : Odyssey" role="menuitem">Aeon Trespass : Odyssey<small>112 termes · document traduit</small></button>
+          <button type="button" data-reuse="Glossaire général" role="menuitem">Glossaire général<small>3 termes · appliqués à tous les documents</small></button>
+          <button type="button" data-reuse="fichier" role="menuitem">Importer un fichier…<small>.json ou .csv</small></button>
+        </div>
+      </div>
+      <div class="menu" id="menu-exporter">
+        <button class="ds-btn" type="button" data-menu>⬇ Exporter</button>
+        <div class="liste" role="menu">
+          <button type="button" data-export="JSON" role="menuitem">Fichier toledo (.json)<small>se réimporte tel quel, garde les notes</small></button>
+          <button type="button" data-export="CSV" role="menuitem">Tableur (.csv)<small>à ouvrir et corriger dans Excel ou Numbers</small></button>
+          <button type="button" data-export="modèle" role="menuitem">Enregistrer comme modèle<small>proposé pour vos prochains documents</small></button>
+        </div>
+      </div>
+    </div>
+    <div class="progres" id="progres" aria-live="polite"><span id="progres-txt"></span><div class="barre"><i id="progres-barre"></i></div></div>
+    <div class="actions" id="bandeau-avalider" hidden>
+      <span class="note" id="txt-avalider"></span>
+      <button class="ds-btn ds-btn--sm" type="button" id="btn-tout-accepter">Tout accepter</button>
+      <button class="ds-btn ds-btn--sm" type="button" id="btn-tout-ecarter">Tout écarter</button>
+    </div>
+    <div class="puces" role="group" aria-label="Filtrer">
+      <button class="puce" type="button" data-filtre="tous" aria-pressed="true">Tous <span id="n-tous"></span></button>
+      <button class="puce" type="button" data-filtre="avalider" aria-pressed="false">À valider <span id="n-avalider"></span></button>
+      <button class="puce" type="button" data-filtre="moi" aria-pressed="false">Mes termes <span id="n-moi"></span></button>
+      <button class="puce" type="button" data-filtre="garde" aria-pressed="false">Gardés tels quels <span id="n-garde"></span></button>
+      <button class="puce" type="button" data-filtre="traduit" aria-pressed="false">Traduits <span id="n-traduit"></span></button>
+    </div>
+    <table>
+      <thead><tr><th>Terme</th><th>Traduction</th><th class="cache">Type</th><th class="cache">Origine</th><th>Vu</th><th></th></tr></thead>
+      <tbody id="corps"></tbody>
+    </table>
+    <div class="vide" id="vide" hidden>Aucun terme ici. Ajoutez-en un ci-dessus, ou laissez l'IA en proposer.</div>
+    <div class="contexte" id="contexte" role="region" aria-live="polite"></div>
+  </section>
+
+  <section class="carte herite">
+    <details>
+      <summary>Hérités du glossaire général (3) : le glossaire du document les remplace s'il contient le même terme</summary>
+      <ul><li>Mongoose Publishing (gardé tel quel)</li><li>PDF (gardé tel quel)</li><li>Labyrinth tile → tuile Labyrinthe</li></ul>
+    </details>
+  </section>
+
+  <!-- 3. Effet -->
+  <section class="carte">
+    <h2>Ce que ça change à la traduction</h2>
+    <div class="effet">
+      <div><b>Seulement ce qui sert</b>À chaque morceau, seuls les termes qui s'y trouvent sont envoyés au modèle : un long glossaire ne ralentit pas.</div>
+      <div><b>Jamais sans votre accord</b>Un terme proposé par l'IA n'est appliqué qu'une fois accepté. « À valider » = ignoré.</div>
+      <div><b>Un terme perdu est signalé</b>Si la traduction ne contient pas le terme attendu, la bibliothèque l'indique (comportement actuel, conservé).</div>
+    </div>
+    <details class="plus"><summary>Pour la suite (technique)</summary>
+      <p class="note">Un fichier <code>&lt;document&gt;.glossaire.json</code> à côté de la traduction, doublé dans le store SQLite comme le reste. Le moteur continue de recevoir des chaînes
+        « terme » ou « terme =&gt; traduction » : seules les entrées acceptées y sont converties. L'écran actuel (une zone de texte) reste valable pour le glossaire général.</p>
+<pre>{
+  "version": 1, "langue_source": "en", "langue_cible": "fr",
+  "termes": [
+    { "source": "Alpha Complex", "cible": null,       "type": "nom_propre", "origine": "moi", "statut": "accepte" },
+    { "source": "Troubleshooter", "cible": "Dépanneur", "type": "terme_jeu",  "origine": "ia",  "statut": "a_valider",
+      "note": "14 occurrences, dès le chapitre 1" }
+  ]
+}</pre>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const TYPES = { nom: "Nom propre", sigle: "Sigle", jeu: "Terme du jeu" };
+let termes = [
+  { source: "Alpha Complex", cible: "", type: "nom", origine: "moi", statut: "accepte", vu: 22 },
+  { source: "Death Leopard", cible: "", type: "nom", origine: "moi", statut: "accepte", vu: 17 },
+  { source: "Health Boxes", cible: "Cases de santé", type: "jeu", origine: "moi", statut: "accepte", vu: 6 },
+];
+// Propositions « de l'IA » simulées (jamais appliquées avant acceptation).
+const PROPOSITIONS = [
+  { source: "Troubleshooter", cible: "Dépanneur", type: "jeu", vu: 14 },
+  { source: "Massagebot", cible: "", type: "nom", vu: 3 },
+  { source: "Bill-B-KCH-5", cible: "", type: "nom", vu: 9 },
+  { source: "TNN", cible: "", type: "sigle", vu: 2 },
+  { source: "Hurt", cible: "Blessé", type: "jeu", vu: 11 },
+  { source: "Handsome Harry", cible: "", type: "nom", vu: 5 },
+];
+const EXTRAITS = {
+  "Troubleshooter": ["…and the poor <mark>Troubleshooter</mark> who gets the old bot? They heal up completely.", "…if any <mark>Troubleshooter</mark> hears this, report to your Friend Computer."],
+  "Hurt": ["…3+ successes means anyone <mark>Hurt</mark> at the gym are back to normal.", "…no successes means they take a <mark>Hurt</mark> as the massagebots work too deep."],
+};
+let filtre = "tous", ouvertContexte = null;
+const $ = (id) => document.getElementById(id);
+const norm = (s) => s.trim().toLowerCase();
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2200); }
+
+function ajouter(source, cible, extra = {}) {
+  source = source.trim(); cible = (cible || "").trim();
+  if (!source) return "Saisissez le terme tel qu'il apparaît dans le document.";
+  const dejaLa = termes.find((t) => norm(t.source) === norm(source));
+  if (dejaLa) return `« ${dejaLa.source} » est déjà dans la liste : modifiez sa ligne plutôt que d'en créer une seconde.`;
+  termes.push({ source, cible, type: /^[A-Z0-9]{2,5}$/.test(source) ? "sigle" : "nom", origine: "moi", statut: "accepte", vu: Math.floor(Math.random() * 9) + 1, ...extra });
+  return "";
+}
+
+function visibles() {
+  return termes.filter((t) => ({
+    tous: true, avalider: t.statut === "a_valider", moi: t.origine === "moi",
+    garde: !t.cible, traduit: !!t.cible,
+  }[filtre]));
+}
+
+function rendre() {
+  const nAv = termes.filter((t) => t.statut === "a_valider").length;
+  const n = { tous: termes.length, avalider: nAv, moi: termes.filter((t) => t.origine === "moi").length,
+              garde: termes.filter((t) => !t.cible).length, traduit: termes.filter((t) => t.cible).length };
+  for (const k in n) $("n-" + k).textContent = `(${n[k]})`;
+  const actifs = termes.length - nAv;
+  $("compteur").textContent = `${actifs} terme${actifs > 1 ? "s" : ""} appliqué${actifs > 1 ? "s" : ""}` + (nAv ? ` · ${nAv} à valider` : "");
+  $("bandeau-avalider").hidden = !nAv;
+  $("txt-avalider").textContent = `${nAv} proposition${nAv > 1 ? "s" : ""} de l'IA : relisez, corrigez la traduction si besoin, puis acceptez.`;
+  const lignes = visibles();
+  $("vide").hidden = lignes.length > 0;
+  $("corps").innerHTML = lignes.map((t) => `
+    <tr class="${t.statut === "a_valider" ? "avalider" : ""}" data-src="${esc(t.source)}">
+      <td class="source">${esc(t.source)}</td>
+      <td><input class="cible" aria-label="Traduction de ${esc(t.source)}" value="${esc(t.cible)}" placeholder="garder tel quel"></td>
+      <td class="cache"><span class="badge">${TYPES[t.type]}</span></td>
+      <td class="cache"><span class="badge ${t.origine}">${t.origine === "ia" ? "✨ IA" : "Moi"}</span></td>
+      <td><button class="occ" type="button" data-ctx="${esc(t.source)}" title="Voir où il apparaît">${t.vu}×</button></td>
+      <td><div class="ligne-actions">
+        ${t.statut === "a_valider"
+          ? `<button class="icone ok" type="button" data-accepter="${esc(t.source)}" title="Accepter">✓ Accepter</button>
+             <button class="icone non" type="button" data-supprimer="${esc(t.source)}" title="Écarter">✕</button>`
+          : `<button class="icone" type="button" data-supprimer="${esc(t.source)}" title="Supprimer" aria-label="Supprimer ${esc(t.source)}">🗑</button>`}
+      </div></td>
+    </tr>`).join("");
+}
+
+$("form-ajout").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const err = ajouter($("in-source").value, $("in-cible").value);
+  $("erreur").textContent = err;
+  if (err) return;
+  $("in-source").value = ""; $("in-cible").value = ""; $("in-source").focus();
+  filtre = "tous"; majPuces(); rendre(); toast("Terme ajouté");
+});
+$("btn-coller").addEventListener("click", () => {
+  let ajoutes = 0, doublons = 0;
+  for (const l of $("coller").value.split("\n")) {
+    if (!l.trim()) continue;
+    const [s, ...r] = l.split("=>");
+    ajouter(s, r.join("=>")) ? doublons++ : ajoutes++;
+  }
+  $("coller").value = ""; rendre();
+  toast(`${ajoutes} ajouté${ajoutes > 1 ? "s" : ""}` + (doublons ? `, ${doublons} déjà présent${doublons > 1 ? "s" : ""}` : ""));
+});
+
+// Corriger la traduction directement dans la ligne (enregistré en quittant le champ)
+$("corps").addEventListener("change", (e) => {
+  if (!e.target.classList.contains("cible")) return;
+  const t = termes.find((x) => x.source === e.target.closest("tr").dataset.src);
+  t.cible = e.target.value.trim(); rendre();
+});
+$("corps").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.accepter) { termes.find((t) => t.source === b.dataset.accepter).statut = "accepte"; rendre(); toast("Terme accepté"); }
+  if (b.dataset.supprimer) { termes = termes.filter((t) => t.source !== b.dataset.supprimer); rendre(); }
+  if (b.dataset.ctx) {
+    const c = $("contexte");
+    if (ouvertContexte === b.dataset.ctx) { c.classList.remove("ouvert"); ouvertContexte = null; return; }
+    ouvertContexte = b.dataset.ctx;
+    const ex = EXTRAITS[b.dataset.ctx] || ["(Le vrai écran montre ici les extraits du document où le terme apparaît, page par page.)"];
+    c.innerHTML = `<b>${esc(b.dataset.ctx)}</b><ul style="margin:6px 0 0;padding-left:18px">${ex.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    c.classList.add("ouvert");
+  }
+});
+
+$("btn-tout-accepter").addEventListener("click", () => { termes.forEach((t) => { if (t.statut === "a_valider") t.statut = "accepte"; }); rendre(); toast("Propositions acceptées"); });
+$("btn-tout-ecarter").addEventListener("click", () => { termes = termes.filter((t) => t.statut !== "a_valider"); rendre(); });
+
+function majPuces() { document.querySelectorAll(".puce").forEach((p) => p.setAttribute("aria-pressed", String(p.dataset.filtre === filtre))); }
+document.querySelectorAll(".puce").forEach((p) => p.addEventListener("click", () => { filtre = p.dataset.filtre; majPuces(); rendre(); }));
+
+// Génération simulée : lecture du document par morceaux, puis propositions « À valider »
+$("btn-ia").addEventListener("click", () => {
+  const btn = $("btn-ia"); btn.disabled = true;
+  const p = $("progres"), barre = $("progres-barre"); p.classList.add("actif");
+  let i = 0; const total = 10;
+  const tick = setInterval(() => {
+    i++; barre.style.width = `${i * 10}%`;
+    $("progres-txt").textContent = `Lecture du chapitre ${i}/${total}, sur votre machine…`;
+    if (i < total) return;
+    clearInterval(tick); p.classList.remove("actif"); btn.disabled = false;
+    let n = 0; PROPOSITIONS.forEach((x) => { if (!ajouter(x.source, x.cible, { type: x.type, origine: "ia", statut: "a_valider", vu: x.vu })) n++; });
+    filtre = "avalider"; majPuces(); rendre(); toast(`${n} proposition${n > 1 ? "s" : ""} à relire`);
+  }, 260);
+});
+
+document.querySelectorAll("[data-menu]").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation(); const m = b.parentElement; const was = m.classList.contains("ouvert");
+  document.querySelectorAll(".menu").forEach((x) => x.classList.remove("ouvert")); if (!was) m.classList.add("ouvert");
+}));
+document.addEventListener("click", () => document.querySelectorAll(".menu").forEach((x) => x.classList.remove("ouvert")));
+document.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => toast(`Maquette : exporterait ${termes.length - termes.filter((t) => t.statut === "a_valider").length} terme(s) acceptés (${b.dataset.export})`)));
+document.querySelectorAll("[data-reuse]").forEach((b) => b.addEventListener("click", () => toast(`Maquette : proposerait « ajouter les nouveaux » ou « remplacer » (${b.dataset.reuse})`)));
+
+$("in-source").addEventListener("input", () => { $("erreur").textContent = ""; });
+majPuces(); rendre();
+</script>
+</body>
+</html>
