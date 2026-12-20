@@ -8,6 +8,7 @@ import re
 
 from app.models.schemas import ResultatAnalyse
 from app.config.settings import CHAPITRE_SOUS_CHUNK_TAILLE_MAX, OLLAMA_NUM_CTX, OLLAMA_NUM_PREDICT_MAX
+from app.services.nature_source import analyser_nature, ratio_texte_corrompu as _ratio_texte_corrompu
 from app.services.ollama_client import poster
 from app.services.pdf_extractor import compter_pages, extraire_texte, decouper_en_chunks, extraire_toc_pdf
 from app.services.translation_runner import SECONDES_PAR_CHUNK_ESTIME
@@ -17,15 +18,6 @@ NB_PAGES_ANALYSE_DEFAUT = 5
 # Au-delà de cette part de caractères illisibles, la couche texte est jugée
 # corrompue (police sans table ToUnicode, ex. export Aperçu/Quartz).
 SEUIL_TEXTE_CORROMPU = 0.3
-
-
-def _ratio_texte_corrompu(texte: str) -> float:
-    """Part de caractères illisibles (contrôle ou U+FFFD) parmi les non-blancs."""
-    significatifs = [c for c in texte if not c.isspace()]
-    if not significatifs:
-        return 0.0
-    illisibles = sum(1 for c in significatifs if c == "�" or ord(c) < 32)
-    return illisibles / len(significatifs)
 
 
 def _appel_llm(prompt: str, modele: str = "llama3.1") -> str:
@@ -48,9 +40,14 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
     Analyse un PDF ou document source : déterministe pour les métriques, LLM pour la langue et
     la recommandation.
     """
+    nature = analyser_nature(chemin_pdf)
     texte_complet = extraire_texte(chemin_pdf)
     nb_pages_total = compter_pages(chemin_pdf)
     texte_extractible = bool(texte_complet.strip())
+    # Un PDF de pages-images « extrait » quand même une balise d'image par page (« ![](…) ») : non vide, donc pris
+    # pour du texte. La nature mesurée page par page tranche.
+    if nature is not None and nature.type == "scan":
+        texte_extractible = False
 
     # Découpe AVEC LA MÊME TAILLE que le moteur unifié (CHAPITRE_SOUS_CHUNK_TAILLE_MAX),
     # sinon on compte ~2× moins de morceaux que le nombre réellement traduit et l'ETA
@@ -68,10 +65,16 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
         return ResultatAnalyse(
             nb_pages_analysees=min(nb_pages, nb_pages_total),
             texte_extractible=False,
-            avertissements=["Aucun texte extrait — le PDF est probablement scanné (image)."],
+            avertissements=[
+                f"Aucun texte exploitable : {nature.pages.get('page_image', 0)} page(s) sur {nature.pages_classees} "
+                "sont des images (scan ou illustrations pleine page)."
+                if nature is not None and nature.type == "scan"
+                else "Aucun texte extrait — le PDF est probablement scanné (image)."
+            ],
             recommandation="Utiliser l'extracteur Tesseract (OCR) avant de tenter une traduction.",
             estimation_nb_chunks=0,
             estimation_temps_secondes=0,
+            nature_source=nature,
         )
 
     ratio_corrompu = _ratio_texte_corrompu(texte_complet)
@@ -86,6 +89,7 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
             recommandation="Utiliser l'extracteur Tesseract (OCR), ou repartir du PDF original.",
             estimation_nb_chunks=0,
             estimation_temps_secondes=0,
+            nature_source=nature,
         )
 
     # Extrait pour le LLM (~2000 caractères suffisent pour la langue et la qualité)
@@ -135,4 +139,5 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
         estimation_nb_chunks=nb_chunks,
         estimation_temps_secondes=estimation_temps,
         nb_chapitres=nb_chapitres,
+        nature_source=nature,
     )

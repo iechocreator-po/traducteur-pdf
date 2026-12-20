@@ -198,6 +198,28 @@ class EtatJobIllustration(BaseModel):
     journal: list[str] = Field(default_factory=list)
 
 
+class TraitementPossible(BaseModel):
+    """Un traitement que la nature du document permet ; `disponible` = existe dans l'application aujourd'hui."""
+
+    id: str
+    libelle: str
+    disponible: bool
+    note: str | None = None
+
+
+class NatureSource(BaseModel):
+    """Nature du PDF source mesurée page par page (voir services/nature_source.py)."""
+
+    type: str  # texte | texte_corrompu | scan | scan_ocr | mixte | inconnu
+    libelle: str
+    nb_pages: int
+    pages_classees: int
+    echantillon: bool = False  # vrai si seules des pages réparties sur le document ont été classées
+    pages: dict[str, int] = Field(default_factory=dict)  # classe de page → nombre de pages
+    pages_fond_image: int = 0  # pages de texte posé sur une image de fond pleine page
+    traitements: list[TraitementPossible] = Field(default_factory=list)
+
+
 class ResultatAnalyse(BaseModel):
     """Résultat de l'analyse préliminaire d'un PDF (avant traduction complète)."""
 
@@ -209,3 +231,4 @@ class ResultatAnalyse(BaseModel):
     estimation_nb_chunks: int = 0
     estimation_temps_secondes: int = 0
     nb_chapitres: int = 0
+    nature_source: NatureSource | None = None  # None : non mesurée (autre format qu'un PDF, fichier protégé)

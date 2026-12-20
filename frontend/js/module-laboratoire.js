@@ -163,6 +163,25 @@ function cheminOutil() {
   return chemin;
 }
 
+const _LIBELLES_CLASSES_PAGE = {
+  texte: "texte", texte_corrompu: "texte illisible", scan_ocr: "scan avec couche OCR",
+  page_image: "page-image (scan ou illustration)", vide: "vide",
+};
+
+// Nature de la source (scan, texte natif…) et ce qu'elle permet ; « — » quand elle n'a pas pu être mesurée.
+function _ligneNatureSource(n) {
+  if (!n) return "<tr><th>Nature de la source</th><td>—</td></tr>";
+  const pages = Object.entries(n.pages)
+    .map(([c, k]) => `${k} ${_LIBELLES_CLASSES_PAGE[c] || c}`).join(" · ");
+  const echant = n.echantillon ? ` (échantillon de ${n.pages_classees} pages sur ${n.nb_pages})` : "";
+  const fond = n.pages_fond_image ? `<br><small>${n.pages_fond_image} page(s) de texte sur fond illustré</small>` : "";
+  const traitements = n.traitements.map((t) =>
+    `<li>${t.disponible ? "✅" : "⏳"} ${_echapperHtml(t.libelle)}${t.note ? ` <small>— ${_echapperHtml(t.note)}</small>` : ""}</li>`).join("");
+  return `<tr><th>Nature de la source</th><td><strong>${_echapperHtml(n.libelle)}</strong>${echant}<br>`
+    + `<small>${_echapperHtml(pages)}</small>${fond}`
+    + (traitements ? `<ul class="liste-traitements">${traitements}</ul>` : "") + "</td></tr>";
+}
+
 $("bouton-analyser").addEventListener("click", async () => {
   const chemin = cheminOutil();
   if (!chemin) return;
@@ -177,6 +196,7 @@ $("bouton-analyser").addEventListener("click", async () => {
       <table class="tableau-analyse">
         <tr><th>Pages analysées</th><td>${d.nb_pages_analysees}</td></tr>
         <tr><th>Texte extractible</th><td>${d.texte_extractible ? "✅ Oui" : "❌ Non"}</td></tr>
+        ${_ligneNatureSource(d.nature_source)}
         <tr><th>Langue détectée</th><td>${_echapperHtml(d.langue_detectee || "—")}</td></tr>
         <tr><th>Chapitres</th><td>${mesure ? d.nb_chapitres : "—"}</td></tr>
         <tr><th>Sections (chunks)</th><td>${mesure ? d.estimation_nb_chunks : "—"}</td></tr>

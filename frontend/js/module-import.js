@@ -92,6 +92,7 @@
         item.chapitres = data.texte_extractible ? data.nb_chapitres : null;
         item.eta = data.texte_extractible ? data.estimation_temps_secondes : null;
         item.recommandation = data.recommandation;
+        item.nature = data.nature_source || null;
         if (data.texte_extractible) {
           item.qualite = data.avertissements.length ? "Correcte" : "Excellente";
           item.stage = "pret";
@@ -502,6 +503,7 @@
         const info = document.createElement("div");
         info.className = "lot-info";
         const morceaux = [];
+        if (item.nature) morceaux.push(`Source : ${item.nature.libelle.toLowerCase()}`);
         if (item.qualite) morceaux.push(`Extraction : ${libelleExtraction(item.qualite)}`);
         if (item.eta != null) morceaux.push(`≈ ${formaterDuree(item.eta)}`);
         if (item.chapitres === 0) morceaux.push("aucun titre : document entier");
