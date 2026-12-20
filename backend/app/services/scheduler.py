@@ -315,7 +315,9 @@ def _lancer_job(job: dict[str, Any]) -> None:
         )
     except Exception as e:
         tentatives = int(job.get("tentatives", 0)) + 1
-        if tentatives >= MAX_TENTATIVES:
+        # Condition permanente (scan sans OCR) : réessayer dix fois ne la changera pas.
+        permanent = getattr(getattr(e, "erreur", None), "code", None) == "source_sans_texte"
+        if permanent or tentatives >= MAX_TENTATIVES:
             _marquer(
                 job["id"],
                 statut="abandonne",

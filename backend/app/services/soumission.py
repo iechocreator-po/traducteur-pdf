@@ -73,6 +73,24 @@ def reinitialiser_soumissions() -> None:
         _soumissions.clear()
 
 
+def controler_source(source_path: str, extracteur: str) -> list[str]:
+    """
+    Garde de nature (diagnostic par page) : refuse un PDF sans texte exploitable pour cet extracteur (422
+    `source_sans_texte`), sinon retourne les avertissements à recopier dans l'état du job. Sans effet pour un .md ou
+    quand la nature ne peut pas être mesurée. Appelé à la soumission ET à la planification (piège 11 : une condition
+    permanente se refuse à la création, pas la nuit).
+    """
+    if not source_path.lower().endswith(".pdf"):
+        return []
+    from app.api.erreurs import source_sans_texte
+    from app.services.nature_source import analyser_nature, controle_traduction
+
+    blocage, avertissements = controle_traduction(analyser_nature(source_path), extracteur)
+    if blocage:
+        raise source_sans_texte(blocage)
+    return avertissements
+
+
 def soumettre_traduction(
     source_path: str,
     langue_source: Langue,
@@ -124,6 +142,9 @@ def soumettre_traduction(
             # périmée, on repart proprement.
             oublier_soumission(cle)
 
+    # ── Nature de la source : un scan lu sans OCR ne produirait rien ─────────
+    avertissements_source = [] if resume else controler_source(source_path, extracteur)
+
     # ── Preflight (⑨) ────────────────────────────────────────────────────────
     # Une VRAIE mini-traduction, pas un ping : un llama-server figé répond encore
     # à /api/tags mais ne génère plus rien.
@@ -143,6 +164,7 @@ def soumettre_traduction(
         resume=resume,
         estimation_temps_total=estimation_temps_total,
         chapitres_selectionnes=chapitres_selectionnes,
+        avertissements_source=avertissements_source,
     )
 
     with _lock:

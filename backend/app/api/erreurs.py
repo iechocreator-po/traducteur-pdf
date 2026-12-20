@@ -84,6 +84,15 @@ def source_invalide(message: str) -> ErreurMetier:
     )
 
 
+def source_sans_texte(message: str) -> ErreurMetier:
+    return ErreurMetier(
+        status_code=422,
+        code="source_sans_texte",
+        message=message,
+        remediation="Passez par « Documents complexes » (Scan multi-colonnes), ou choisissez l'extracteur Tesseract (OCR).",
+    )
+
+
 def langue_invalide(message: str) -> ErreurMetier:
     return ErreurMetier(
         status_code=422,

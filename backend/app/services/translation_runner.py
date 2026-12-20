@@ -922,6 +922,7 @@ def demarrer_traduction(
     resume: bool = False,
     estimation_temps_total: float | None = None,
     chapitres_selectionnes: list[int] | None = None,
+    avertissements_source: list[str] | None = None,
 ) -> str:
     """
     Démarre (ou reprend) un job de traduction en arrière-plan. Retourne le job_id.
@@ -1055,6 +1056,10 @@ def demarrer_traduction(
 
     if state.extracteur_pdf is None:
         state.extracteur_pdf = extracteur
+    # Nature de la source (soumission.controler_source) : visible avec le job, sans doublon d'un run à l'autre.
+    for a in avertissements_source or []:
+        if a not in state.avertissements:
+            state.avertissements.append(a)
 
     # Chapitres réellement à traduire ce run : dans la sélection, ni faits ni couverts par un ancêtre sélectionné
     # ou déjà traduit (évite de traduire deux fois le même texte).

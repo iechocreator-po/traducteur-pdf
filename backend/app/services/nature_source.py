@@ -154,12 +154,15 @@ def analyser_nature(chemin_pdf: str) -> NatureSource | None:
         indices, echantillon = _pages_a_classer(nb_pages)
         comptes: dict[str, int] = {}
         fond_image = 0
+        sans_texte: list[int] = []
         for i in indices:
             try:
                 classe, fond = classer_page(doc[i])
             except Exception:
                 continue            # une page illisible n'est comptée nulle part
             comptes[classe] = comptes.get(classe, 0) + 1
+            if classe in ("page_image", "texte_corrompu"):
+                sans_texte.append(i + 1)
             fond_image += 1 if fond else 0
         type_doc = _type_document(comptes)
         return NatureSource(
@@ -170,7 +173,51 @@ def analyser_nature(chemin_pdf: str) -> NatureSource | None:
             echantillon=echantillon,
             pages=comptes,
             pages_fond_image=fond_image,
+            pages_sans_texte=sans_texte[:50],
             traitements=traitements_possibles(type_doc, comptes, fond_image),
         )
     finally:
         doc.close()
+
+
+# ── Ce que la nature impose à une traduction ─────────────────────────────────
+
+# Extracteurs qui ne lisent QUE la couche texte (pymupdf4llm tourne avec use_ocr=NEVER, piège « OCR »). Tesseract et
+# marker lisent l'image : un scan leur convient.
+EXTRACTEURS_SANS_OCR = frozenset({"pymupdf4llm"})
+
+
+def _liste_pages(pages: list[int], total: int) -> str:
+    if not pages:
+        return ""
+    vues = ", ".join(str(p) for p in pages[:8])
+    return f" (pages {vues}{'…' if total > 8 else ''})"
+
+
+def controle_traduction(nature: NatureSource | None, extracteur: str) -> tuple[str | None, list[str]]:
+    """
+    (blocage, avertissements) pour traduire ce document avec cet extracteur.
+
+    `blocage` : message quand la traduction ne produirait rien d'utile (scan lu par un extracteur sans OCR : il
+    n'en sortirait que des balises d'image). Nature inconnue (None) : ni blocage ni avertissement, on ne devine pas.
+    Les avertissements sont recopiés dans l'état du job, donc visibles dans la Bibliothèque.
+    """
+    if nature is None:
+        return None, []
+    sans_ocr = extracteur in EXTRACTEURS_SANS_OCR
+    avertissements: list[str] = []
+    nb_images = nature.pages.get("page_image", 0) + nature.pages.get("texte_corrompu", 0)
+    mesure = f" (mesuré sur {nature.pages_classees} pages sur {nature.nb_pages})" if nature.echantillon else ""
+
+    if nature.type in ("scan", "texte_corrompu") and sans_ocr:
+        return (f"Ce PDF n'a pas de texte exploitable : {nb_images} page(s) sur {nature.pages_classees} sont des images"
+                f"{mesure}. L'extracteur « {extracteur} » ne lit que le texte : il ne sortirait que des balises d'image.",
+                [])
+    if sans_ocr and nb_images and nature.type in ("mixte", "texte"):
+        avertissements.append(
+            f"{nb_images} page(s) sans texte{_liste_pages(nature.pages_sans_texte, nb_images)} ne seront pas traduites : "
+            f"images ou scans{mesure}.")
+    if nature.type == "scan_ocr":
+        avertissements.append("Ce PDF est un scan avec une couche OCR déjà présente, de qualité inconnue : relire la "
+                              "traduction, ou refaire l'OCR par « Documents complexes ».")
+    return None, avertissements

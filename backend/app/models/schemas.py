@@ -217,6 +217,7 @@ class NatureSource(BaseModel):
     echantillon: bool = False  # vrai si seules des pages réparties sur le document ont été classées
     pages: dict[str, int] = Field(default_factory=dict)  # classe de page → nombre de pages
     pages_fond_image: int = 0  # pages de texte posé sur une image de fond pleine page
+    pages_sans_texte: list[int] = Field(default_factory=list)  # numéros (à partir de 1) des pages-images, 50 au plus
     traitements: list[TraitementPossible] = Field(default_factory=list)
 
 

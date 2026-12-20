@@ -519,6 +519,8 @@ def creer_job_planifie(req: ScheduleRequest) -> dict:
         verifier_selection_document(chemin_source, req.extracteur_pdf, req.chapitres_selectionnes)
     except SelectionInvalide as e:
         raise HTTPException(status_code=422, detail=str(e))
+    from app.services.soumission import controler_source
+    controler_source(chemin_source, req.extracteur_pdf)
 
     job = planifier_job(
         chemin_source=chemin_source,
@@ -581,6 +583,8 @@ def creer_jobs_planifies(req: ScheduleBatchRequest) -> dict:
                 verifier_selection_document(chemin, extracteur, selection)
             except SelectionInvalide as e:
                 raise HTTPException(status_code=422, detail=f"{brut} : {e}")
+        from app.services.soumission import controler_source
+        controler_source(chemin, extracteur)
         a_planifier.append((chemin, selection, extracteur))
     if not a_planifier:
         raise HTTPException(status_code=422, detail="Au moins un chemin de fichier est requis.")

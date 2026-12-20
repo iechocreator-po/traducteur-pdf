@@ -145,3 +145,90 @@ def test_analyse_expose_la_nature(tmp_path, monkeypatch):
     assert resultat.nature_source.type == "scan"
     assert resultat.texte_extractible is False
     assert "2 page(s) sur 2" in resultat.avertissements[0]
+
+
+# ── Branchement à la traduction (soumission, planification) ──────────────────
+
+from app.api.erreurs import ErreurMetier  # noqa: E402
+from app.models.schemas import Langue  # noqa: E402
+from app.services import soumission  # noqa: E402
+from app.services.nature_source import controle_traduction  # noqa: E402
+
+
+def _soumettre(chemin, extracteur="pymupdf4llm", **kw):
+    return soumission.soumettre_traduction(
+        source_path=chemin, langue_source=Langue.ANGLAIS, langue_cible=Langue.FRANCAIS,
+        modele="llama3.1", extracteur=extracteur, verifier_ollama=False, **kw)
+
+
+@pytest.fixture
+def moteur(monkeypatch):
+    appels = []
+    monkeypatch.setattr("app.services.translation_runner.demarrer_traduction", lambda **kw: appels.append(kw) or "job-1")
+    soumission.reinitialiser_soumissions()
+    yield appels
+    soumission.reinitialiser_soumissions()
+
+
+def test_un_scan_est_refuse_avec_un_extracteur_sans_ocr(tmp_path, moteur):
+    with pytest.raises(ErreurMetier) as e:
+        _soumettre(_pdf(tmp_path, _page_scan, _page_scan))
+    assert e.value.status_code == 422 and e.value.erreur.code == "source_sans_texte"
+    assert "Tesseract" in e.value.erreur.remediation
+    assert moteur == []                                    # le moteur n'a jamais été appelé
+
+
+def test_un_scan_passe_avec_tesseract(tmp_path, moteur):
+    _soumettre(_pdf(tmp_path, _page_scan, _page_scan), extracteur="tesseract")
+    assert len(moteur) == 1 and moteur[0]["avertissements_source"] == []
+
+
+def test_un_texte_natif_passe_sans_avertissement(tmp_path, moteur):
+    _soumettre(_pdf(tmp_path, _page_texte_sur_fond, _page_texte))
+    assert moteur[0]["avertissements_source"] == []
+
+
+def test_pages_sans_texte_d_un_document_mixte_sont_annoncees(tmp_path, moteur):
+    _soumettre(_pdf(tmp_path, _page_texte, _page_scan, _page_texte))
+    (avertissement,) = moteur[0]["avertissements_source"]
+    assert "1 page(s) sans texte (pages 2)" in avertissement
+
+
+def test_couche_ocr_inconnue_est_signalee(tmp_path, moteur):
+    _soumettre(_pdf(tmp_path, _page_scan_ocr, _page_scan_ocr))
+    assert "couche OCR" in moteur[0]["avertissements_source"][0]
+
+
+def test_la_reprise_ne_recontrole_pas(tmp_path, moteur):
+    """Un job déjà commencé se reprend : la nature a été contrôlée à son lancement."""
+    _soumettre(_pdf(tmp_path, _page_scan), resume=True)
+    assert len(moteur) == 1
+
+
+def test_un_markdown_n_est_pas_controle(tmp_path, moteur):
+    md = tmp_path / "doc.md"
+    md.write_text("# Titre\n\nTexte.")
+    _soumettre(str(md))
+    assert len(moteur) == 1
+
+
+def test_nature_inconnue_ne_bloque_pas():
+    assert controle_traduction(None, "pymupdf4llm") == (None, [])
+
+
+def test_planification_refuse_un_scan_des_la_creation(tmp_path):
+    """Piège 11 : une condition permanente se refuse à la création, pas la nuit où le job se déclenche."""
+    with pytest.raises(ErreurMetier) as e:
+        soumission.controler_source(_pdf(tmp_path, _page_scan), "pymupdf4llm")
+    assert e.value.erreur.code == "source_sans_texte"
+
+
+def test_le_planificateur_abandonne_tout_de_suite_un_scan(monkeypatch, tmp_path):
+    from app.services import scheduler
+
+    marques = []
+    monkeypatch.setattr(scheduler, "_marquer", lambda job_id, **champs: marques.append(champs))
+    job = {"id": "j1", "chemin_pdf": _pdf(tmp_path, _page_scan), "langue_source": "anglais", "langue_cible": "français",
+           "modele_ollama": "llama3.1", "extracteur_pdf": "pymupdf4llm", "tentatives": 0}
+    scheduler._lancer_job(job)
+    assert marques[-1]["statut"] == "abandonne"

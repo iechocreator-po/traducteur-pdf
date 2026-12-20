@@ -1113,3 +1113,17 @@ def test_bibliotheque_compte_les_chapitres_couverts_comme_faits(tmp_path, monkey
     sortie = translation_runner.build_output_path(source, "llama3.1")
     doc = next(d for d in bibliotheque.lister_documents() if d["chemin_sortie"] == sortie)
     assert doc["chapitres_traduits"] == [0, 1, 2] and doc["chapitres_couverts"] == [1, 2]
+
+
+def test_avertissements_de_la_source_arrivent_dans_l_etat_du_job(tmp_path, monkeypatch):
+    """Nature de la source (soumission.controler_source) : l'avertissement suit le job jusqu'à la Bibliothèque."""
+    monkeypatch.setattr(translation_runner, "traduire_texte",
+                        lambda texte, modele, ls, lc, termes_a_conserver=None, interruption=None: texte)
+    source = _ecrire_source_md(tmp_path, "doc_nature.md", nb_sections=1)
+    translation_runner.demarrer_traduction(
+        source_path=source, langue_source=Langue.ANGLAIS, langue_cible=Langue.FRANCAIS, modele="llama3.1",
+        avertissements_source=["2 page(s) sans texte (pages 3, 7) ne seront pas traduites : images ou scans."])
+    sortie = translation_runner.build_output_path(source, "llama3.1")
+    etat = _attendre_statut(sortie, {StatutJob.TERMINE, StatutJob.ERREUR})
+    assert etat.statut == StatutJob.TERMINE
+    assert etat.avertissements == ["2 page(s) sans texte (pages 3, 7) ne seront pas traduites : images ou scans."]
