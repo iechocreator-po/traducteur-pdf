@@ -30,6 +30,8 @@ def _png():
 class Faux:
     """Faux serveur : ComfyUI (/system_stats, /object_info, /prompt, /history, /view) et OpenAI (/images/generations)."""
 
+    modeles = ("gpt-4o", "gpt-image-2.6-flare", "gpt-image-1", "text-embedding-3-small", "dall-e-3")
+
     def __init__(self, statut_cloud=200, corps_cloud=None, checkpoints=("modele.safetensors",)):
         self.requetes: list[dict] = []
         self.statut_cloud, self.checkpoints = statut_cloud, list(checkpoints)
@@ -57,6 +59,9 @@ class Faux:
                 elif self.path.startswith("/history/"):
                     self._rep(200, {"abc": {"status": {"status_str": "success"},
                                             "outputs": {"7": {"images": [{"filename": "a.png", "subfolder": "", "type": "output"}]}}}})
+                elif self.path == "/models":
+                    faux.requetes.append({"get": "/models", "auth": self.headers.get("Authorization")})
+                    self._rep(faux.statut_cloud, {"data": [{"id": i} for i in faux.modeles]} if faux.statut_cloud == 200 else {"error": {"message": "x"}})
                 elif self.path.startswith("/view"):
                     self._rep(200, _png(), "image/png")
                 else:
@@ -290,6 +295,7 @@ def test_scene_inconnue_moteur_inconnu_et_flag_eteint(doc, monkeypatch):
         assert getattr(client, methode)(f"/api/illustration/{route}", params={"job_id": "x"}).status_code == 403
     assert client.put("/api/illustration/reglages", json={}).status_code == 403
     assert client.post("/api/illustration/reglages/cloud", json={"autorise": True}).status_code == 403
+    assert client.post("/api/illustration/reglages/cloud/verifier").status_code == 403
 
 
 def test_les_reglages_par_l_api_ne_fuient_pas_la_cle(doc):
@@ -297,3 +303,49 @@ def test_les_reglages_par_l_api_ne_fuient_pas_la_cle(doc):
     assert rep.status_code == 200 and "sk-top" not in rep.text
     assert "sk-top" not in client.get("/api/illustration/moteurs").text
     assert client.put("/api/illustration/reglages", json={"comfyui_url": "http://10.0.0.5:8188"}).status_code == 422
+
+
+# ── Vérification de la clé et des modèles (#620) ────────────────────────────────
+
+def test_verifier_liste_les_modeles_d_image_sans_envoyer_de_texte(faux):
+    v = mo.MoteurCloud(faux.url, "gpt-image-1", "sk-abc", False).verifier()      # même sans consentement : aucun texte ne part
+    assert v["cle_acceptee"] is True and v["modele_regle_liste"] is True
+    assert v["modeles_image"] == ["dall-e-3", "gpt-image-1", "gpt-image-2.6-flare"], "seuls les modèles d'image, triés"
+    assert faux.posts() == [] and faux.requetes[-1]["auth"] == "Bearer sk-abc"
+
+
+def test_verifier_signale_un_modele_regle_absent_de_la_liste(faux):
+    v = mo.MoteurCloud(faux.url, "gpt-image-0", "k", True).verifier()
+    assert v["modele_regle_liste"] is False and v["modele_regle"] == "gpt-image-0"
+
+
+def test_verifier_sans_cle_ou_avec_cle_refusee(faux):
+    with pytest.raises(mo.MoteurIndisponible, match="Aucune clé"):
+        mo.MoteurCloud(faux.url, "m", "", True).verifier()
+    f = Faux(statut_cloud=401)
+    try:
+        with pytest.raises(mo.GenerationEchouee, match="refusé la clé"):
+            mo.MoteurCloud(f.url, "m", "sk-abc", True).verifier()
+    finally:
+        f.fermer()
+
+
+def test_modele_refuse_oriente_vers_la_verification():
+    f = Faux(statut_cloud=404, corps_cloud={"error": {"message": "The model `gpt-image-0` does not exist"}})
+    try:
+        with pytest.raises(mo.GenerationEchouee, match="Vérifier la clé"):
+            mo.MoteurCloud(f.url, "gpt-image-0", "sk-abc", True).generer("p", "1:1")
+    finally:
+        f.fermer()
+
+
+def test_route_verifier_ne_fuit_pas_la_cle_et_dit_les_erreurs(doc, faux):
+    assert client.put("/api/illustration/reglages", json={"cloud_url": faux.url}).status_code == 200
+    r = client.post("/api/illustration/reglages/cloud/verifier")
+    assert r.status_code == 409 and "Aucune clé" in r.json()["detail"], "sans clé : rien n'est envoyé"
+    client.put("/api/illustration/reglages", json={"cloud_cle": "sk-secret-123"})
+    r = client.post("/api/illustration/reglages/cloud/verifier")
+    assert r.status_code == 200 and "gpt-image-1" in r.json()["modeles_image"] and "sk-secret" not in r.text
+    faux.statut_cloud = 401
+    r = client.post("/api/illustration/reglages/cloud/verifier")
+    assert r.status_code == 502 and "refusé la clé" in r.json()["detail"] and "sk-secret" not in r.text

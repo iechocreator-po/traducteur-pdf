@@ -267,6 +267,27 @@ class MoteurCloud:
                               "Consentement non donné : le texte des scènes ne part pas hors du poste (⚙ Réglages).")
         return EtatMoteur(self.id, self.nom, False, True)
 
+    def verifier(self) -> dict:
+        """Vérifie la clé et liste les modèles d'image du fournisseur (GET /models), SANS envoyer de texte du récit ni
+        consommer de crédit d'image. Sert à repérer un nom de modèle périmé avant la première vraie génération."""
+        if not self._cle:
+            raise MoteurIndisponible("Aucune clé d'API saisie dans ⚙ Réglages.")
+        try:
+            rep = requests.get(f"{self.url}/models", headers={"Authorization": f"Bearer {self._cle}"}, timeout=DELAI_SONDE_S * 4)
+        except requests.RequestException as err:
+            raise MoteurIndisponible(f"L'API cloud n'est pas joignable ({type(err).__name__}).") from err
+        if rep.status_code in (401, 403):
+            raise GenerationEchouee("L'API cloud a refusé la clé (vérifie-la dans ⚙ Réglages).")
+        if rep.status_code != 200:
+            raise GenerationEchouee(f"L'API cloud a répondu HTTP {rep.status_code} : {_extrait(rep, self._cle)}")
+        try:
+            ids = [m["id"] for m in rep.json()["data"] if isinstance(m, dict) and isinstance(m.get("id"), str)]
+        except (KeyError, ValueError, TypeError):
+            raise GenerationEchouee("L'API cloud n'a pas rendu la liste de ses modèles (réponse inattendue).") from None
+        images = sorted(i for i in ids if "image" in i.lower() or i.lower().startswith("dall-e"))
+        return {"cle_acceptee": True, "modeles_image": images, "modele_regle": self.modele,
+                "modele_regle_liste": self.modele in images}
+
     def generer(self, prompt: str, ratio: str, negatif: str = "", graine: int | None = None) -> bytes:
         # L'API d'images n'a ni prompt négatif ni tirage fixe : seul le style écrit dans le prompt assure la cohérence.
         e = self.etat()
@@ -286,7 +307,10 @@ class MoteurCloud:
         if rep.status_code == 429:
             raise GenerationEchouee("L'API cloud limite le débit ou le crédit est épuisé (HTTP 429) : réessaie plus tard.")
         if rep.status_code != 200:
-            raise GenerationEchouee(f"L'API cloud a répondu HTTP {rep.status_code} : {_extrait(rep, self._cle)}")
+            detail = _extrait(rep, self._cle)
+            indice = (" Le nom du modèle est peut-être périmé : « Vérifier la clé » (⚙ Réglages) liste ceux du fournisseur."
+                      if rep.status_code in (400, 404) and "model" in detail.lower() else "")
+            raise GenerationEchouee(f"L'API cloud a répondu HTTP {rep.status_code} : {detail}.{indice}")
         try:
             donnees = rep.json()["data"][0]
             if donnees.get("b64_json"):

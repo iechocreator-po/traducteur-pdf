@@ -1055,6 +1055,18 @@ def consentement_cloud_illustration(req: ConsentementImageRequest) -> dict:
         raise HTTPException(status_code=422, detail=str(e))
 
 
+@router.post("/illustration/reglages/cloud/verifier")
+def verifier_cloud_illustration() -> dict:
+    """Vérifie la clé et liste les modèles d'image du fournisseur. N'envoie aucun texte du récit : pas de consentement requis."""
+    _exiger_flag("illustration_recit")
+    try:
+        return illustration_moteurs.moteurs()["cloud"].verifier()
+    except illustration_moteurs.MoteurIndisponible as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except illustration_moteurs.GenerationEchouee as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
 class GenererImageRequest(BaseModel):
     chemin_md: str
     scene: str

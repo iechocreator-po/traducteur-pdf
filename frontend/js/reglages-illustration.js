@@ -74,6 +74,21 @@
     } catch (e) { statut(`⚠ ${e.message}`); }
   });
 
+  // Contacte le fournisseur (GET /models) avec la clé : liste ses modèles d'image et dit si celui réglé en fait partie.
+  // Aucun texte du récit ne part : donc pas de consentement requis, mais seulement sur clic.
+  $("regl-illu-verifier").addEventListener("click", async () => {
+    statut("Vérification…");
+    try {
+      const v = await apiMaj("POST", "/illustration/reglages/cloud/verifier", {});
+      $("regl-illu-cloud-modeles").replaceChildren(...v.modeles_image.map((m) => Object.assign(document.createElement("option"), { value: m })));
+      statut(!v.modeles_image.length
+        ? "✓ Clé acceptée, mais aucun modèle d'image listé : saisissez le nom du modèle à la main."
+        : v.modele_regle_liste
+          ? `✓ Clé acceptée. Le modèle « ${v.modele_regle} » est disponible (${v.modeles_image.length} modèles d'image).`
+          : `⚠ Clé acceptée, mais « ${v.modele_regle} » n'est pas listé. Disponibles : ${v.modeles_image.join(", ")}.`);
+    } catch (e) { statut(`⚠ ${e.message}`); }
+  });
+
   $("regl-illu-cloud-toggle").addEventListener("change", async (e) => {
     const autorise = e.target.checked;
     if (autorise && !confirm(

@@ -129,7 +129,8 @@
             <label for="regl-illu-cloud-url">Adresse</label>
             <input type="text" class="ds-input" id="regl-illu-cloud-url" placeholder="https://api.openai.com/v1">
             <label for="regl-illu-cloud-modele">Modèle</label>
-            <input type="text" class="ds-input" id="regl-illu-cloud-modele" placeholder="gpt-image-1">
+            <input type="text" class="ds-input" id="regl-illu-cloud-modele" placeholder="gpt-image-1" list="regl-illu-cloud-modeles">
+            <datalist id="regl-illu-cloud-modeles"></datalist>
             <label for="regl-illu-cloud-cle">Clé d'API</label>
             <input type="password" class="ds-input" id="regl-illu-cloud-cle" autocomplete="off" placeholder="saisir pour la définir ou la remplacer">
           </div>
@@ -147,6 +148,7 @@
           <div class="reglages-ligne">
             <button type="button" id="regl-illu-enregistrer" class="ds-btn ds-btn--sm ds-btn--primary">Enregistrer les réglages</button>
             <button type="button" id="regl-illu-retirer-cle" class="ds-btn ds-btn--sm">Retirer la clé</button>
+            <button type="button" id="regl-illu-verifier" class="ds-btn ds-btn--sm" title="Contacte le fournisseur avec la clé pour lister ses modèles d'image ; n'envoie aucun texte de votre récit">Vérifier la clé</button>
             <span class="aide" id="regl-illu-statut" role="status"></span>
           </div>
         </div>
@@ -1286,7 +1288,7 @@
   <script src="js/labo-decoupe.js?v=3"></script>
   <script src="js/ui-ids.js?v=2"></script>
   <script src="js/reglages.js?v=6"></script>
-  <script src="js/reglages-illustration.js?v=1"></script>
+  <script src="js/reglages-illustration.js?v=2"></script>
   <script src="js/reglages-styles.js?v=2"></script>
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=12"></script>
