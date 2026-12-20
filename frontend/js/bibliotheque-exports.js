@@ -8,6 +8,8 @@
  *    (services/export_document.py). Le fichier est écrit à côté de la traduction, puis téléchargé par /telecharger.
  *  - « 🖼 Mise en page » : le même HTML interactif, LU dans la Bibliothèque (cadre à la place du corps de
  *    lecture) plutôt que téléchargé ; régénéré à chaque ouverture (rapide : géométrie en cache).
+ *  - « ⬇ PDF calque » (flag export_calque) : PDF source à couche texte → même PDF, texte traduit reposé au même
+ *    endroit (services/calque_runner.py). Job de fond suivi par GET /calque/statut, puis téléchargé.
  *  - « ✍ Signer un PDF… » : signature VISUELLE (dessinée, tapée ou importée) placée à la souris
  *    sur une ou plusieurs pages ; le backend écrit une copie `_signe.pdf` (services/signature.py).
  *
@@ -50,6 +52,7 @@
     const s = featureFlags.signature_pdf === true;
     BOUTONS_MISE_EN_PAGE.forEach((id) => { $(id).hidden = true; });
     $("doc-signer").hidden = !(s && doc);
+    $("doc-calque").hidden = !(featureFlags.export_calque === true && doc && /\.pdf$/i.test(doc.chemin_source || ""));
     infoReconstruction = null;
     if (!doc || !r) return;
     const courant = doc;
@@ -112,6 +115,60 @@
       bouton.textContent = libelle;
     }
   }
+
+  // ── Calque (E17) : job de fond, on suit sa progression puis on télécharge `_calque.pdf` ──────────────────────
+  let calqueEnCours = null;    // chemin du calque suivi : un seul à la fois (file d'attente commune)
+
+  async function calque() {
+    if (!doc || calqueEnCours) return;
+    const courant = doc;
+    const bouton = $("doc-calque");
+    const libelle = bouton.textContent;
+    bouton.disabled = true;
+    statut("⏳ Calque : analyse du PDF…");
+    try {
+      const r = await apiPost("/calque", {
+        chemin_pdf: doc.chemin_source,
+        langue_source: doc.langue_source || "anglais",
+        langue_cible: doc.langue_cible || "français",
+        modele_ollama: doc.modele,
+      }, 60000);
+      calqueEnCours = r.chemin_sortie;
+      let etat = null;
+      for (;;) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        etat = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(r.chemin_sortie)}`);
+        if (!etat) throw new Error("Calque introuvable.");
+        bouton.textContent = etat.total_sections ? `Calque ${etat.derniere_section_completee}/${etat.total_sections}` : "Calque…";
+        if (courant === doc) {
+          statut(etat.total_sections
+            ? `⏳ Calque : paragraphe ${etat.derniere_section_completee}/${etat.total_sections}`
+            : "⏳ Calque : lecture des pages…");
+        }
+        if (!["en_attente", "en_cours"].includes(etat.statut)) break;
+      }
+      if (etat.statut === "en_pause") throw new Error("Calque interrompu : relancez-le, il reprend là où il s'est arrêté.");
+      if (etat.statut === "annule") throw new Error("Calque annulé.");
+      const alertes = [...(etat.avertissements || [])];
+      if (etat.statut === "erreur") {
+        // Le PDF est écrit si la pose a eu lieu (paragraphes en échec laissés en langue d'origine) ; sinon rien à télécharger.
+        if (!etat.total_sections || etat.derniere_section_completee < etat.total_sections) {
+          throw new Error((etat.erreurs || ["Erreur pendant le calque."]).slice(-1)[0]);
+        }
+        alertes.unshift(`${(etat.erreurs || []).length} paragraphe(s) non traduits, laissés en langue d'origine : relancez pour les refaire`);
+      }
+      await telecharger(r.chemin_sortie);
+      statut(`${etat.statut === "erreur" ? "⚠" : "✅"} Calque : ${etat.total_sections} paragraphe(s) — enregistré à côté de la traduction : `
+        + `${nomFichier(r.chemin_sortie)}${alertes.length ? " · " + alertes.join(" · ") : ""}`);
+    } catch (e) {
+      statut(`❌ ${e.message}`);
+    } finally {
+      calqueEnCours = null;
+      bouton.disabled = false;
+      bouton.textContent = libelle;
+    }
+  }
+  $("doc-calque").addEventListener("click", calque);
 
   $("doc-pdf-mise-en-page").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("pdf"); });
   $("doc-html-interactif").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("html"); });

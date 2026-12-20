@@ -1509,6 +1509,63 @@ def generer_reconstruction(format_sortie: str, chemin_sortie: str, titre: str | 
         raise HTTPException(status_code=409, detail=str(e))
 
 
+# ── Calque : PDF à couche texte, fond conservé, texte traduit reposé (épopée E17) ─
+
+class CalqueRequest(BaseModel):
+    chemin_pdf: str
+    langue_source: str = "anglais"
+    langue_cible: str = "français"
+    modele_ollama: str = "llama3.1"
+    # Numéros de pages à partir de 1 ; absent = tout le document. Utile pour essayer sur quelques pages.
+    pages: list[int] | None = Field(default=None, max_length=5000)
+
+
+@router.post("/calque")
+def lancer_calque(req: CalqueRequest) -> dict:
+    """
+    Lance le calque en tâche de fond (file d'attente commune, avec les traductions). Écrit `_calque.pdf` à côté de la
+    traduction de ce document et de ce modèle. 422 `calque_impossible` si le PDF n'a pas de texte à retirer (scan).
+    """
+    _exiger_flag("export_calque")
+    chemin = valider_chemin_source(req.chemin_pdf, extensions=(".pdf",), label="PDF")
+    from app.api.erreurs import langue_invalide
+    from app.models.schemas import Langue
+    from app.services.calque_runner import soumettre_calque
+
+    try:
+        langue_source, langue_cible = Langue(req.langue_source), Langue(req.langue_cible)
+    except ValueError as e:
+        raise langue_invalide(str(e))
+    job_id, chemin_sortie, deja_soumis = soumettre_calque(
+        chemin, langue_source, langue_cible, req.modele_ollama, pages=req.pages)
+    return {"job_id": job_id, "chemin_sortie": chemin_sortie, "deja_soumis": deja_soumis}
+
+
+@router.get("/calque/statut", response_model=EtatJob | None)
+def statut_calque(chemin_sortie: str) -> EtatJob | None:
+    """État d'un calque (progression en paragraphes, avertissements, erreurs). None si aucun n'a été lancé."""
+    _exiger_flag("export_calque")
+    if not os.path.isabs(chemin_sortie) or not chemin_sortie.lower().endswith("_calque.pdf"):
+        raise HTTPException(status_code=422, detail="Calque : chemin `_calque.pdf` absolu attendu.")
+    from app.services.calque_runner import lire_statut
+
+    return lire_statut(chemin_sortie)
+
+
+@router.post("/calque/annuler")
+def annuler_calque(chemin_sortie: str) -> dict:
+    _exiger_flag("export_calque")
+    if not os.path.isabs(chemin_sortie) or not chemin_sortie.lower().endswith("_calque.pdf"):
+        raise HTTPException(status_code=422, detail="Calque : chemin `_calque.pdf` absolu attendu.")
+    from app.services.calque_runner import lire_statut
+    from app.services.job_manager import demander_annulation
+
+    etat = lire_statut(chemin_sortie)
+    if etat is None:
+        raise HTTPException(status_code=404, detail="Aucun calque pour ce document.")
+    return {"annulation_demandee": demander_annulation(etat.job_id)}
+
+
 @router.get("/telecharger")
 def telecharger_fichier(chemin: str):
     """

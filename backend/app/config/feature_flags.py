@@ -67,6 +67,10 @@ FLAGS_PAR_DEFAUT = {
     # pour Midjourney (services/illustration*.py). Lit des chapitres déjà traduits et n'écrit qu'à côté (`.scenes.json`),
     # mais l'épopée est en cours de construction → « off » par défaut, activé par la Console de bilbao.
     "illustration_recit": False,
+    # Épopée E17 « Calque » : le texte d'un PDF à couche texte est retiré de chaque page et la traduction reposée au même
+    # endroit, fond et images intacts (services/calque*.py). Écrit `_calque.pdf` à côté de la traduction, ne modifie jamais
+    # la source. Prototype validé sur 3 pages, pas encore sur un livre entier → « off » par défaut, activé par la Console.
+    "export_calque": False,
 }
 
 EXTRACTEURS_PDF = [

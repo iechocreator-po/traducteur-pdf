@@ -490,6 +490,10 @@
                   title="PDF de la traduction : au format d'origine pour un scan, A4 paginé avec signets pour un autre document">⬇ PDF mis en page</button>
           <button id="doc-html-interactif" class="ds-btn ds-btn--sm" hidden
                   title="Page HTML autonome : sommaire, recherche, taille, thème, version d'origine en regard">⬇ HTML interactif</button>
+          <!-- Calque (épopée E17, flag export_calque) : PDF source à couche texte, fond et images gardés, texte traduit
+               reposé au même endroit. Job en arrière-plan : services/calque_runner.py. -->
+          <button id="doc-calque" class="ds-btn ds-btn--sm" hidden
+                  title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit (fond et images conservés). Réservé aux PDF à couche texte ; relancer reprend là où il s'est arrêté.">⬇ PDF calque</button>
           <button id="doc-signer" class="ds-btn ds-btn--sm" hidden
                   title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)">✍ Signer un PDF…</button>
           <span id="doc-export-statut" class="aide doc-export-statut" role="status"></span>
@@ -1277,7 +1281,7 @@
   <script src="js/commun.js?v=17"></script>
   <script src="js/module-import.js?v=23"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
-  <script src="js/bibliotheque-exports.js?v=8"></script>
+  <script src="js/bibliotheque-exports.js?v=9"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=14"></script>
   <script src="js/module-chronique.js?v=2"></script>
