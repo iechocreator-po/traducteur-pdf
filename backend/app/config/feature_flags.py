@@ -71,6 +71,10 @@ FLAGS_PAR_DEFAUT = {
     # endroit, fond et images intacts (services/calque*.py). Écrit `_calque.pdf` à côté de la traduction, ne modifie jamais
     # la source. Prototype validé sur 3 pages, pas encore sur un livre entier → « off » par défaut, activé par la Console.
     "export_calque": False,
+    # Épopée E18 « Glossaire du document » : glossaire rattaché au document source (`<base>.glossaire.json`), saisie,
+    # propositions de l'IA à valider, import/export. Appliqué par le moteur seulement quand le flag est actif → « off »
+    # par défaut, activé par la Console de bilbao.
+    "glossaire_document": False,
 }
 
 EXTRACTEURS_PDF = [

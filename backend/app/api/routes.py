@@ -1838,3 +1838,202 @@ def generer_document_segmente(req: GenererSegmenteRequest) -> dict:
     from app.services.segmentation import generer_fichier_segmente
 
     return generer_fichier_segmente(chemin, req.extracteur_pdf, req.chapitres)
+
+
+# ── Glossaire rattaché à un document (épopée E18) ────────────────────────────
+
+class _DocumentGlossaire(BaseModel):
+    chemin_source: str
+
+
+class TermeRequest(_DocumentGlossaire):
+    source: str
+    cible: str | None = None
+    langue_source: str | None = None
+    langue_cible: str | None = None
+
+
+class ModificationTermeRequest(_DocumentGlossaire):
+    source: str
+    cible: str | None = None
+    type: str | None = None
+    statut: Literal["accepte", "a_valider"] | None = None
+
+
+class PropositionsRequest(_DocumentGlossaire):
+    action: Literal["accepter", "ecarter"]
+
+
+class ImportGlossaireRequest(_DocumentGlossaire):
+    # Soit `contenu` + `format` (liste collée, fichier), soit `depuis` (source listée par /reutilisables).
+    contenu: str | None = Field(default=None, max_length=2_000_000)
+    format: Literal["liste", "json", "csv"] = "liste"
+    depuis: str | None = None
+    mode: Literal["ajouter", "remplacer"] = "ajouter"
+    langue_source: str | None = None
+    langue_cible: str | None = None
+
+
+class ModeleGlossaireRequest(_DocumentGlossaire):
+    nom: str
+
+
+class SuggestionGlossaireRequest(_DocumentGlossaire):
+    modele_ollama: str
+    langue_source: str = "anglais"
+    langue_cible: str = "français"
+
+
+def _source_glossaire(chemin_source: str) -> str:
+    _exiger_flag("glossaire_document")
+    return valider_chemin_source(chemin_source, label="Document")
+
+
+def _verifier_langues(*langues: str | None) -> None:
+    from app.api.erreurs import langue_invalide
+    from app.models.schemas import Langue
+
+    try:
+        for langue in langues:
+            if langue is not None:
+                Langue(langue)
+    except ValueError as e:
+        raise langue_invalide(str(e))
+
+
+def _appeler_glossaire(fonction, *args):
+    """Traduit les erreurs du service en statuts HTTP."""
+    from app.services import glossaire_document as gd
+    from app.services.glossaire_suggestion import TexteIndisponible
+
+    try:
+        return fonction(*args)
+    except gd.TermeEnDouble as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except gd.TermeInconnu:
+        raise HTTPException(status_code=404, detail="Ce terme n'est plus dans le glossaire.")
+    except (gd.TermeInvalide, TexteIndisponible) as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.get("/glossaire-document")
+def lire_glossaire_document(chemin_source: str) -> dict:
+    """Termes du document (avec leurs occurrences, None si le texte est illisible), termes hérités, génération."""
+    chemin = _source_glossaire(chemin_source)
+    from app.services import glossaire_document as gd
+    from app.services import glossaire_suggestion as gs
+
+    donnees = gd.charger(chemin)
+    vus = gs.compter([t["source"] for t in donnees["termes"]], chemin)
+    return {
+        "termes": [{**t, "vu": vus.get(t["source"])} for t in donnees["termes"]],
+        "herites": gd.herites(),
+        "langue_source": donnees["langue_source"],
+        "langue_cible": donnees["langue_cible"],
+        "fichier": gd.chemin_glossaire(chemin),
+        "suggestion": gs.etat(chemin),
+    }
+
+
+@router.post("/glossaire-document/termes")
+def ajouter_terme_document(req: TermeRequest) -> dict:
+    chemin = _source_glossaire(req.chemin_source)
+    _verifier_langues(req.langue_source, req.langue_cible)
+    from app.services import glossaire_document as gd
+
+    return _appeler_glossaire(gd.ajouter, chemin, req.source, req.cible, req.langue_source, req.langue_cible)
+
+
+@router.patch("/glossaire-document/termes")
+def modifier_terme_document(req: ModificationTermeRequest) -> dict:
+    """Seuls les champs envoyés changent ; `cible` vide ou null = garder tel quel."""
+    chemin = _source_glossaire(req.chemin_source)
+    from app.services import glossaire_document as gd
+
+    changements = req.model_dump(exclude_unset=True, include={"cible", "type", "statut"})
+    return _appeler_glossaire(gd.modifier, chemin, req.source, changements)
+
+
+@router.delete("/glossaire-document/termes")
+def supprimer_terme_document(chemin_source: str, source: str) -> dict:
+    chemin = _source_glossaire(chemin_source)
+    from app.services import glossaire_document as gd
+
+    _appeler_glossaire(gd.supprimer, chemin, source)
+    return {"supprime": source}
+
+
+@router.post("/glossaire-document/propositions")
+def traiter_propositions_document(req: PropositionsRequest) -> dict:
+    chemin = _source_glossaire(req.chemin_source)
+    from app.services import glossaire_document as gd
+
+    return {"traitees": gd.traiter_propositions(chemin, req.action == "accepter")}
+
+
+@router.post("/glossaire-document/import")
+def importer_glossaire_document(req: ImportGlossaireRequest) -> dict:
+    """`ajouter` n'écrase rien ; `remplacer` remplace la liste du document."""
+    chemin = _source_glossaire(req.chemin_source)
+    _verifier_langues(req.langue_source, req.langue_cible)
+    from app.services import glossaire_document as gd
+
+    if (req.contenu is None) == (req.depuis is None):
+        raise HTTPException(status_code=422, detail="Indiquez un contenu à importer ou une source à reprendre.")
+    entrees = _appeler_glossaire(gd.entrees_de, req.depuis, chemin) if req.depuis is not None \
+        else _appeler_glossaire(gd.lire_contenu, req.contenu, req.format)
+    return _appeler_glossaire(gd.importer, chemin, entrees, req.mode, req.langue_source, req.langue_cible)
+
+
+@router.get("/glossaire-document/reutilisables")
+def glossaires_reutilisables(chemin_source: str) -> dict:
+    chemin = _source_glossaire(chemin_source)
+    from app.services import glossaire_document as gd
+
+    return {"sources": gd.reutilisables(chemin)}
+
+
+@router.get("/glossaire-document/export")
+def exporter_glossaire_document(chemin_source: str, format: Literal["json", "csv"] = "json") -> Response:
+    chemin = _source_glossaire(chemin_source)
+    from app.services import glossaire_document as gd
+
+    contenu = _appeler_glossaire(gd.exporter, chemin, format)
+    types = {"json": "application/json", "csv": "text/csv"}
+    return Response(content=contenu.encode("utf-8"), media_type=f"{types[format]}; charset=utf-8")
+
+
+@router.post("/glossaire-document/modeles")
+def enregistrer_modele_glossaire(req: ModeleGlossaireRequest) -> dict:
+    chemin = _source_glossaire(req.chemin_source)
+    from app.services import glossaire_document as gd
+
+    return _appeler_glossaire(gd.enregistrer_modele, chemin, req.nom)
+
+
+@router.get("/glossaire-document/occurrences")
+def occurrences_terme_document(chemin_source: str, terme: str) -> dict:
+    chemin = _source_glossaire(chemin_source)
+    from app.services import glossaire_suggestion as gs
+
+    if not terme.strip() or len(terme) > 100:
+        raise HTTPException(status_code=422, detail="Terme manquant ou trop long.")
+    return {"extraits": _appeler_glossaire(gs.occurrences, chemin, terme)}
+
+
+@router.post("/glossaire-document/suggestions")
+def suggerer_glossaire_document(req: SuggestionGlossaireRequest) -> dict:
+    """Lance la génération en tâche de fond ; suivre par GET /glossaire-document (champ `suggestion`)."""
+    chemin = _source_glossaire(req.chemin_source)
+    _verifier_langues(req.langue_source, req.langue_cible)
+    from app.services import glossaire_suggestion as gs
+
+    return _appeler_glossaire(gs.lancer, chemin, req.modele_ollama, req.langue_source, req.langue_cible)
+
+
+@router.post("/glossaire-document/suggestions/annuler")
+def annuler_suggestions_glossaire(req: _DocumentGlossaire) -> dict:
+    chemin = _source_glossaire(req.chemin_source)
+    from app.services import glossaire_suggestion as gs
+
+    return {"annulation_demandee": gs.annuler(chemin)}

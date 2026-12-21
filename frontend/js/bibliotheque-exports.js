@@ -52,6 +52,7 @@
     const s = featureFlags.signature_pdf === true;
     BOUTONS_MISE_EN_PAGE.forEach((id) => { $(id).hidden = true; });
     $("doc-signer").hidden = !(s && doc);
+    $("doc-glossaire").hidden = !(featureFlags.glossaire_document === true && doc);
     $("doc-calque").hidden = !(featureFlags.export_calque === true && doc && /\.pdf$/i.test(doc.chemin_source || ""));
     infoReconstruction = null;
     if (!doc || !r) return;

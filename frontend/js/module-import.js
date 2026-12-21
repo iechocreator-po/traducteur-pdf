@@ -481,6 +481,21 @@
 
       entete.append(badge, nom, pill);
 
+      // Glossaire du document (E18) : se prépare AVANT la traduction, avec les menus du lot (js/glossaire-document.js).
+      if (featureFlags.glossaire_document === true) {
+        const gloss = document.createElement("button");
+        gloss.type = "button";
+        gloss.className = "ds-btn ds-btn--sm";
+        gloss.textContent = "📖 Glossaire";
+        gloss.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
+          chemin: item.chemin,
+          langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,
+          langueCible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
+          modele: item.reglagesFiges?.modele || $("modele").value,
+        } })));
+        entete.appendChild(gloss);
+      }
+
       if (item.stage !== "lance") {
         const retirer = document.createElement("button");
         retirer.className = "lot-retirer";

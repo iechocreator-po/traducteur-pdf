@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS morceaux (
     PRIMARY KEY (chemin_sortie, cle)
 );
 
+-- Glossaire d'un document (services/glossaire_document.py) : double du `.glossaire.json`, filet s'il manque.
+CREATE TABLE IF NOT EXISTS glossaires (
+    chemin   TEXT PRIMARY KEY,
+    donnees  TEXT NOT NULL,
+    maj_a    REAL NOT NULL
+);
+
 -- Contenu traduit, une ligne par chapitre. `ordre` existe séparément d'`index_chapitre`
 -- parce qu'une reprise peut réécrire les chapitres dans un ordre différent de
 -- celui où ils ont été produits, et l'export doit suivre l'ordre du document.
@@ -288,6 +295,20 @@ def supprimer_etat(chemin_sortie: str) -> None:
     conn = connexion()
     with conn:
         conn.execute("DELETE FROM etats WHERE chemin_sortie = ?", (chemin_sortie,))
+
+
+# ── Glossaire d'un document ──────────────────────────────────────────────────
+
+def lire_glossaire_document(chemin: str) -> str | None:
+    ligne = connexion().execute("SELECT donnees FROM glossaires WHERE chemin = ?", (chemin,)).fetchone()
+    return ligne["donnees"] if ligne else None
+
+
+def ecrire_glossaire_document(chemin: str, donnees: str) -> None:
+    conn = connexion()
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO glossaires (chemin, donnees, maj_a) VALUES (?, ?, ?)",
+                     (chemin, donnees, time.time()))
 
 
 # ── Contenu traduit ──────────────────────────────────────────────────────────

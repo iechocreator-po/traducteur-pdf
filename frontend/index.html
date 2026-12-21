@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=59">
+  <link rel="stylesheet" href="css/style.css?v=60">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -494,6 +494,9 @@
                reposé au même endroit. Job en arrière-plan : services/calque_runner.py. -->
           <button id="doc-calque" class="ds-btn ds-btn--sm" hidden
                   title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit (fond et images conservés). Réservé aux PDF à couche texte ; relancer reprend là où il s'est arrêté.">⬇ PDF calque</button>
+          <!-- Glossaire du document (épopée E18, flag glossaire_document) : js/glossaire-document.js. -->
+          <button id="doc-glossaire" class="ds-btn ds-btn--sm" hidden
+                  title="Termes à garder tels quels ou à traduire toujours pareil, propres à ce document">📖 Glossaire</button>
           <button id="doc-signer" class="ds-btn ds-btn--sm" hidden
                   title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)">✍ Signer un PDF…</button>
           <span id="doc-export-statut" class="aide doc-export-statut" role="status"></span>
@@ -1201,6 +1204,94 @@
   <!-- ══ Signature électronique (Bibliothèque › ✍ Signer un PDF) ═══════════
        Signature VISUELLE apposée sur une copie <nom>_signe.pdf (services/signature.py).
        Logique : js/bibliotheque-exports.js. -->
+  <!-- Glossaire rattaché à un document (épopée E18) : ouvert depuis la Bibliothèque ou le lot de l'Accueil. -->
+  <dialog id="gloss-dialog" class="gloss-dialog" aria-labelledby="gloss-titre">
+    <div class="gloss-corps">
+      <div class="gloss-entete">
+        <h2 id="gloss-titre">Glossaire du document</h2>
+        <span class="ds-badge" id="gloss-doc"></span>
+        <span class="aide gloss-compteur" id="gloss-compteur"></span>
+        <button type="button" class="ds-btn ds-btn--sm" id="gloss-fermer">Fermer</button>
+      </div>
+      <p class="aide">Les mots que la traduction doit <strong>garder tels quels</strong> (noms propres, sigles) ou
+        <strong>traduire toujours de la même façon</strong>. Ce glossaire suit le document ; exportez-le pour le reprendre ailleurs.</p>
+
+      <form class="gloss-saisie" id="gloss-ajout" autocomplete="off">
+        <label>Terme du document
+          <input class="ds-input" id="gloss-source" placeholder="ex. Alpha Complex" required maxlength="100">
+        </label>
+        <span class="gloss-fleche" aria-hidden="true">→</span>
+        <label>Traduction <span class="aide">(vide = garder tel quel)</span>
+          <input class="ds-input" id="gloss-cible" placeholder="garder tel quel" maxlength="100">
+        </label>
+        <button class="ds-btn ds-btn--primary" type="submit">Ajouter</button>
+      </form>
+      <p class="erreur gloss-erreur" id="gloss-erreur" role="alert"></p>
+      <details class="gloss-coller">
+        <summary>Coller une liste</summary>
+        <textarea class="ds-textarea" id="gloss-liste" rows="4" aria-label="Liste de termes, un par ligne"
+                  placeholder="Un terme par ligne&#10;Alpha Complex&#10;Troubleshooter => Dépanneur"></textarea>
+        <button class="ds-btn ds-btn--sm" type="button" id="gloss-coller">Ajouter ces lignes</button>
+      </details>
+
+      <div class="gloss-actions">
+        <button class="ds-btn ds-btn--sm" type="button" id="gloss-ia">✨ Proposer un glossaire depuis le document</button>
+        <details class="gloss-menu" id="gloss-reutiliser">
+          <summary class="ds-btn ds-btn--sm">📚 Réutiliser…</summary>
+          <div class="gloss-menu-liste">
+            <label class="gloss-case"><input type="checkbox" id="gloss-remplacer"> Remplacer ma liste (sinon : ajouter les nouveaux)</label>
+            <div id="gloss-sources"></div>
+            <button type="button" class="gloss-choix" id="gloss-importer">Importer un fichier… <small>.json ou .csv</small></button>
+            <input type="file" id="gloss-fichier" accept=".json,.csv" hidden>
+          </div>
+        </details>
+        <details class="gloss-menu" id="gloss-exporter">
+          <summary class="ds-btn ds-btn--sm">⬇ Exporter</summary>
+          <div class="gloss-menu-liste">
+            <button type="button" class="gloss-choix" data-gloss-export="json">Fichier toledo (.json) <small>se réimporte tel quel</small></button>
+            <button type="button" class="gloss-choix" data-gloss-export="csv">Tableur (.csv) <small>Excel, Numbers</small></button>
+            <form class="gloss-modele" id="gloss-modele">
+              <input class="ds-input" id="gloss-modele-nom" placeholder="Nom du modèle" aria-label="Nom du modèle" required maxlength="60">
+              <button class="ds-btn ds-btn--sm" type="submit">Enregistrer comme modèle</button>
+            </form>
+          </div>
+        </details>
+      </div>
+      <div class="gloss-progres" id="gloss-progres" hidden>
+        <span id="gloss-progres-texte" role="status"></span>
+        <progress id="gloss-progres-barre" max="1" value="0"></progress>
+        <button type="button" class="ds-btn ds-btn--sm" id="gloss-ia-annuler">Arrêter</button>
+      </div>
+      <p class="aide" id="gloss-statut" role="status"></p>
+      <div class="gloss-actions" id="gloss-attente" hidden>
+        <span class="aide" id="gloss-attente-texte"></span>
+        <button class="ds-btn ds-btn--sm" type="button" data-gloss-tout="accepter">Tout accepter</button>
+        <button class="ds-btn ds-btn--sm" type="button" data-gloss-tout="ecarter">Tout écarter</button>
+      </div>
+      <div class="gloss-puces" role="group" aria-label="Filtrer">
+        <button type="button" data-gloss-filtre="tous" aria-pressed="true">Tous <span></span></button>
+        <button type="button" data-gloss-filtre="avalider" aria-pressed="false">À valider <span></span></button>
+        <button type="button" data-gloss-filtre="moi" aria-pressed="false">Mes termes <span></span></button>
+        <button type="button" data-gloss-filtre="garde" aria-pressed="false">Gardés tels quels <span></span></button>
+        <button type="button" data-gloss-filtre="traduit" aria-pressed="false">Traduits <span></span></button>
+      </div>
+      <div class="gloss-table-zone">
+        <table class="gloss-table">
+          <thead><tr><th>Terme</th><th>Traduction</th><th>Type</th><th>Origine</th><th>Vu</th><th></th></tr></thead>
+          <tbody id="gloss-lignes"></tbody>
+        </table>
+      </div>
+      <p class="aide" id="gloss-vide" hidden>Aucun terme ici. Ajoutez-en un ci-dessus, ou laissez l'IA en proposer.</p>
+      <div class="gloss-contexte" id="gloss-contexte" role="region" aria-live="polite" hidden></div>
+      <details class="gloss-herites">
+        <summary class="aide" id="gloss-herites-titre"></summary>
+        <ul class="aide" id="gloss-herites"></ul>
+      </details>
+      <p class="aide">Seuls les termes acceptés sont appliqués, aux prochaines traductions. Pour un document déjà traduit,
+        relancer le calque retraduit les paragraphes concernés.</p>
+    </div>
+  </dialog>
+
   <dialog id="sig-dialog" class="sig-dialog" aria-labelledby="sig-titre">
     <form method="dialog" class="sig-form" id="sig-form">
       <div class="sig-entete">
@@ -1279,9 +1370,10 @@
   </dialog>
 
   <script src="js/commun.js?v=17"></script>
-  <script src="js/module-import.js?v=23"></script>
+  <script src="js/module-import.js?v=24"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
-  <script src="js/bibliotheque-exports.js?v=9"></script>
+  <script src="js/bibliotheque-exports.js?v=10"></script>
+  <script src="js/glossaire-document.js?v=1"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=14"></script>
   <script src="js/module-chronique.js?v=2"></script>

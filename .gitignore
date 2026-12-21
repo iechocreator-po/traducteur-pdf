@@ -55,3 +55,5 @@ backend/uploads/
 
 # Override local des feature flags (jamais versionné : il masquerait bilbao)
 /backend/app/config/feature_flags.json
+# Modèles de glossaire enregistrés par l'utilisateur (E18) — données locales
+/backend/glossaires_modeles/
