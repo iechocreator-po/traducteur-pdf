@@ -1,11 +1,11 @@
 /**
  * Glossaire rattaché à un document (épopée E18, flag glossaire_document).
  *
- * Ouvert par l'évènement "ouvrir-glossaire" {chemin, langueSource, langueCible, modele} (lot de l'Accueil) ou par le
- * bouton « 📖 Glossaire » de la Bibliothèque. Aucune règle ici : tout est décidé par /api/glossaire-document.
+ * Onglet « Glossaire ». On y choisit un document, ou on y arrive par l'évènement "ouvrir-glossaire"
+ * {chemin, langueSource, langueCible, modele} (lot de l'Accueil) ou le bouton « 📖 Glossaire » de la Bibliothèque.
+ * Le glossaire général, lui, reste géré par module-laboratoire.js. Aucune règle ici : tout est décidé par /api/glossaire-document.
  */
 (function () {
-  const dialogue = $("gloss-dialog");
   const TYPES = { nom_propre: "Nom propre", sigle: "Sigle", terme_jeu: "Terme technique" };
   const FILTRES = {
     tous: () => true,
@@ -20,6 +20,7 @@
   let minuteur = null;
   let terOuvert = null;  // terme dont le contexte est affiché
   let docBibliotheque = null;
+  let proposes = new Map();   // chemin → {chemin, langueSource, langueCible, modele}
 
   const statut = (t) => { $("gloss-statut").textContent = t || ""; };
   const erreur = (t) => { $("gloss-erreur").textContent = t || ""; };
@@ -60,7 +61,7 @@
     donnees = lu;
     rendre();
     clearTimeout(minuteur);
-    if (dialogue.open && enCours(lu.suggestion)) {
+    if (!$("module-glossaire").hidden && enCours(lu.suggestion)) {
       minuteur = setTimeout(() => charger().catch((e) => erreur(e.message)), 2000);
     }
   }
@@ -70,10 +71,9 @@
     donnees = null;
     filtre = "tous";
     terOuvert = null;
+    clearTimeout(minuteur);
     erreur("");
     statut("");
-    $("gloss-doc").textContent = nomFichier(doc.chemin);
-    $("gloss-doc").title = doc.chemin;
     $("gloss-lignes").innerHTML = "";
     $("gloss-compteur").textContent = "";
     $("gloss-contexte").hidden = true;
@@ -82,10 +82,52 @@
     $("gloss-vide").hidden = true;
     $("gloss-source").value = "";
     $("gloss-cible").value = "";
+    $("gloss-corps").hidden = false;
     majPuces();
-    dialogue.showModal();
-    $("gloss-source").focus();
     charger().catch((e) => erreur(e.message));
+  }
+
+  // Documents proposés : la Bibliothèque (avec SES langues et son modèle), puis le lot (menus de l'Accueil).
+  async function listerDocuments() {
+    const liste = new Map();
+    try {
+      for (const d of (await apiGet("/bibliotheque")).documents) {
+        if (d.chemin_source && !liste.has(d.chemin_source)) {
+          liste.set(d.chemin_source, {
+            chemin: d.chemin_source, langueSource: d.langue_source, langueCible: d.langue_cible, modele: d.modele,
+          });
+        }
+      }
+    } catch { /* backend absent : on garde ce qu'on a */ }
+    for (const item of window.__lotItems?.() || []) {
+      if (!liste.has(item.chemin)) {
+        liste.set(item.chemin, {
+          chemin: item.chemin, langueSource: $("langue-source").value, langueCible: $("langue-cible").value,
+          modele: $("modele").value,
+        });
+      }
+    }
+    if (doc && !liste.has(doc.chemin)) liste.set(doc.chemin, doc);
+    proposes = liste;
+    const choix = $("gloss-choix");
+    choix.innerHTML = "";
+    choix.add(new Option("Choisir un document…", ""));
+    for (const chemin of liste.keys()) {
+      const option = new Option(nomFichier(chemin), chemin);
+      option.title = chemin;
+      choix.add(option);
+    }
+    choix.value = doc ? doc.chemin : "";
+    $("gloss-aucun").hidden = liste.size > 0;
+  }
+
+  // À chaque affichage de l'onglet (et au démarrage s'il est restauré) : liste et glossaire à jour.
+  function rafraichir() {
+    const actif = featureFlags.glossaire_document === true;
+    $("gloss-carte").hidden = !actif;
+    if (!actif || $("module-glossaire").hidden) return;
+    listerDocuments();
+    if (doc) charger().catch((e) => erreur(e.message));
   }
 
   function majPuces() {
@@ -194,15 +236,29 @@
 
   // ── Écouteurs ───────────────────────────────────────────────────────────────
 
-  document.addEventListener("ouvrir-glossaire", (e) => ouvrir(e.detail));
+  function montrer(cible) {
+    ouvrir(cible);
+    activerModule("glossaire");   // "module-affiche" rafraîchit la liste, document choisi compris
+  }
+
+  document.addEventListener("ouvrir-glossaire", (e) => montrer(e.detail));
+  document.addEventListener("module-affiche", (e) => {
+    if (e.detail === "glossaire") rafraichir(); else clearTimeout(minuteur);
+  });
+  document.addEventListener("flags-charges", rafraichir);
   document.addEventListener("doc-actif", (e) => { docBibliotheque = e.detail; });
   $("doc-glossaire").addEventListener("click", () => {
     const d = docBibliotheque;
     // Les options suivent le DOCUMENT (langues et modèle de sa traduction), jamais les menus.
-    if (d) ouvrir({ chemin: d.chemin_source, langueSource: d.langue_source, langueCible: d.langue_cible, modele: d.modele });
+    if (d) montrer({ chemin: d.chemin_source, langueSource: d.langue_source, langueCible: d.langue_cible, modele: d.modele });
   });
-  $("gloss-fermer").addEventListener("click", () => dialogue.close());
-  dialogue.addEventListener("close", () => clearTimeout(minuteur));
+  $("gloss-choix").addEventListener("change", () => {
+    const choisi = proposes.get($("gloss-choix").value);
+    if (choisi) return ouvrir(choisi);
+    doc = null;
+    clearTimeout(minuteur);
+    $("gloss-corps").hidden = true;
+  });
 
   $("gloss-ajout").addEventListener("submit", async (e) => {
     e.preventDefault();

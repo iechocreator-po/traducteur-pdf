@@ -1409,24 +1409,11 @@ details.reglages-lot > summary .aide { margin: 0; }
 .liste-traitements { margin: 0.4rem 0 0; padding-left: 1.1rem; list-style: none; }
 .liste-traitements li { margin: 0.15rem 0; }
 
-/* ── Glossaire rattaché à un document (épopée E18) ─────────────────────────── */
-.gloss-dialog {
-  width: min(900px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-}
-.gloss-dialog::backdrop { background: color-mix(in srgb, var(--text) 40%, transparent); }
-.gloss-corps { display: flex; flex-direction: column; gap: 0.6rem; padding: 1.1rem 1.4rem; max-height: calc(100vh - 34px); overflow: auto; }
-.gloss-corps > * { flex-shrink: 0; }
+/* ── Onglet Glossaire (épopée E18) ─────────────────────────── */
+.gloss-corps { display: flex; flex-direction: column; gap: 0.6rem; }
 .gloss-corps p { margin: 0; }
 .gloss-corps [hidden] { display: none !important; }
-.gloss-entete { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.gloss-entete h2 { margin: 0; font-size: 1.1rem; }
-.gloss-compteur { margin-left: auto; }
+.gloss-compteur:empty { display: none; }
 .gloss-saisie { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr) auto; gap: 0.5rem; align-items: end; }
 .gloss-saisie .ds-input { margin-bottom: 0; }
 .gloss-fleche { padding-bottom: 0.5rem; color: var(--text-2); }
