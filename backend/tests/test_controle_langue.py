@@ -35,3 +35,14 @@ def test_zone_conserver_et_code_ne_sont_pas_des_derives():
     code = "```\n# this is the loop that will run for each of the items and it will not stop\n```"
     traduit = f"Vous entrez dans la salle.\n\n{garde}\n\n{code}"
     assert langue_inattendue(f"You enter the room.\n\n{garde}\n\n{code}", traduit, "français") is None
+
+
+def test_francais_avec_ou_se_et_son_n_est_pas_juge_espagnol():
+    # Vu sur Truth or Dare (calque, 20/12/2026) : « où » perdait son « ù » (devenait « o ») et « se », « son » sont aussi français.
+    src = "Moments later, the team finds themselves back where all of this started: Massage Therapy Room 33."
+    fr = ("Quelques instants plus tard, l'équipe se retrouve là où tout cela a commencé : Salle de Massothérapie 33. "
+          "Bill-B reçoit un traitement vigoureux de la part de son robot de massage préféré.")
+    assert langue_inattendue(src, fr, "français") is None
+    # Le vrai espagnol est toujours vu.
+    es = "Poco después, el equipo regresa a donde todo esto comenzó, con los robots que son muy buenos para el masaje."
+    assert "espagnol" in langue_inattendue(src, es, "français")
