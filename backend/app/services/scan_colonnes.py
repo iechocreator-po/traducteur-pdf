@@ -967,7 +967,6 @@ CLES_RUBRIQUE = {"CX": "α", "Cx": "α", "cx": "α", "ct": "α", "(X": "α", "OQ
 
 def detecter_rubriques(gris, a: int, b: int) -> list[dict]:
     """En-têtes de rubrique d'une colonne : [{y0, y1, filet (x0, x1), barre}] en coordonnées de la page."""
-    np = _numpy()
     largeur = b - a
     col = gris[:, a:b]
     sombre = col < 170
@@ -1088,7 +1087,6 @@ def lire_rubrique(image_lue, gris, rub: dict, a: int, b: int, langue: str, icone
     titre : l'OCR le colle au mot (« CatchGE_ », « MinosGE~ »), le lit à part (« GE_ ») ou l'avale (« Catch » lu sur
     la largeur du mot ET du pictogramme) ; c'est donc l'encre qui suit la dernière lettre du titre, jusqu'à la barre.
     """
-    np = _numpy()
     y0, y1, barre = rub["y0"], rub["y1"], rub["barre"]
     # entre les deux filets : lus avec le texte, ils faisaient perdre des mots entiers à Tesseract (« Minotaurites »)
     ya, yb = y0 + 6, y1 - 6

@@ -892,8 +892,9 @@ def test_tableau_d_un_seul_fond_coupe_a_ses_filets_mais_pas_un_encadre_de_texte(
 
 def test_rangee_cle_en_deux_morceaux_poussiere_et_case_en_deux_bouts():
     """« j= 8 Beachhead E ] » et « 9-10 _ Minotaurites fz] » (Cycle I chap. 4) : rangées de tirage malgré tout."""
-    def m(txt, l, w, h, c=90):
-        return dict(l=l, t=0, w=w, h=h, c=c, txt=txt, sat=0.0, boite=[l // 3, 0, (l + w) // 3, h // 3])
+    def m(txt, gauche, w, h, c=90):
+        return dict(l=gauche, t=0, w=w, h=h, c=c, txt=txt, sat=0.0,
+                    boite=[gauche // 3, 0, (gauche + w) // 3, h // 3])
     r = S._rangee(dict(mots=[m("7-", 18, 60, 42), m("8", 80, 30, 44), m("Beachhead", 300, 270, 29),
                              m("E", 660, 30, 60), m("]", 695, 20, 60)]), None, "eng")
     assert r and r["cle"] == "7–8" and [x["txt"] for x in r["mots"]] == ["Beachhead"] and r["case"]
