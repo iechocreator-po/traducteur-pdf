@@ -16,7 +16,6 @@ TEXTE = ("# Alpha\n\nThe Troubleshooter enters Alpha Complex. A Troubleshooter o
 def isolement(tmp_path, monkeypatch):
     monkeypatch.setattr(glossaire, "_FICHIER_GLOSSAIRE", str(tmp_path / "general.json"))
     monkeypatch.setattr(gd, "DOSSIER_MODELES", str(tmp_path / "modeles"))
-    monkeypatch.setenv("FEATURE_GLOSSAIRE_DOCUMENT", "1")
     glossaire_suggestion._etats.clear()
 
 
@@ -143,9 +142,7 @@ def _etat(doc):
                    langue_cible=Langue("français"), modele_ollama="m", statut="en_cours")
 
 
-@pytest.mark.parametrize("actif", [True, False])
-def test_moteur_impose_le_terme_et_le_change_de_cle_de_cache(doc, monkeypatch, actif):
-    monkeypatch.setenv("FEATURE_GLOSSAIRE_DOCUMENT", "1" if actif else "0")
+def test_moteur_impose_le_terme_et_le_change_de_cle_de_cache(doc, monkeypatch):
     recus = []
 
     def faux(texte, modele, ls, lc, termes_a_conserver=None, **_):
@@ -158,10 +155,7 @@ def test_moteur_impose_le_terme_et_le_change_de_cle_de_cache(doc, monkeypatch, a
     translation_runner._traduire_avec_controle("A Troubleshooter arrives.", etat, cache, "1")
     gd.ajouter(doc, "Troubleshooter", "Dépanneur", "anglais", "français")
     translation_runner._traduire_avec_controle("A Troubleshooter arrives.", etat, cache, "1")
-    if actif:
-        assert recus == [[], ["Troubleshooter => Dépanneur"]]   # ajouter un terme retraduit le morceau
-    else:
-        assert recus == [[]]
+    assert recus == [[], ["Troubleshooter => Dépanneur"]]   # ajouter un terme retraduit le morceau
     assert not etat.avertissements
 
 
@@ -247,13 +241,6 @@ def test_routes_parcours_complet(client, doc):
     r = client.delete("/api/glossaire-document/termes", params={"chemin_source": doc, "source": "TNN"})
     assert r.status_code == 200
     assert client.get("/api/glossaire-document/reutilisables", params={"chemin_source": doc}).status_code == 200
-
-
-def test_routes_fermees_sans_le_flag(client, doc, monkeypatch):
-    monkeypatch.setenv("FEATURE_GLOSSAIRE_DOCUMENT", "0")
-    assert client.get("/api/glossaire-document", params={"chemin_source": doc}).status_code == 403
-    r = client.post("/api/glossaire-document/termes", json={"chemin_source": doc, "source": "x"})
-    assert r.status_code == 403
 
 
 def test_routes_gardes(client, doc):

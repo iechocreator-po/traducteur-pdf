@@ -69,12 +69,8 @@ FLAGS_PAR_DEFAUT = {
     "illustration_recit": False,
     # Épopée E17 « Calque » : le texte d'un PDF à couche texte est retiré de chaque page et la traduction reposée au même
     # endroit, fond et images intacts (services/calque*.py). Écrit `_calque.pdf` à côté de la traduction, ne modifie jamais
-    # la source. Prototype validé sur 3 pages, pas encore sur un livre entier → « off » par défaut, activé par la Console.
-    "export_calque": False,
-    # Épopée E18 « Glossaire du document » : glossaire rattaché au document source (`<base>.glossaire.json`), saisie,
-    # propositions de l'IA à valider, import/export. Appliqué par le moteur seulement quand le flag est actif → « off »
-    # par défaut, activé par la Console de bilbao.
-    "glossaire_document": False,
+    # la source. Couvre aussi les scans (texte effacé dans l'image, services/calque_scan.py) → « on » partout (JP, 22/12/2026).
+    "export_calque": True,
 }
 
 EXTRACTEURS_PDF = [

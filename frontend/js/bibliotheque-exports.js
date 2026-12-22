@@ -52,8 +52,9 @@
     const s = featureFlags.signature_pdf === true;
     BOUTONS_MISE_EN_PAGE.forEach((id) => { $(id).hidden = true; });
     $("doc-signer").hidden = !(s && doc);
-    $("doc-glossaire").hidden = !(featureFlags.glossaire_document === true && doc);
+    $("doc-glossaire").hidden = !doc;
     $("doc-calque").hidden = !(featureFlags.export_calque === true && doc && /\.pdf$/i.test(doc.chemin_source || ""));
+    $("doc-calque-zones").hidden = $("doc-calque").hidden;
     infoReconstruction = null;
     if (!doc || !r) return;
     const courant = doc;
@@ -170,6 +171,7 @@
     }
   }
   $("doc-calque").addEventListener("click", calque);
+  $("doc-calque-zones").addEventListener("click", () => ouvrirZonesCalque(doc.chemin_source, () => $("doc-calque").click()));
 
   $("doc-pdf-mise-en-page").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("pdf"); });
   $("doc-html-interactif").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("html"); });

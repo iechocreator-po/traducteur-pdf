@@ -16,8 +16,8 @@ Pièges mesurés sur Truth or Dare (20/12/2026), à ne pas redécouvrir :
   - une ligne seule peut s'étendre vers la droite, jamais au-delà du prochain texte de la rangée ni du bord de
     l'aplat (carte, bandeau) qui la contient ; sinon la taille baisse, jusqu'à 50 % du corps d'origine.
 
-Limites assumées : pas de texte vertical ni courbe, pas de texte dans une image (il reste tel quel : c'est un scan,
-voir `nature_source`), la graisse et la couleur sont gardées mais pas la forme exacte des lettres.
+Limites assumées : pas de texte vertical ni courbe, pas de texte dans une image (il reste tel quel ; pour un scan,
+voir `calque_scan.py`), la graisse et la couleur sont gardées mais pas la forme exacte des lettres.
 """
 
 from __future__ import annotations

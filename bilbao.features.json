@@ -1,9 +1,10 @@
 {
   "genere_par": "bilbao",
-  "genere_le": "2026-12-15T20:44:07.089Z",
+  "genere_le": "2026-12-22T15:07:36.903Z",
   "produit": "toledo",
   "note": "Artefact géré par bilbao (Console). À committer dans le repo du produit — ne pas éditer à la main.",
   "flags": {
-    "illustration_recit": true
+    "illustration_recit": true,
+    "export_calque": true
   }
 }

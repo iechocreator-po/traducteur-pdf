@@ -37,7 +37,90 @@
     lot.push(item);
     rendreLot();
     analyserItem(item);
+    chargerGlossaire(item);
   }
+
+  // ── Glossaire du document (E18), choisi AVANT la traduction ─────────────────
+  async function chargerGlossaire(item) {
+    const q = new URLSearchParams({ chemin_source: item.chemin });
+    try {
+      const [g, r] = await Promise.all([
+        apiGet(`/glossaire-document?${q}`, API_TIMEOUT_LONG_MS),
+        apiGet(`/glossaire-document/reutilisables?${q}`),
+      ]);
+      const attente = g.termes.filter((t) => t.statut === "a_valider").length;
+      item.glossaire = {
+        nb: g.termes.length - attente, attente,
+        sources: r.sources.filter((s) => s.genre !== "general"),   // le général s'applique déjà à tous
+      };
+    } catch {
+      item.glossaire = null;   // inconnu : « — », jamais 0
+    }
+    rendreLot();
+  }
+
+  async function reprendreGlossaire(item, depuis) {
+    try {
+      const r = await apiPost("/glossaire-document/import", {
+        chemin_source: item.chemin, mode: "ajouter", depuis,
+        langue_source: item.reglagesFiges?.langue_source || $("langue-source").value,
+        langue_cible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
+      });
+      item.glossaireMessage = `${r.ajoutes} terme(s) repris` + (r.doublons ? `, ${r.doublons} déjà présent(s)` : "");
+    } catch (e) {
+      item.glossaireMessage = `❌ ${e.message}`;
+    }
+    await chargerGlossaire(item);
+  }
+
+  function rendreGlossaire(item) {
+    const g = item.glossaire;
+    const ligne = document.createElement("div");
+    ligne.className = "lot-glossaire";
+
+    const resume = document.createElement("span");
+    resume.textContent = !g ? "📖 Glossaire : —"
+      : `📖 Glossaire : ${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
+    ligne.appendChild(resume);
+
+    if (g && g.sources.length) {
+      const choix = document.createElement("select");
+      choix.className = "ds-select";
+      choix.setAttribute("aria-label", `Reprendre un glossaire pour ${nomFichier(item.chemin)}`);
+      choix.add(new Option("Reprendre un glossaire…", ""));
+      for (const s of g.sources) {
+        choix.add(new Option(`${s.genre === "modele" ? "Modèle" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id));
+      }
+      choix.addEventListener("change", () => { if (choix.value) reprendreGlossaire(item, choix.value); });
+      ligne.appendChild(choix);
+    }
+
+    const modifier = document.createElement("button");
+    modifier.type = "button";
+    modifier.className = "ds-btn ds-btn--sm";
+    modifier.textContent = g && g.nb + g.attente > 0 ? "Modifier" : "Créer";
+    modifier.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
+      chemin: item.chemin,
+      langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,
+      langueCible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
+      modele: item.reglagesFiges?.modele || $("modele").value,
+    } })));
+    ligne.appendChild(modifier);
+
+    if (item.glossaireMessage) {
+      const message = document.createElement("span");
+      message.className = "aide";
+      message.setAttribute("role", "status");
+      message.textContent = item.glossaireMessage;
+      ligne.appendChild(message);
+    }
+    return ligne;
+  }
+
+  // Retour sur l'Accueil : les glossaires ont pu changer dans l'onglet Glossaire.
+  document.addEventListener("module-affiche", (e) => {
+    if (e.detail === "import") lot.filter((f) => ["analyse", "pret", "probleme"].includes(f.stage)).forEach(chargerGlossaire);
+  });
 
   // ── Upload navigateur (Parcourir + glisser-déposer) ─────────────────────────
   // Le navigateur ne révèle jamais le chemin disque d'un fichier : on envoie ses
@@ -481,21 +564,6 @@
 
       entete.append(badge, nom, pill);
 
-      // Glossaire du document (E18) : se prépare AVANT la traduction, avec les menus du lot (js/glossaire-document.js).
-      if (featureFlags.glossaire_document === true) {
-        const gloss = document.createElement("button");
-        gloss.type = "button";
-        gloss.className = "ds-btn ds-btn--sm";
-        gloss.textContent = "📖 Glossaire";
-        gloss.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
-          chemin: item.chemin,
-          langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,
-          langueCible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
-          modele: item.reglagesFiges?.modele || $("modele").value,
-        } })));
-        entete.appendChild(gloss);
-      }
-
       if (item.stage !== "lance") {
         const retirer = document.createElement("button");
         retirer.className = "lot-retirer";
@@ -508,6 +576,7 @@
         entete.appendChild(retirer);
       }
       ligne.appendChild(entete);
+      if (["analyse", "pret", "probleme"].includes(item.stage)) ligne.appendChild(rendreGlossaire(item));
 
       if (item.stage === "analyse") {
         const info = document.createElement("div");

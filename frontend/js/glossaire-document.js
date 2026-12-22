@@ -1,5 +1,5 @@
 /**
- * Glossaire rattaché à un document (épopée E18, flag glossaire_document).
+ * Glossaire rattaché à un document (épopée E18).
  *
  * Onglet « Glossaire ». On y choisit un document, ou on y arrive par l'évènement "ouvrir-glossaire"
  * {chemin, langueSource, langueCible, modele} (lot de l'Accueil) ou le bouton « 📖 Glossaire » de la Bibliothèque.
@@ -123,9 +123,7 @@
 
   // À chaque affichage de l'onglet (et au démarrage s'il est restauré) : liste et glossaire à jour.
   function rafraichir() {
-    const actif = featureFlags.glossaire_document === true;
-    $("gloss-carte").hidden = !actif;
-    if (!actif || $("module-glossaire").hidden) return;
+    if ($("module-glossaire").hidden) return;
     listerDocuments();
     if (doc) charger().catch((e) => erreur(e.message));
   }

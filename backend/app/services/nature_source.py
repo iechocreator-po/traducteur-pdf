@@ -117,9 +117,9 @@ def traitements_possibles(type_doc: str, comptes: dict[str, int], fond_image: in
                       disponible=True)
     recompose = T(id="pdf_recompose", libelle="PDF et page HTML recomposés (texte traduit)", disponible=True)
     calque = T(id="calque", libelle="Calque : page d'origine conservée, texte traduit reposé par-dessus",
-               disponible=False, note="Épopée E17, prototype validé, pas encore dans l'application.")
-    calque_scan = T(id="calque_scan", libelle="Calque d'un scan (effacer le texte dans l'image)", disponible=False,
-                    note="Plus tard : exige OCR et reconstruction du fond.")
+               disponible=True)
+    calque_scan = T(id="calque_scan", libelle="Calque d'un scan (texte effacé dans l'image, puis reposé)",
+                    disponible=True, note="Police approchée ; à vérifier sur les illustrations.")
     if type_doc == "texte":
         notes = f"{fond_image} page(s) ont un fond illustré : le calque les conserverait." if fond_image else None
         return [traduction, recompose, calque.model_copy(update={"note": notes or calque.note})]

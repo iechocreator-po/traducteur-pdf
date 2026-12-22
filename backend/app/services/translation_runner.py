@@ -54,7 +54,6 @@ from app.services.translator import (
     OllamaIndisponible,
     AppelInterrompu,
 )
-from app.config.feature_flags import est_active
 from app.services import (
     cache_traduction, controle_langue, glossaire, glossaire_document, metriques, stats, store,
 )
@@ -280,10 +279,7 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
       avertissement : son ratio est très supérieur à 1, jamais vérifié avant.
     """
     # Glossaire du document (E18) devant le glossaire général. Même point de passage pour la traduction et le calque.
-    if est_active("glossaire_document"):
-        termes = glossaire_document.termes_pour(texte, state.chemin_pdf, state.langue_cible.value)
-    else:
-        termes = glossaire.termes_presents(texte)
+    termes = glossaire_document.termes_pour(texte, state.chemin_pdf, state.langue_cible.value)
     cle = cache_traduction.calculer_cle(
         texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value,
         extra=",".join(termes),

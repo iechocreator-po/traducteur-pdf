@@ -12,10 +12,11 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=61">
+  <link rel="stylesheet" href="css/style.css?v=64">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
+  <link rel="stylesheet" href="css/flux.css?v=1">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -37,6 +38,7 @@
     <div class="logo"><span class="logo-pastille"></span>toledo</div>
     <nav class="modules-nav" role="tablist">
       <button type="button" class="onglet-module" data-module="import" role="tab">Accueil</button>
+      <button type="button" class="onglet-module" data-module="flux" role="tab">Parcours</button>
       <button type="button" class="onglet-module" data-module="bibliotheque" role="tab">Bibliothèque</button>
       <button type="button" class="onglet-module" data-module="glossaire" role="tab">Glossaire</button>
       <button type="button" class="onglet-module" data-module="illustrations" role="tab" hidden>Illustrations</button>
@@ -496,7 +498,9 @@
                reposé au même endroit. Job en arrière-plan : services/calque_runner.py. -->
           <button id="doc-calque" class="ds-btn ds-btn--sm" hidden
                   title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit (fond et images conservés). Réservé aux PDF à couche texte ; relancer reprend là où il s'est arrêté.">⬇ PDF calque</button>
-          <!-- Glossaire du document (épopée E18, flag glossaire_document) : js/glossaire-document.js. -->
+          <button id="doc-calque-zones" class="ds-btn ds-btn--sm" hidden
+                  title="Dessiner sur la page d'origine ce qu'il faut garder tel quel ou relire comme un bloc, avant de refaire le calque.">✎ Zones du calque</button>
+          <!-- Glossaire du document (épopée E18) : js/glossaire-document.js. -->
           <button id="doc-glossaire" class="ds-btn ds-btn--sm" hidden
                   title="Termes à garder tels quels ou à traduire toujours pareil, propres à ce document">📖 Glossaire</button>
           <button id="doc-signer" class="ds-btn ds-btn--sm" hidden
@@ -757,15 +761,134 @@
     </div>
   </main>
 
+  <!-- ══ Onglet « Parcours » (essai, maquette 5) : un seul flux, et les documents repensés. js/module-flux.js. -->
+  <main id="module-flux" class="module module-centre flux" hidden>
+    <div class="labo-entete">
+      <h1>Parcours <span class="se-essai">à l'essai</span></h1>
+      <p class="aide">Déposez un fichier : toledo regarde ce qu'il contient et vous propose la suite.</p>
+    </div>
+    <div class="flux-vues">
+      <button type="button" class="ds-btn ds-btn--sm" data-fx-vue="nouveau" aria-pressed="true">Nouveau document</button>
+      <button type="button" class="ds-btn ds-btn--sm" data-fx-vue="documents" aria-pressed="false">Mes documents</button>
+    </div>
+    <div id="fx-nouveau">
+      <ol class="se-etapes">
+        <li class="se-etape cours" id="fx-e1">
+          <div class="se-rail"><span class="se-num">1</span><span class="se-trait"></span></div>
+          <div class="se-corps">
+            <h3>Déposer</h3>
+            <p class="se-quoi">Le document à traduire.</p>
+            <p class="se-resume"><span id="fx-r1"></span></p>
+            <div class="se-bloc">
+              <div class="flux-depot" id="fx-depot">
+                <strong>Glissez un .pdf ou un .md ici</strong>
+                <div class="se-actions" style="justify-content:center">
+                  <input type="file" id="fx-fichier" accept=".pdf,.md,.markdown" hidden>
+                  <button type="button" class="ds-btn ds-btn--primary" id="fx-parcourir">Parcourir…</button>
+                </div>
+              </div>
+              <details class="se-plus"><summary>Coller un chemin</summary>
+                <input class="ds-input" type="text" id="fx-chemin" aria-label="Chemin absolu du document" placeholder="/Users/…/document.pdf">
+              </details>
+              <p class="se-note" id="fx-info" aria-live="polite"></p>
+            </div>
+          </div>
+        </li>
+        <li class="se-etape" id="fx-e2">
+          <div class="se-rail"><span class="se-num">2</span><span class="se-trait"></span></div>
+          <div class="se-corps">
+            <h3>Vérifier</h3>
+            <p class="se-quoi">Ce que contient le fichier, et ce qu'il faut préparer.</p>
+            <p class="se-resume"><span id="fx-r2"></span></p>
+            <div class="se-bloc">
+              <p class="se-note" id="fx-verif-etat" aria-live="polite"></p>
+              <div id="fx-texte" hidden>
+                <ul class="flux-faits" id="fx-faits"></ul>
+                <div class="se-actions"><button type="button" class="ds-btn ds-btn--primary" id="fx-continuer">Continuer</button></div>
+              </div>
+              <div id="fx-scan" hidden>
+                <p class="flux-alerte" id="fx-scan-message"></p>
+                <div class="se-champs">
+                  <label>Langue du scan <select class="ds-select" id="fx-ocr-langue"></select></label>
+                  <label>Mise en page <select class="ds-select" id="fx-ocr-double"><option value="auto">Détectée</option><option value="oui">Double page</option><option value="non">Page simple</option></select></label>
+                </div>
+                <div class="se-actions"><button type="button" class="ds-btn ds-btn--primary" id="fx-ocr-lancer">Lire le texte du scan</button></div>
+                <div class="barre-conteneur barre-fine" id="fx-ocr-barre" hidden><div class="barre-progression" id="fx-ocr-rempli"></div></div>
+                <p class="se-note" id="fx-ocr-etat" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="se-etape" id="fx-e3">
+          <div class="se-rail"><span class="se-num">3</span><span class="se-trait"></span></div>
+          <div class="se-corps">
+            <h3>Traduire</h3>
+            <p class="se-quoi">Langues et glossaire.</p>
+            <p class="se-resume"><span id="fx-r3"></span></p>
+            <div class="se-bloc">
+              <div class="se-champs">
+                <label>Depuis <select class="ds-select" id="fx-langue-source"></select></label>
+                <label>Vers <select class="ds-select" id="fx-langue-cible"></select></label>
+              </div>
+              <div class="se-actions">
+                <span>📖 Glossaire : <span id="fx-gloss-resume">—</span></span>
+                <select class="ds-select" id="fx-gloss-choix" aria-label="Reprendre un glossaire" hidden></select>
+                <button type="button" class="ds-btn ds-btn--sm" id="fx-gloss-modifier">Modifier</button>
+              </div>
+              <p class="se-note" id="fx-gloss-etat" role="status"></p>
+              <details class="se-plus" id="fx-chap"><summary>Choisir des chapitres</summary><div class="flux-chapitres" id="fx-chap-liste"></div></details>
+              <details class="se-plus"><summary>Réglages avancés</summary>
+                <div class="se-champs"><label>Modèle <select class="ds-select" id="fx-modele"></select></label></div>
+              </details>
+              <div class="se-actions">
+                <button type="button" class="ds-btn ds-btn--primary" id="fx-traduire">Traduire</button>
+                <button type="button" class="ds-btn" id="fx-pause" hidden>Pause</button>
+                <button type="button" class="ds-btn ds-btn--primary" id="fx-reprendre" hidden>Reprendre</button>
+              </div>
+              <div class="barre-conteneur barre-fine" id="fx-trad-barre" hidden><div class="barre-progression" id="fx-trad-rempli"></div></div>
+              <p class="se-note" id="fx-trad-etat" aria-live="polite"></p>
+            </div>
+          </div>
+        </li>
+        <li class="se-etape" id="fx-e4">
+          <div class="se-rail"><span class="se-num">4</span><span class="se-trait"></span></div>
+          <div class="se-corps">
+            <h3>Utiliser</h3>
+            <p class="se-quoi">Ce que vous voulez faire de la traduction.</p>
+            <p class="se-resume"><span id="fx-r4"></span></p>
+            <div class="se-bloc">
+              <div class="flux-usages">
+                <button type="button" class="flux-usage" id="fx-lire">📖 Lire<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" id="fx-etude">🎓 Résumé et quiz<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" id="fx-audio">🎧 Écouter<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" data-fx-export="pdf">⬇ PDF mis en page<small>Recomposé, avec signets</small></button>
+                <button type="button" class="flux-usage" id="fx-calque">⬇ PDF calque<small></small></button>
+                <button type="button" class="flux-usage" id="fx-calque-zones">✎ Zones du calque<small>Corriger à la main, puis refaire</small></button>
+                <button type="button" class="flux-usage" data-fx-export="html">⬇ HTML interactif<small>Une page autonome</small></button>
+              </div>
+              <p class="se-note" id="fx-export-etat" aria-live="polite"></p>
+              <div class="se-actions"><button type="button" class="ds-btn" id="fx-autre">Traduire un autre document</button></div>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+    <div id="fx-documents" hidden>
+      <input class="ds-input flux-recherche" type="search" id="fx-recherche" placeholder="Chercher un document" aria-label="Chercher un document">
+      <p class="se-note" id="fx-docs-etat"></p>
+      <div id="fx-liste"></div>
+    </div>
+  </main>
+
   <!-- ══ Module G : Glossaires (épopée E18) ══════════════════════════════════
-       Glossaire d'un document (flag glossaire_document, js/glossaire-document.js) et glossaire général de tous. -->
+       Glossaire d'un document (js/glossaire-document.js) et glossaire général de tous. -->
   <main id="module-glossaire" class="module module-centre" hidden>
     <div class="labo-entete">
       <h1>Glossaires</h1>
       <p class="aide">Les mots que la traduction doit garder tels quels ou traduire toujours pareil.</p>
     </div>
 
-    <section class="ds-card carte" id="gloss-carte" hidden>
+    <section class="ds-card carte" id="gloss-carte">
       <h2>Glossaire d'un document</h2>
       <label for="gloss-choix">Document :</label>
       <select class="ds-select" id="gloss-choix"></select>
@@ -1378,11 +1501,13 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=18"></script>
-  <script src="js/module-import.js?v=24"></script>
+  <script src="js/commun.js?v=19"></script>
+  <script src="js/module-import.js?v=25"></script>
   <script src="js/module-bibliotheque.js?v=24"></script>
-  <script src="js/bibliotheque-exports.js?v=10"></script>
-  <script src="js/glossaire-document.js?v=2"></script>
+  <script src="js/calque-zones.js?v=1"></script>
+  <script src="js/bibliotheque-exports.js?v=12"></script>
+  <script src="js/glossaire-document.js?v=3"></script>
+  <script src="js/module-flux.js?v=3"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=14"></script>
   <script src="js/module-chronique.js?v=2"></script>

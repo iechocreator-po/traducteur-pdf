@@ -1,0 +1,21 @@
+/* Onglet « Parcours » (essai) : un seul flux du fichier à son usage, et les documents repensés. js/module-flux.js.
+   Le rail d'étapes reprend les classes .se-* de css/scan-etapes.css. Variables sémantiques seulement. */
+.flux { max-width: 860px; }
+.flux [hidden] { display: none !important; }
+.flux-vues { display: flex; gap: 6px; margin: 0 0 16px; }
+.flux-vues button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+.flux-depot { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; }
+.flux-depot.is-survol { border-color: var(--accent); background: var(--accent-bg); }
+.flux-faits { margin: 0 0 4px; padding-left: 18px; }
+.flux-alerte { background: var(--amber-bg); color: var(--amber); border-radius: 8px; padding: 9px 12px; }
+.flux-chapitres { max-height: 220px; overflow: auto; margin-top: 6px; }
+.flux-chapitres label { display: flex; gap: 8px; margin: 2px 0; }
+.flux-usages { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.flux-usage { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.flux-usage:hover { border-color: var(--accent); }
+.flux-usage:disabled { opacity: .5; cursor: default; }
+.flux-usage small { display: block; color: var(--text-2); }
+.flux-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; margin-bottom: 8px; }
+.flux-doc strong { overflow-wrap: anywhere; }
+.flux-doc .barre-conteneur { grid-column: 1 / -1; }
+.flux-recherche { width: 100%; margin-bottom: 12px; }

@@ -1,5 +1,6 @@
 """Calque (épopée E17) : texte retiré, fond et images gardés, traduction reposée par le moteur existant."""
 
+import shutil
 import time
 
 import fitz
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.erreurs import ErreurMetier
 from app.main import app
 from app.models.schemas import Langue, StatutJob
-from app.services import calque, calque_runner, translation_runner
+from app.services import calque, calque_runner, calque_scan, calque_zones, translation_runner
 from app.services.job_manager import charger_etat
 
 PHRASE = "The troubleshooter walks into the briefing room and sits down quietly. "
@@ -145,9 +146,12 @@ def test_un_paragraphe_en_echec_laisse_l_original_et_finit_en_erreur(tmp_path, m
     assert "CHAPTER 1" in texte and "dépanneur" in texte
 
 
-def test_un_scan_est_refuse_avant_toute_traduction(tmp_path, fausse_traduction):
+def test_une_page_sans_texte_ni_image_est_refusee_avant_toute_traduction(tmp_path, fausse_traduction):
+    vide = fitz.open()
+    vide.new_page(width=300, height=400)
+    vide.save(str(tmp_path / "vide.pdf"))
     with pytest.raises(ErreurMetier) as e:
-        _lancer(_pdf(tmp_path, scan=True))
+        _lancer(str(tmp_path / "vide.pdf"))
     assert e.value.erreur.code == "calque_impossible" and fausse_traduction == []
 
 
@@ -185,7 +189,10 @@ def test_route_lance_puis_donne_le_statut(tmp_path, monkeypatch, fausse_traducti
     _attendre(sortie)
     statut = client.get("/api/calque/statut", params={"chemin_sortie": sortie}).json()
     assert statut["statut"] == "termine" and statut["total_sections"] == 2
-    refus = client.post("/api/calque", json={"chemin_pdf": _pdf(tmp_path, "scan.pdf", scan=True)})
+    vide = fitz.open()
+    vide.new_page(width=300, height=400)
+    vide.save(str(tmp_path / "vide.pdf"))
+    refus = client.post("/api/calque", json={"chemin_pdf": str(tmp_path / "vide.pdf")})
     assert refus.status_code == 422 and refus.json()["erreur"]["code"] == "calque_impossible"
     assert client.get("/api/calque/statut", params={"chemin_sortie": "/x/autre.pdf"}).status_code == 422
 
@@ -211,3 +218,75 @@ def test_une_ligne_ne_s_etend_pas_sur_un_numero_de_page_voisin(tmp_path):
     titre_fin = max(w[2] for w in p.get_text("words") if w[4] != "27")
     assert titre_fin < mot_27[0]                           # le titre s'arrête avant le numéro
     assert rapport.taille < rapport.taille_origine
+
+
+def _scan_avec_texte(tmp_path):
+    """Une page-image qui MONTRE du texte, sans couche texte : ce que produit un numériseur."""
+    source = fitz.open()
+    p = source.new_page(width=300, height=200)
+    p.insert_text((30, 60), "THE BRIEFING ROOM", fontsize=18, fontname="tibo")
+    p.insert_textbox(fitz.Rect(30, 80, 270, 170), PHRASE * 2, fontsize=11, fontname="tiro")
+    pix = p.get_pixmap(dpi=200)
+    doc = fitz.open()
+    q = doc.new_page(width=300, height=200)
+    q.insert_image(q.rect, pixmap=pix)
+    chemin = tmp_path / "numerise.pdf"
+    doc.save(str(chemin))
+    return str(chemin)
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract absent")
+def test_scan_le_texte_est_efface_de_l_image_et_repose(tmp_path, monkeypatch):
+    monkeypatch.setattr(translation_runner, "traduire_texte",
+                        lambda *a, **k: "Le dépanneur entre dans la salle de briefing et s'assoit en silence. " * 2)
+    _job, sortie, _deja = _lancer(_scan_avec_texte(tmp_path))
+    assert _attendre(sortie).statut == StatutJob.TERMINE
+    assert "briefing" in _texte(sortie) and "troubleshooter" not in _texte(sortie)
+    # L'image de fond ne porte plus les lettres anglaises.
+    page = fitz.open(sortie)[0]
+    image = fitz.Pixmap(page.parent, page.get_images()[0][0])
+    assert calque_scan._ocr(_rgb(image), "eng") == {}
+
+
+def _rgb(pix):
+    import numpy as np
+
+    return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, pix.n).copy()
+
+
+def test_scan_une_boite_grandit_dans_le_vide_sans_toucher_le_voisin():
+    u = calque_scan.UniteScan(page=0, texte="abc def", lignes=[[calque_scan.Mot("abc", (100, 100, 200, 112), 90)]])
+    x0, _, x1, y1 = calque_scan._boite(u, [(230, 100, 260, 112), (100, 115, 200, 130)], 1000, 1000)
+    assert x0 == 100 and x1 == 224 and y1 <= 114
+
+
+def test_les_zones_sont_normalisees_et_relues_par_page(tmp_path):
+    source = str(tmp_path / "livre.pdf")
+    zones = [{"type": "conserver", "rect": [0.5, 0.4, 0.1, 0.2]}, {"type": "autre", "rect": [0, 0, 1, 1]},
+             {"type": "bloc", "rect": [0, 0, 0.001, 0.001]}, {"type": "bloc"}]
+    assert calque_zones.enregistrer(source, 2, zones) == [{"type": "conserver", "rect": [0.1, 0.2, 0.5, 0.4]}]
+    assert list(calque_zones.lire(source)) == [2]
+    calque_zones.enregistrer(source, 2, [])
+    assert calque_zones.lire(source) == {}
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract absent")
+def test_scan_une_zone_conserver_garde_l_original_et_un_bloc_reunit_le_texte(tmp_path):
+    page = fitz.open(_scan_avec_texte(tmp_path))[0]
+    titre = {"type": "conserver", "rect": [0, 0, 1, 0.35]}
+    unites = calque_scan.lire_page(page, 0, "eng", [titre])
+    assert unites and all("BRIEFING" not in u.texte for u in unites)
+    bloc = calque_scan.lire_page(page, 0, "eng", [{"type": "bloc", "rect": [0, 0, 1, 1]}])
+    assert len(bloc) == 1 and "BRIEFING" in bloc[0].texte and "troubleshooter" in bloc[0].texte
+
+
+def test_les_routes_des_zones(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.routes.charger_flags", lambda: {"export_calque": True})
+    client = TestClient(app)
+    source = _pdf(tmp_path)
+    zones = [{"type": "conserver", "rect": [0, 0, 1, 0.5]}]
+    assert client.post("/api/calque/zones", json={"chemin_pdf": source, "page": 1, "zones": zones}).status_code == 200
+    lu = client.get("/api/calque/zones", params={"chemin_pdf": source, "page": 1}).json()
+    assert lu["nb_pages"] == 2 and lu["zones"] == zones
+    assert client.get("/api/calque/apercu", params={"chemin_pdf": source}).headers["content-type"] == "image/png"
+    assert client.get("/api/calque/zones", params={"chemin_pdf": source, "page": 9}).status_code == 422

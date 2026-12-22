@@ -1541,6 +1541,59 @@ def lancer_calque(req: CalqueRequest) -> dict:
     return {"job_id": job_id, "chemin_sortie": chemin_sortie, "deja_soumis": deja_soumis}
 
 
+class ZonesCalqueRequest(BaseModel):
+    chemin_pdf: str
+    page: int = Field(ge=1)
+    zones: list[dict] = Field(default_factory=list, max_length=200)
+
+
+def _page_du_calque(chemin_pdf: str, page: int):
+    """(chemin validé, document ouvert) pour l'éditeur de zones ; 422 si la page n'existe pas."""
+    import fitz
+
+    chemin = valider_chemin_source(chemin_pdf, extensions=(".pdf",), label="PDF")
+    try:
+        doc = fitz.open(chemin)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=422, detail="PDF illisible.")
+    if page < 1 or page > len(doc):
+        doc.close()
+        raise HTTPException(status_code=422, detail=f"Page absente du document : {page}.")
+    return chemin, doc
+
+
+@router.get("/calque/zones")
+def lire_zones_calque(chemin_pdf: str, page: int = 1) -> dict:
+    _exiger_flag("export_calque")
+    from app.services import calque_zones
+
+    chemin, doc = _page_du_calque(chemin_pdf, page)
+    with doc:
+        return {"nb_pages": len(doc), "page": page, "zones": calque_zones.lire(chemin).get(page, [])}
+
+
+@router.post("/calque/zones")
+def enregistrer_zones_calque(req: ZonesCalqueRequest) -> dict:
+    _exiger_flag("export_calque")
+    from app.services import calque_zones
+
+    chemin, doc = _page_du_calque(req.chemin_pdf, req.page)
+    doc.close()
+    return {"page": req.page, "zones": calque_zones.enregistrer(chemin, req.page, req.zones)}
+
+
+@router.get("/calque/apercu")
+def apercu_page_calque(chemin_pdf: str, page: int = 1):
+    """La page d'origine en PNG, fond de l'éditeur de zones."""
+    _exiger_flag("export_calque")
+    from fastapi.responses import Response
+
+    _chemin, doc = _page_du_calque(chemin_pdf, page)
+    with doc:
+        png = doc[page - 1].get_pixmap(dpi=144, alpha=False).tobytes("png")
+    return Response(png, media_type="image/png")
+
+
 @router.get("/calque/statut", response_model=EtatJob | None)
 def statut_calque(chemin_sortie: str) -> EtatJob | None:
     """État d'un calque (progression en paragraphes, avertissements, erreurs). None si aucun n'a été lancé."""
@@ -1885,7 +1938,6 @@ class SuggestionGlossaireRequest(_DocumentGlossaire):
 
 
 def _source_glossaire(chemin_source: str) -> str:
-    _exiger_flag("glossaire_document")
     return valider_chemin_source(chemin_source, label="Document")
 
 

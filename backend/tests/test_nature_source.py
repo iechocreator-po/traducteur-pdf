@@ -66,7 +66,7 @@ def test_image_de_fond_ne_fait_pas_un_scan(tmp_path):
     assert n.type == "texte"
     assert n.pages_fond_image == 2
     calque = next(t for t in n.traitements if t.id == "calque")
-    assert calque.disponible is False and "2 page(s)" in calque.note
+    assert calque.disponible is True and "2 page(s)" in calque.note
 
 
 def test_texte_invisible_sous_image_est_une_couche_ocr(tmp_path):

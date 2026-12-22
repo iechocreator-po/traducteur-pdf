@@ -1,6 +1,7 @@
 """
 Job de calque (épopée E17) : traduit les paragraphes d'un PDF à couche texte avec le MOTEUR EXISTANT, puis les repose
-sur les pages d'origine (services/calque.py).
+sur les pages d'origine. PDF à couche texte : services/calque.py. Scan : services/calque_scan.py (texte effacé
+dans l'image).
 
 Ce que ce module reprend du moteur de traduction, sans le recopier :
   - `translation_runner._traduire_avec_controle` : cache indexé par contenu, glossaire imposé puis vérifié, contrôle
@@ -19,6 +20,8 @@ comme « en pause » un job resté `en_cours` sans job vivant (arrêt du serveur
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import time
 import uuid
 
@@ -26,7 +29,7 @@ import fitz
 
 from app.api.erreurs import ErreurMetier, ollama_indisponible
 from app.models.schemas import EtatJob, Langue, StatutJob
-from app.services import cache_traduction, calque, metriques, nature_source
+from app.services import cache_traduction, calque, calque_scan, calque_zones, metriques, nature_source
 from app.services.job_manager import (
     charger_etat,
     enregistrer_job,
@@ -42,8 +45,12 @@ from app.services.persistance import ecrire_binaire_atomique
 from app.services.translator import AppelInterrompu, OllamaIndisponible
 
 SUFFIXE_CALQUE = "_calque"
-# Natures pour lesquelles le calque a un sens : le texte est de VRAI texte, qu'on peut retirer de la page.
-NATURES_ACCEPTEES = ("texte", "mixte")
+# VRAI texte, qu'on peut retirer de la page.
+NATURES_TEXTE = ("texte", "mixte")
+# Pages-images : le texte s'efface dans l'image (calque_scan), la couche OCR éventuelle est ignorée.
+NATURES_SCAN = ("scan", "scan_ocr", "texte_corrompu")
+LANGUES_OCR = {Langue.ANGLAIS: "eng", Langue.FRANCAIS: "fra", Langue.ESPAGNOL: "spa"}
+_RE_TETE_ICONES = re.compile(r"^((?:\s*⟦icône:\d+\.\d+⟧\s*)*)(.*)$", re.S)
 
 
 def chemin_calque(source_path: str, modele: str) -> str:
@@ -57,8 +64,7 @@ def chemin_calque(source_path: str, modele: str) -> str:
 def calque_impossible(message: str) -> ErreurMetier:
     return ErreurMetier(
         status_code=422, code="calque_impossible", message=message,
-        remediation="Le calque retire le texte de la page : il lui faut un PDF à couche texte. Pour un scan, passez par "
-                    "« Documents complexes ».",
+        remediation="Il faut un PDF lisible, et Tesseract pour un scan (brew install tesseract tesseract-lang).",
     )
 
 
@@ -92,15 +98,18 @@ def soumettre_calque(
     Point d'entrée du calque. Retourne `(job_id, chemin_sortie, deja_soumis)`.
 
     Refuse ce qui ne peut pas marcher AVANT toute traduction (une heure d'Ollama pour rien) : fichier qui n'est pas un
-    PDF, scan ou texte illisible, pages inexistantes, Ollama qui ne génère plus.
+    PDF, nature sans texte à reprendre, Tesseract absent pour un scan, pages inexistantes, Ollama qui ne génère plus.
     """
     if not source_path.lower().endswith(".pdf") or not os.path.exists(source_path):
         raise calque_impossible("Le calque se fait à partir d'un fichier PDF existant.")
     nature = nature_source.analyser_nature(source_path)
     if nature is None:
         raise calque_impossible("Ce PDF ne peut pas être lu (protégé par un mot de passe ou corrompu).")
-    if nature.type not in NATURES_ACCEPTEES:
-        raise calque_impossible(f"Nature du document : {nature.libelle.lower()}. Il n'a pas de texte à retirer de la page.")
+    scan = nature.type in NATURES_SCAN
+    if not scan and nature.type not in NATURES_TEXTE:
+        raise calque_impossible(f"Nature du document : {nature.libelle.lower()}. Il n'a pas de texte à reprendre.")
+    if scan and not shutil.which("tesseract"):
+        raise calque_impossible("Ce PDF est un scan et Tesseract n'est pas installé.")
     indices = _pages_choisies(nature.nb_pages, pages)
 
     sortie = chemin_calque(source_path, modele)
@@ -125,11 +134,11 @@ def soumettre_calque(
     _journaliser(state, f"Calque demandé — {len(indices)} page(s), nature : {nature.libelle.lower()}")
     enregistrer_job(state.job_id)
     sauvegarder_etat(state)
-    soumettre_travail(state.job_id, lambda: _executer(state, indices))
+    soumettre_travail(state.job_id, lambda: _executer(state, indices, scan))
     return state.job_id, sortie, False
 
 
-def _executer(state: EtatJob, indices: list[int]) -> None:
+def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
     from app.services.translation_runner import _traduire_avec_controle
 
     sortie = state.chemin_sortie
@@ -145,9 +154,21 @@ def _executer(state: EtatJob, indices: list[int]) -> None:
 
         doc = fitz.open(state.chemin_pdf)
         pages_doc = [doc[i] for i in indices]
-        unites: list[calque.Unite] = []
+        unites: list = []
+        zones = calque_zones.lire(state.chemin_pdf)
         for position, page in enumerate(pages_doc):
-            unites += calque.extraire_unites(page, indice_page=position)
+            zones_page = zones.get(indices[position] + 1, [])
+            if est_annule(state.job_id):
+                raise _Annule
+            if scan:
+                _journaliser(state, f"Scan : lecture de la page {indices[position] + 1}")
+                sauvegarder_etat(state)
+                unites += calque_scan.lire_page(page, position, LANGUES_OCR.get(state.langue_source, "eng"), zones_page)
+            else:
+                unites += [u for u in calque.extraire_unites(page, indice_page=position)
+                           if not any(z["type"] == "conserver" and calque_zones.contient(
+                               z, (u.rect.x0 + u.rect.x1) / 2 / page.rect.width,
+                               (u.rect.y0 + u.rect.y1) / 2 / page.rect.height) for z in zones_page)]
         state.total_sections = len(unites)
         state.derniere_section_completee = 0
         state.total_mots = sum(len(u.texte.split()) for u in unites)
@@ -161,12 +182,17 @@ def _executer(state: EtatJob, indices: list[int]) -> None:
                 raise _Annule
             if est_en_pause(state.job_id):
                 raise _Pause
-            prefixe, corps = calque.separer_prefixe(u.texte)
+            if scan:
+                prefixe, corps = _RE_TETE_ICONES.match(u.texte).groups()
+            else:
+                prefixe, corps = calque.separer_prefixe(u.texte)
             numero_page = indices[u.page] + 1
             etiquette = f"Page {numero_page}, paragraphe {n}/{len(unites)}"
             try:
                 traduit = _traduire_avec_controle(corps, state, cache, etiquette)
-                u.traduit = calque.recomposer(u, prefixe, corps, traduit)
+                # Sur un scan, un texte rendu à l'identique (noms, logo) garde ses pixels d'origine.
+                if not (scan and traduit.strip().casefold() == corps.strip().casefold()):
+                    u.traduit = calque.recomposer(u, prefixe, corps, traduit)
                 cache_traduction.sauvegarder_cache(sortie, cache)
             except (OllamaIndisponible, AppelInterrompu):
                 raise
@@ -185,11 +211,24 @@ def _executer(state: EtatJob, indices: list[int]) -> None:
 
         # Pose : rien n'est écrit avant que toutes les traductions soient là.
         rapports: list[calque.Rapport] = []
-        for position, page in enumerate(pages_doc):
-            rapports += calque.appliquer(page, [u for u in unites if u.page == position])
-        if len(indices) != len(doc):
-            doc.select(indices)      # seules les pages demandées sont écrites
-        ecrire_binaire_atomique(sortie, doc.tobytes(garbage=3, deflate=True))
+        if scan:
+            with fitz.open() as neuf:
+                for position, page in enumerate(pages_doc):
+                    de_la_page = [u for u in unites if u.page == position]
+                    if any(u.traduit for u in de_la_page):
+                        rapports += calque_scan.composer(neuf, page, de_la_page)
+                    else:
+                        neuf.insert_pdf(doc, from_page=page.number, to_page=page.number)
+                neuf.subset_fonts()
+                ecrire_binaire_atomique(sortie, neuf.tobytes(garbage=3, deflate=True))
+            state.avertissements.append(
+                "Scan : texte effacé dans l'image et reposé en Times New Roman. Vérifiez les illustrations et les tableaux.")
+        else:
+            for position, page in enumerate(pages_doc):
+                rapports += calque.appliquer(page, [u for u in unites if u.page == position])
+            if len(indices) != len(doc):
+                doc.select(indices)      # seules les pages demandées sont écrites
+            ecrire_binaire_atomique(sortie, doc.tobytes(garbage=3, deflate=True))
 
         reduits = [r for r in rapports if r.taille < 0.8 * r.taille_origine]
         deborde = [r for r in rapports if not r.tient]
