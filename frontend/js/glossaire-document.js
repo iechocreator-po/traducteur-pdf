@@ -183,6 +183,8 @@
 
   function rendreSuggestion(s) {
     const actif = enCours(s);
+    const attente = donnees.termes.filter(FILTRES.avalider).length;
+    $("gloss-icone").dataset.etat = actif ? "propose" : etatGlossaire(donnees.termes.length - attente, attente);
     $("gloss-ia").disabled = actif;
     $("gloss-progres").hidden = !actif;
     if (actif) {

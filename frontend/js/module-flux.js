@@ -201,6 +201,7 @@
         apiGet(`/glossaire-document/reutilisables?${q}`)]);
       if (moi !== jeton) return;
       const attente = g.termes.filter((t) => t.statut === "a_valider").length;
+      $("fx-gloss-icone").dataset.etat = etatGlossaire(g.termes.length - attente, attente);
       $("fx-gloss-resume").textContent = `${g.termes.length - attente} terme(s) propre(s)`
         + (attente ? `, ${attente} à valider` : "") + ` · ${g.herites.length} du général`;
       const sources = r.sources.filter((s) => s.genre !== "general");
@@ -210,6 +211,7 @@
     } catch (e) {
       if (moi !== jeton) return;
       $("fx-gloss-resume").textContent = "—";
+      $("fx-gloss-icone").dataset.etat = "repos";
       dire("fx-gloss-etat", e.message, true);
     }
   }
@@ -345,6 +347,8 @@
     const d = etat.doc;
     const moi = jeton;
     $("fx-calque").disabled = true;
+    const image = $("fx-calque").querySelector(".ic");
+    image.dataset.etat = "efface";
     try {
       dire("fx-export-etat", "⏳ Calque : analyse du PDF…");
       const r = await apiPost("/calque", { chemin_pdf: d.chemin_source, langue_source: d.langue_source,
@@ -353,6 +357,7 @@
         await new Promise((ok) => setTimeout(ok, 2000));
         const s = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(r.chemin_sortie)}`);
         if (!s) throw new Error("Calque introuvable.");
+        image.dataset.etat = s.total_sections ? "pose" : "efface";
         if (moi === jeton) dire("fx-export-etat", `⏳ Calque : paragraphe ${s.derniere_section_completee}/${s.total_sections || "—"}`);
         if (["en_attente", "en_cours"].includes(s.statut)) continue;
         if (s.statut !== "termine") throw new Error((s.erreurs || []).slice(-1)[0] || "Calque interrompu : relancez-le.");
@@ -363,6 +368,7 @@
     } catch (e) {
       if (moi === jeton) dire("fx-export-etat", e.message, true);
     } finally {
+      image.dataset.etat = "repos";
       if (moi === jeton) $("fx-calque").disabled = false;
     }
   }

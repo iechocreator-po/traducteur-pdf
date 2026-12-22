@@ -9,6 +9,14 @@ function blocRedressement(cheminPdf) {
   const etat = document.createElement("p");
   etat.className = "se-note";
   etat.setAttribute("aria-live", "polite");
+  const image = icone("redressement", "mesure");
+  image.classList.add("ic-grande");
+  let mesureFinie = false;
+  const majIcone = () => {
+    const coches = [...bloc.querySelectorAll(".rd-page input")];
+    image.dataset.etat = !mesureFinie ? "mesure" : !coches.length ? "repos"
+      : coches.every((c) => c.checked) ? "droite" : "croche";
+  };
   const q = (page) => new URLSearchParams({ chemin_pdf: cheminPdf, page });
   const degres = (angles) => angles.filter(Boolean)
     .map((a) => `${Math.abs(a).toLocaleString("fr-CA", { maximumFractionDigits: 1 })}°`).join(" et ");
@@ -31,6 +39,7 @@ function blocRedressement(cheminPdf) {
     coche.addEventListener("change", async () => {
       try { await apiPost("/redressement", { chemin_pdf: cheminPdf, page: m.page, redresser: coche.checked }); }
       catch (e) { coche.checked = !coche.checked; etat.textContent = e.message; }
+      majIcone();
     });
     const voir = document.createElement("button");
     voir.type = "button";
@@ -68,10 +77,12 @@ function blocRedressement(cheminPdf) {
         if (!m.applicable) return;
         nbPages = m.nb_pages;
         if (!etat.parentNode) bloc.appendChild(etat);
-        etat.textContent = `Vérification des pages croches : ${page}/${nbPages}`;
+        etat.replaceChildren(image, `Vérification des pages croches : ${page}/${nbPages}`);
         if (m.croche) proposer(m);
       }
-      etat.textContent = bloc.querySelector(".rd-page") ? "" : "Aucune page croche.";
+      mesureFinie = true;
+      majIcone();
+      etat.replaceChildren(image, bloc.querySelector(".rd-page") ? "" : "Aucune page croche.");
     } catch (e) {
       if (!etat.parentNode) bloc.appendChild(etat);
       etat.textContent = `Pages croches non vérifiées : ${e.message}`;

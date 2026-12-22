@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette 6 — Icônes animées</title>
+<link rel="stylesheet" href="../../css/tokens.css">
+<link rel="stylesheet" href="../../css/components.css">
+<link rel="stylesheet" href="../../css/theme-toledo.css">
+<style>
+  body { margin: 0; padding: 24px; background: var(--bg, var(--surface)); color: var(--text); font-family: system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .carte { border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: var(--surface); }
+  .carte h2 { font-size: 15px; margin: 0 0 10px; }
+  .scene { display: flex; gap: 14px; align-items: center; min-height: 84px; }
+  .scene p { margin: 0; font-size: 14px; }
+  .etats { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .etats button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  svg { width: 72px; height: 72px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .ac { stroke: var(--accent); }
+  .am { stroke: var(--amber); }
+  svg * { transform-box: view-box; transform-origin: 32px 32px; }
+
+  /* 1. Redressement */
+  .page { transition: transform .7s cubic-bezier(.3,1.5,.5,1), stroke .3s; }
+  [data-etat="croche"] .page { transform: rotate(-12deg); stroke: var(--amber); }
+  [data-etat="droite"] .page { stroke: var(--accent); }
+  .balai, .coche { opacity: 0; }
+  [data-etat="mesure"] .balai { opacity: 1; animation: balayer 1.2s ease-in-out infinite alternate; }
+  [data-etat="droite"] .coche { opacity: 1; stroke-dasharray: 20; animation: tracer .5s .5s both; }
+  @keyframes balayer { from { transform: translateY(-20px); } to { transform: translateY(20px); } }
+  @keyframes tracer { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+
+  /* 2. Glossaire */
+  .feuille { opacity: 0; transform-origin: 32px 34px; }
+  [data-etat="propose"] .feuille { opacity: 1; animation: tourner 1s linear infinite; }
+  @keyframes tourner { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+  .pastille { opacity: 0; fill: var(--amber); stroke: none; transform-origin: 52px 14px; }
+  [data-etat="valider"] .pastille { opacity: 1; animation: pulser 1.4s ease-in-out infinite; }
+  .nombre { opacity: 0; fill: var(--surface); stroke: none; font: 700 11px system-ui, sans-serif; }
+  [data-etat="valider"] .nombre { opacity: 1; }
+  .signet { transform: translateY(-14px); opacity: 0; transition: .4s; }
+  [data-etat="pret"] .signet { transform: none; opacity: 1; }
+  @keyframes pulser { 50% { transform: scale(1.2); } }
+
+  /* 3. Calque */
+  .dessus, .fond { transition: transform .5s; }
+  [data-etat="efface"] .dessus, [data-etat="pose"] .dessus { transform: translate(7px, -9px); }
+  [data-etat="efface"] .fond, [data-etat="pose"] .fond { transform: translate(-5px, 6px); }
+  .mot { stroke-dasharray: 26; transition: stroke-dashoffset .5s, stroke .3s; }
+  [data-etat="efface"] .mot { stroke-dashoffset: 26; }
+  [data-etat="pose"] .mot { stroke: var(--accent); animation: ecrire 1.6s infinite; }
+  @keyframes ecrire { 0% { stroke-dashoffset: 26; } 60%, 100% { stroke-dashoffset: 0; } }
+
+  /* 4. Zones */
+  .zone { stroke: var(--amber); stroke-dasharray: 5 5; opacity: 0; }
+  [data-etat="dessin"] .zone { opacity: 1; animation: fourmis .8s linear infinite; }
+  [data-etat="garde"] .zone { opacity: 1; stroke: var(--accent); stroke-dasharray: none; }
+  .cadenas { opacity: 0; } [data-etat="garde"] .cadenas { opacity: 1; }
+  @keyframes fourmis { to { stroke-dashoffset: -10; } }
+
+  @media (prefers-reduced-motion: reduce) { svg * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<h1>Icônes qui disent où on en est</h1>
+<div class="grille">
+
+  <section class="carte" data-etat="croche">
+    <h2>1. Redressement</h2>
+    <div class="scene">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <g class="page"><rect x="16" y="10" width="32" height="44" rx="3"/><path d="M23 22h18M23 30h18M23 38h12"/></g>
+        <path class="balai ac" d="M10 32h44"/><path class="coche ac" d="M38 48l5 5 10-11"/>
+      </svg>
+      <p></p>
+    </div>
+    <div class="etats">
+      <button class="ds-btn ds-btn--sm" data-v="mesure" data-t="Vérification de la page 2 sur 4…">Mesure</button>
+      <button class="ds-btn ds-btn--sm" data-v="croche" data-t="Page 4 croche (4,2° et 5,1°)">Croche</button>
+      <button class="ds-btn ds-btn--sm" data-v="droite" data-t="Page 4 sera redressée">Redressée</button>
+    </div>
+  </section>
+
+  <section class="carte" data-etat="valider">
+    <h2>2. Glossaire</h2>
+    <div class="scene">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 18c-6-5-14-5-22-2v34c8-3 16-3 22 2 6-5 14-5 22-2V16c-8-3-16-3-22 2zM32 18v34"/>
+        <path class="feuille ac" d="M32 18c5-4 11-4 16-3v30c-5-1-11-1-16 3"/>
+        <path class="signet ac" d="M40 14v18l5-4 5 4V15"/>
+        <circle class="pastille" cx="52" cy="14" r="10"/><text class="nombre" x="52" y="18" text-anchor="middle">7</text>
+      </svg>
+      <p></p>
+    </div>
+    <div class="etats">
+      <button class="ds-btn ds-btn--sm" data-v="propose" data-t="L'IA cherche des termes…">L'IA cherche</button>
+      <button class="ds-btn ds-btn--sm" data-v="valider" data-t="7 termes à valider">À valider</button>
+      <button class="ds-btn ds-btn--sm" data-v="pret" data-t="Glossaire appliqué à ce document">Prêt</button>
+    </div>
+  </section>
+
+  <section class="carte" data-etat="pose">
+    <h2>3. Calque</h2>
+    <div class="scene">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <g class="fond"><rect x="14" y="14" width="36" height="38" rx="3"/><path d="M14 44l10-9 8 7 7-6 11 9"/></g>
+        <g class="dessus"><rect class="ac" x="14" y="14" width="36" height="38" rx="3"/><path class="mot" d="M20 22h24"/><path class="mot" d="M20 30h18"/></g>
+      </svg>
+      <p></p>
+    </div>
+    <div class="etats">
+      <button class="ds-btn ds-btn--sm" data-v="repos" data-t="PDF calque">Repos</button>
+      <button class="ds-btn ds-btn--sm" data-v="efface" data-t="Effacement du texte d'origine…">Efface</button>
+      <button class="ds-btn ds-btn--sm" data-v="pose" data-t="Pose du français, 62 sur 105">Pose</button>
+    </div>
+  </section>
+
+  <section class="carte" data-etat="dessin">
+    <h2>4. Zones du calque</h2>
+    <div class="scene">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="14" y="8" width="36" height="48" rx="3"/><path d="M21 40h22M21 47h15"/>
+        <rect class="zone" x="19" y="15" width="26" height="18" rx="2"/>
+        <g class="cadenas ac"><rect x="26" y="23" width="12" height="8" rx="1.5"/><path d="M28.5 23v-2a3.5 3.5 0 017 0v2"/></g>
+      </svg>
+      <p></p>
+    </div>
+    <div class="etats">
+      <button class="ds-btn ds-btn--sm" data-v="repos" data-t="Zones du calque">Repos</button>
+      <button class="ds-btn ds-btn--sm" data-v="dessin" data-t="Dessinez ce qu'il faut garder">Dessin</button>
+      <button class="ds-btn ds-btn--sm" data-v="garde" data-t="1 zone conservée telle quelle">Gardée</button>
+    </div>
+  </section>
+</div>
+<script>
+  document.querySelectorAll(".carte").forEach((carte) => {
+    const boutons = [...carte.querySelectorAll("[data-v]")];
+    const choisir = (b) => {
+      carte.dataset.etat = b.dataset.v;
+      carte.querySelector("p").textContent = b.dataset.t;
+      boutons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    };
+    boutons.forEach((b) => b.addEventListener("click", () => choisir(b)));
+    choisir(boutons.find((b) => b.dataset.v === carte.dataset.etat));
+  });
+</script>
+</body>
+</html>

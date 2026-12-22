@@ -125,8 +125,11 @@
     if (!doc || calqueEnCours) return;
     const courant = doc;
     const bouton = $("doc-calque");
-    const libelle = bouton.textContent;
+    const texte = $("doc-calque-texte");
+    const image = bouton.querySelector(".ic");
+    const libelle = texte.textContent;
     bouton.disabled = true;
+    image.dataset.etat = "efface";
     statut("⏳ Calque : analyse du PDF…");
     try {
       const r = await apiPost("/calque", {
@@ -141,7 +144,8 @@
         await new Promise((ok) => setTimeout(ok, 2000));
         etat = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(r.chemin_sortie)}`);
         if (!etat) throw new Error("Calque introuvable.");
-        bouton.textContent = etat.total_sections ? `Calque ${etat.derniere_section_completee}/${etat.total_sections}` : "Calque…";
+        image.dataset.etat = etat.total_sections ? "pose" : "efface";
+        texte.textContent = etat.total_sections ? `Calque ${etat.derniere_section_completee}/${etat.total_sections}` : "Calque…";
         if (courant === doc) {
           statut(etat.total_sections
             ? `⏳ Calque : paragraphe ${etat.derniere_section_completee}/${etat.total_sections}`
@@ -167,7 +171,8 @@
     } finally {
       calqueEnCours = null;
       bouton.disabled = false;
-      bouton.textContent = libelle;
+      texte.textContent = libelle;
+      image.dataset.etat = "repos";
     }
   }
   $("doc-calque").addEventListener("click", calque);

@@ -79,8 +79,9 @@
     ligne.className = "lot-glossaire";
 
     const resume = document.createElement("span");
-    resume.textContent = !g ? "📖 Glossaire : —"
-      : `📖 Glossaire : ${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
+    ligne.appendChild(icone("glossaire", g ? etatGlossaire(g.nb, g.attente) : "repos"));
+    resume.textContent = !g ? "Glossaire : —"
+      : `Glossaire : ${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
     ligne.appendChild(resume);
 
     if (g && g.sources.length) {

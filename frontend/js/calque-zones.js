@@ -24,7 +24,7 @@
     dialog.setAttribute("aria-label", "Zones du calque");
     dialog.innerHTML = `
       <div class="cz-barre">
-        <strong>Zones du calque</strong>
+        <strong><span class="ic" data-ic="zones" data-etat="dessin"></span>Zones du calque</strong>
         <label><input type="radio" name="cz-type" value="conserver" checked> Conserver l'original</label>
         <label><input type="radio" name="cz-type" value="bloc"> Lire comme un bloc (scans)</label>
         <span class="cz-pages">
@@ -45,6 +45,7 @@
         <button type="button" class="ds-btn ds-btn--sm" id="cz-fermer">Fermer</button>
       </div>`;
     document.body.appendChild(dialog);
+    dessinerIcone(dialog.querySelector(".ic"));
 
     el("prec").addEventListener("click", () => charger(page - 1));
     el("suiv").addEventListener("click", () => charger(page + 1));
@@ -95,6 +96,7 @@
 
   function dessiner() {
     const svg = el("calque");
+    dialog.querySelector(".ic").dataset.etat = zones.length && !trace ? "garde" : "dessin";
     svg.replaceChildren();
     const tout = trace ? [...zones, { type: dialog.querySelector("input[name=cz-type]:checked").value, rect: trace.rect }] : zones;
     tout.forEach((z, i) => {

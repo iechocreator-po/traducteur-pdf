@@ -1,0 +1,43 @@
+/* Icônes animées (js/icones.js). La couleur suit le texte ; .ac = accent, ambre = à faire. */
+.ic { display: inline-flex; width: 26px; height: 26px; flex: none; vertical-align: middle; margin-right: 6px; }
+.ic-grande { width: 44px; height: 44px; }
+.ic svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.ic svg * { transform-box: view-box; transform-origin: 32px 32px; }
+.ic .ac { stroke: var(--accent); }
+
+.ic[data-ic="redressement"] .page { transition: transform .7s cubic-bezier(.3,1.5,.5,1), stroke .3s; }
+.ic[data-ic="redressement"][data-etat="croche"] .page { transform: rotate(-12deg); stroke: var(--amber); }
+.ic[data-ic="redressement"][data-etat="droite"] .page { stroke: var(--accent); }
+.ic .balai, .ic .coche { opacity: 0; }
+.ic[data-etat="mesure"] .balai { opacity: 1; animation: ic-balayer 1.2s ease-in-out infinite alternate; }
+.ic[data-etat="droite"] .coche { opacity: 1; stroke-dasharray: 20; animation: ic-tracer .5s .5s both; }
+@keyframes ic-balayer { from { transform: translateY(-20px); } to { transform: translateY(20px); } }
+@keyframes ic-tracer { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+
+.ic .feuille { opacity: 0; }
+.ic[data-etat="propose"] .feuille { opacity: 1; animation: ic-tourner 1s linear infinite; }
+@keyframes ic-tourner { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+.ic svg .pastille { opacity: 0; fill: var(--amber); stroke: none; transform-origin: 50px 14px; }
+.ic[data-etat="valider"] .pastille { opacity: 1; animation: ic-pulser 1.4s ease-in-out infinite; }
+.ic .signet { transform: translateY(-14px); opacity: 0; transition: .4s; }
+.ic[data-etat="pret"] .signet { transform: none; opacity: 1; }
+@keyframes ic-pulser { 50% { transform: scale(1.25); } }
+
+.ic .dessus, .ic .fond { transition: transform .5s; }
+.ic .dessus .cadre { opacity: 0; transition: opacity .3s; }
+.ic[data-ic="calque"]:is([data-etat="efface"], [data-etat="pose"]) .dessus { transform: translate(7px, -9px); }
+.ic[data-ic="calque"]:is([data-etat="efface"], [data-etat="pose"]) .fond { transform: translate(-5px, 6px); }
+.ic[data-ic="calque"]:is([data-etat="efface"], [data-etat="pose"]) .cadre { opacity: 1; }
+.ic .mot { stroke-dasharray: 26; transition: stroke-dashoffset .5s, stroke .3s; }
+.ic[data-etat="efface"] .mot { stroke-dashoffset: 26; }
+.ic[data-etat="pose"] .mot { stroke: var(--accent); animation: ic-ecrire 1.6s infinite; }
+@keyframes ic-ecrire { 0% { stroke-dashoffset: 26; } 60%, 100% { stroke-dashoffset: 0; } }
+
+.ic .zone { stroke: var(--amber); stroke-dasharray: 5 5; opacity: 0; }
+.ic[data-etat="dessin"] .zone { opacity: 1; animation: ic-fourmis .8s linear infinite; }
+.ic[data-etat="garde"] .zone { opacity: 1; stroke: var(--accent); stroke-dasharray: none; }
+.ic .cadenas { opacity: 0; }
+.ic[data-etat="garde"] .cadenas { opacity: 1; }
+@keyframes ic-fourmis { to { stroke-dashoffset: -10; } }
+
+@media (prefers-reduced-motion: reduce) { .ic svg * { animation: none !important; transition: none !important; } }
