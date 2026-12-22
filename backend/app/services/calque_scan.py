@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import fitz
 import numpy as np
 
-from app.services import calque, calque_zones
+from app.services import calque, calque_zones, redressement
 
 DPI = 200
 PT = 72 / DPI                   # pixel du rendu → point PDF
@@ -81,6 +81,14 @@ def rendre(page: fitz.Page) -> np.ndarray:
     return np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).copy()
 
 
+def _image(page: fitz.Page, redresser: bool, mesures: dict | None = None) -> tuple[np.ndarray, bool]:
+    """(image de travail, redressée ?). Lecture, pose et aperçu passent par ici : ils voient la même image."""
+    if redresser:
+        image, _angles, croche = redressement.redresser_page(page, mesures)
+        return image, croche
+    return rendre(page), False
+
+
 # ── Lecture ───────────────────────────────────────────────────────────────────
 
 def _ocr(image: np.ndarray, langue: str, psm: int = 3) -> dict[tuple, list[Mot]]:
@@ -129,13 +137,17 @@ def _meme_mot(a: str, b: str) -> bool:
     return court == long_ or (len(court) >= 2 and (long_.startswith(court) or long_.endswith(court)))
 
 
-def _completer(groupes: dict[tuple, list[Mot]], page: fitz.Page) -> None:
+def _completer(groupes: dict[tuple, list[Mot]], page: fitz.Page, replacer=None) -> None:
     """Mots que Tesseract a manqués au milieu d'une ligne (leurs pixels resteraient sous la traduction) : repris de la
     couche OCR du scan quand ils comblent un trou d'une ligne lue. Ils prennent la hauteur de cette ligne : la boîte de
     la couche, plus haute ou décalée, fausserait le corps mesuré et couperait le paragraphe."""
     for mot in page.get_text("words"):
         r = fitz.Rect(mot[:4]) * page.rotation_matrix
         x0, y0, x1, y1 = (int(round(v / PT)) for v in r)
+        if replacer:        # page redressée : le mot suit son centre, sa boîte garde sa taille
+            cx, cy = replacer((x0 + x1) / 2, (y0 + y1) / 2)
+            dx, dy = int(round(cx - (x0 + x1) / 2)), int(round(cy - (y0 + y1) / 2))
+            x0, y0, x1, y1 = x0 + dx, y0 + dy, x1 + dx, y1 + dy
         texte = mot[4]
         if len(re.sub(r"[^A-Za-z]", "", texte)) < 2 or x1 <= x0:
             continue
@@ -401,11 +413,12 @@ def _appliquer_zones(groupes: dict[tuple, list[Mot]], image: np.ndarray, zones: 
 
 
 def lire_page(page: fitz.Page, indice_page: int, langue: str = "eng",
-              zones: list[dict] | None = None) -> list[UniteScan]:
+              zones: list[dict] | None = None, redresser: bool = False) -> list[UniteScan]:
     """Les paragraphes traduisibles d'une page scannée, avec leur style mesuré."""
-    image = rendre(page)
+    mesures: dict = {}
+    image, croche = _image(page, redresser, mesures)
     groupes = _ocr(image, langue)
-    _completer(groupes, page)
+    _completer(groupes, page, redressement.replacer(mesures) if croche else None)
     blocs = _appliquer_zones(groupes, image, zones, langue) if zones else []
     paragraphes = _paragraphes(groupes, image) + blocs
     n_icone = 0
@@ -546,17 +559,20 @@ def _css(u: UniteScan) -> str:
             f"padding: 0; color: rgb({r},{g},{b}); text-align: {u.alignement};}}")
 
 
-def composer(sortie: fitz.Document, page: fitz.Page, unites: list[UniteScan]) -> list[calque.Rapport]:
+def composer(sortie: fitz.Document, page: fitz.Page, unites: list[UniteScan],
+             redresser: bool = False) -> list[calque.Rapport]:
     """Ajoute à `sortie` la page nettoyée (image) surmontée des traductions. `unites` : toutes celles de la page."""
     from PIL import Image
 
-    image = rendre(page)
+    image, croche = _image(page, redresser)
     hauteur, largeur = image.shape[:2]
     a_poser = [u for u in unites if u.traduit]
     fond = effacer(image, a_poser)
     tampon = io.BytesIO()
     Image.fromarray(fond).save(tampon, "JPEG", quality=90)
-    neuve = sortie.new_page(width=page.rect.width, height=page.rect.height)
+    # Une page redressée a une marge en plus : elle prend la taille de son image.
+    neuve = sortie.new_page(width=largeur * PT if croche else page.rect.width,
+                            height=hauteur * PT if croche else page.rect.height)
     neuve.insert_image(neuve.rect, stream=tampon.getvalue())
 
     archive = fitz.Archive(DOSSIER_POLICES) if os.path.isdir(DOSSIER_POLICES) else fitz.Archive()

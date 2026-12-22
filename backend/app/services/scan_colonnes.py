@@ -1710,14 +1710,15 @@ def redresser(image, dpi: int = DPI_RENDU):
     return redresser_et_mesurer(image, dpi)[0]
 
 
-def redresser_et_mesurer(image, dpi: int = DPI_RENDU):
+def redresser_et_mesurer(image, dpi: int = DPI_RENDU, mesures: dict | None = None):
     """
     Chaque demi-page (une double page photographiée a deux inclinaisons) tournée de son propre angle, les coins
     découverts remplis couleur papier. Renvoie (image, angles) : un angle par demi-page, 0.0 si elle n'est pas
     tournée. Une page droite est rendue telle quelle (même objet).
     Les seuils de la mesure (taille d'une lettre, gouttière) sont réglés pour DPI_RENDU : une image rendue à un
     autre dpi (extraction OCR classique, 300 dpi) est mesurée sur une copie ramenée à DPI_RENDU, puis tournée en
-    pleine résolution.
+    pleine résolution. `mesures`, s'il est donné, reçoit les demi-pages, leurs angles et leurs cisaillements
+    (pour replacer des coordonnées sur l'image redressée).
     """
     from PIL import Image
     np = _numpy()
@@ -1754,6 +1755,8 @@ def redresser_et_mesurer(image, dpi: int = DPI_RENDU):
             if k:
                 papier = int(np.percentile(gris_plein[:, x0:x1], 85))
                 sortie.paste(_cisailler(sortie.crop((x0, 0, x1, h)), k, (papier,) * 3), (x0, 0))
+    if mesures is not None:
+        mesures.update(moities=moities, angles=angles, cisaillements=cisaillements)
     return sortie, angles
 
 

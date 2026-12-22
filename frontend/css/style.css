@@ -1470,3 +1470,12 @@ details.reglages-lot > summary .aide { margin: 0; }
 .cz-conserver { fill: var(--amber); stroke: var(--amber); }
 .cz-bloc { fill: var(--accent); stroke: var(--accent); }
 #cz-etat { margin-right: auto; }
+
+/* Proposition de redressement d'un scan (js/redressement.js). */
+.rd-bloc:empty { display: none; }
+.rd-bloc { margin: 6px 0; }
+.rd-alerte { background: var(--amber-bg); color: var(--amber); border-radius: 8px; padding: 9px 12px; }
+.rd-page { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.rd-images { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+.rd-images img { width: 100%; border: 1px solid var(--border); }
+.rd-images figcaption { color: var(--text-2); }

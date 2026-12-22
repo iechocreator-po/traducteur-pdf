@@ -90,6 +90,14 @@
     $("fx-scan").hidden = true;
     $("fx-texte").hidden = true;
     dire("fx-verif-etat", "⏳ Lecture du document…");
+    // Sur le document d'origine : après la lecture d'un scan, `chemin` est le texte extrait.
+    const redresse = $("fx-redressement");
+    if (etat.origine.toLowerCase().endsWith(".pdf")) {
+      if (redresse.dataset.chemin !== etat.origine) {
+        redresse.dataset.chemin = etat.origine;
+        redresse.replaceChildren(blocRedressement(etat.origine));
+      }
+    } else { redresse.replaceChildren(); delete redresse.dataset.chemin; }
     try {
       let faits;
       if (estMarkdown(chemin)) {

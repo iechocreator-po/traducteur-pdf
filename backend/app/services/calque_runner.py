@@ -29,7 +29,7 @@ import fitz
 
 from app.api.erreurs import ErreurMetier, ollama_indisponible
 from app.models.schemas import EtatJob, Langue, StatutJob
-from app.services import cache_traduction, calque, calque_scan, calque_zones, metriques, nature_source
+from app.services import cache_traduction, calque, calque_scan, calque_zones, metriques, nature_source, redressement
 from app.services.job_manager import (
     charger_etat,
     enregistrer_job,
@@ -156,6 +156,7 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
         pages_doc = [doc[i] for i in indices]
         unites: list = []
         zones = calque_zones.lire(state.chemin_pdf)
+        a_redresser = set(redressement.lire(state.chemin_pdf)) if scan else set()
         for position, page in enumerate(pages_doc):
             zones_page = zones.get(indices[position] + 1, [])
             if est_annule(state.job_id):
@@ -163,7 +164,8 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
             if scan:
                 _journaliser(state, f"Scan : lecture de la page {indices[position] + 1}")
                 sauvegarder_etat(state)
-                unites += calque_scan.lire_page(page, position, LANGUES_OCR.get(state.langue_source, "eng"), zones_page)
+                unites += calque_scan.lire_page(page, position, LANGUES_OCR.get(state.langue_source, "eng"), zones_page,
+                                                redresser=indices[position] + 1 in a_redresser)
             else:
                 unites += [u for u in calque.extraire_unites(page, indice_page=position)
                            if not any(z["type"] == "conserver" and calque_zones.contient(
@@ -215,8 +217,9 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
             with fitz.open() as neuf:
                 for position, page in enumerate(pages_doc):
                     de_la_page = [u for u in unites if u.page == position]
-                    if any(u.traduit for u in de_la_page):
-                        rapports += calque_scan.composer(neuf, page, de_la_page)
+                    droit = indices[position] + 1 in a_redresser
+                    if droit or any(u.traduit for u in de_la_page):
+                        rapports += calque_scan.composer(neuf, page, de_la_page, redresser=droit)
                     else:
                         neuf.insert_pdf(doc, from_page=page.number, to_page=page.number)
                 neuf.subset_fonts()

@@ -1582,15 +1582,63 @@ def enregistrer_zones_calque(req: ZonesCalqueRequest) -> dict:
     return {"page": req.page, "zones": calque_zones.enregistrer(chemin, req.page, req.zones)}
 
 
+class ChoixRedressementRequest(BaseModel):
+    chemin_pdf: str
+    page: int = Field(ge=1)
+    redresser: bool
+
+
+@router.get("/redressement")
+def mesurer_redressement(chemin_pdf: str, page: int = 1) -> dict:
+    """
+    La page est-elle croche ? Une page à la fois : l'interface avance et le montre. `applicable` = faux pour un PDF
+    à vrai texte, que le calque ne redresse pas (il n'est alors pas mesuré).
+    """
+    _exiger_flag("export_calque")
+    from app.services import calque_runner, nature_source, redressement
+
+    chemin, doc = _page_du_calque(chemin_pdf, page)
+    with doc:
+        nature = nature_source.analyser_nature(chemin)
+        if nature is None or nature.type not in calque_runner.NATURES_SCAN:
+            return {"applicable": False, "nb_pages": len(doc), "page": page}
+        _image, angles, croche = redressement.redresser_page(doc[page - 1])
+        return {"applicable": True, "nb_pages": len(doc), "page": page, "croche": croche, "angles": angles,
+                "choisie": page in redressement.lire(chemin)}
+
+
+@router.post("/redressement")
+def choisir_redressement(req: ChoixRedressementRequest) -> dict:
+    _exiger_flag("export_calque")
+    from app.services import redressement
+
+    chemin, doc = _page_du_calque(req.chemin_pdf, req.page)
+    doc.close()
+    return {"pages": redressement.choisir(chemin, req.page, req.redresser)}
+
+
 @router.get("/calque/apercu")
-def apercu_page_calque(chemin_pdf: str, page: int = 1):
-    """La page d'origine en PNG, fond de l'éditeur de zones."""
+def apercu_page_calque(chemin_pdf: str, page: int = 1, redresser: bool | None = None):
+    """La page en PNG, fond de l'éditeur de zones. `redresser` absent : le choix enregistré pour cette page."""
     _exiger_flag("export_calque")
     from fastapi.responses import Response
 
-    _chemin, doc = _page_du_calque(chemin_pdf, page)
+    import io
+
+    from PIL import Image
+
+    from app.services import redressement
+
+    chemin, doc = _page_du_calque(chemin_pdf, page)
+    if redresser is None:
+        redresser = page in redressement.lire(chemin)
     with doc:
-        png = doc[page - 1].get_pixmap(dpi=144, alpha=False).tobytes("png")
+        if redresser:
+            tampon = io.BytesIO()
+            Image.fromarray(redressement.redresser_page(doc[page - 1])[0]).save(tampon, "PNG")
+            png = tampon.getvalue()
+        else:
+            png = doc[page - 1].get_pixmap(dpi=144, alpha=False).tobytes("png")
     return Response(png, media_type="image/png")
 
 

@@ -176,6 +176,8 @@
         item.eta = data.texte_extractible ? data.estimation_temps_secondes : null;
         item.recommandation = data.recommandation;
         item.nature = data.nature_source || null;
+        // Créé une seule fois : le lot est redessiné souvent, la mesure ne doit pas repartir.
+        if (item.nature) item.redressement = blocRedressement(item.chemin);
         if (data.texte_extractible) {
           item.qualite = data.avertissements.length ? "Correcte" : "Excellente";
           item.stage = "pret";
@@ -594,6 +596,7 @@
         else if (item.chapitres != null) morceaux.push(`${item.chapitres} chapitre${item.chapitres > 1 ? "s" : ""}`);
         info.textContent = morceaux.join("   ·   ");
         ligne.appendChild(info);
+        if (item.redressement) ligne.appendChild(item.redressement);
         if (item.stage === "probleme" && item.recommandation) {
           const reco = document.createElement("div");
           reco.className = "lot-info erreur";
