@@ -120,10 +120,12 @@
 
   async function charger(numero) {
     if (numero < 1 || numero > nbPages) return;
+    const pourChemin = chemin;
     const q = `chemin_pdf=${encodeURIComponent(chemin)}&page=${numero}`;
     dire("⏳ Chargement de la page…");
     try {
       const r = await apiGet(`/calque/zones?${q}`);
+      if (pourChemin !== chemin) return;   // fermée puis rouverte sur un autre PDF : réponse périmée
       page = numero;
       nbPages = r.nb_pages;
       zones = r.zones;
@@ -143,6 +145,7 @@
     chemin = cheminPdf;
     relancer = surRefaire;
     zones = [];
+    page = 1;
     nbPages = 1;
     el("image").removeAttribute("src");
     el("calque").replaceChildren();

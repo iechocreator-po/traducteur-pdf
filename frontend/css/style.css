@@ -524,6 +524,7 @@ html:not(.avance) .chap-selection-barre { display: none; }
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   background: var(--bg);
 }
 .lecture-bandeau {
@@ -535,9 +536,8 @@ html:not(.avance) .chap-selection-barre { display: none; }
 .lecture-doc-nom {
   font-weight: 700;
   font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .lecture-echec {
   display: flex;
@@ -688,7 +688,6 @@ html:not(.avance) .chap-selection-barre { display: none; }
 .barre-audio .bouton-lien { white-space: nowrap; margin: 0; text-decoration: none; }
 
 .biblio-ia { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem 2.4rem 1.6rem; }
-.biblio-ia[hidden] { display: none; }
 .ia-conteneur { max-width: 760px; }
 .bouton-ia {
   width: 100%;
@@ -1450,18 +1449,14 @@ details.reglages-lot > summary .aide { margin: 0; }
 /* ── Bibliothèque : liste (noms complets) et barre d'outils du document ── */
 .biblio-sidebar .sidebar-item { font-size: 0.78rem; align-items: flex-start; }
 .biblio-sidebar .sidebar-item-nom { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }
-.biblio-lecture { min-height: 0; }
-.lecture-doc-nom { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .biblio-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0.6rem 2.4rem 0; padding: 6px 0; border-block: 1px solid var(--border); }
-.biblio-outils[hidden] { display: none; }
 .outils-vues, .outils-groupe { display: flex; flex-wrap: wrap; gap: 4px; }
 .outils-groupe { border-left: 1px solid var(--border); padding-left: 14px; }
 .biblio-outils .ds-btn { display: inline-flex; align-items: center; }
-.biblio-outils .ds-btn[hidden] { display: none; }
 .biblio-outils .ic { width: 20px; height: 20px; }
 .biblio-outils [aria-selected="true"], .biblio-outils [aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
 /* Deux listes qui défilent chacune : les chapitres restent visibles sous une longue liste de documents. */
-.biblio-sidebar { overflow: hidden; color-scheme: inherit; }
+.biblio-sidebar { overflow: hidden; }
 .biblio-sidebar .sidebar-section { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .biblio-sidebar .sidebar-section:first-child { flex: 3 1 0; }
 .biblio-sidebar .sidebar-section:last-child { flex: 2 1 0; }

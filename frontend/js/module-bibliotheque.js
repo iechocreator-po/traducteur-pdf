@@ -26,7 +26,7 @@
   // Une seule zone de contenu : « Texte » ou « Résumé & quiz » (js/bibliotheque-vues.js).
   const montrerLecture = () => document.dispatchEvent(new CustomEvent("montrer-lecture"));
 
-  // ── Poignées de redimensionnement (sidebar | Résumé & Quiz | lecture) ──────
+  // ── Poignées de redimensionnement (liste des documents) ──────
   // Largeur pilotée par une variable CSS sur <html>, mesurée sur l'élément à
   // gauche de la poignée (glisser à droite l'agrandit). Persistée en
   // localStorage ; double-clic remet la largeur par défaut.
@@ -74,11 +74,16 @@
 
   // ── Documents (sidebar) ─────────────────────────────────────────────────────
 
+  // Liste illisible (serveur arrêté) : on le dit, au lieu d'afficher « aucun document ».
+  let listeIllisible = false;
+
   async function chargerDocs() {
     try {
       docs = (await apiGet("/bibliotheque")).documents;
+      listeIllisible = false;
     } catch {
       docs = [];
+      listeIllisible = true;
     }
     rendreDocs();
   }
@@ -89,7 +94,9 @@
     if (docs.length === 0) {
       const vide = document.createElement("p");
       vide.className = "aide";
-      vide.textContent = "Aucun document traduit pour l'instant.";
+      vide.textContent = listeIllisible
+        ? "Serveur local injoignable : la liste des documents ne peut pas être lue. Vos traductions sont toujours sur le disque."
+        : "Aucun document traduit pour l'instant.";
       zone.appendChild(vide);
       return;
     }
@@ -480,8 +487,7 @@
     comparaisonActive = !comparaisonActive;
     appliquerComparaison();
     if (comparaisonActive) {
-      // La colonne de lecture doit être visible pour qu'une comparaison ait un
-      // sens — en mode avancé elle est masquée par défaut.
+      // Une comparaison n'a de sens que sur la vue Texte.
       montrerLecture();
       chargerSourceComparee();
     }
@@ -1570,7 +1576,9 @@
   document.addEventListener("ouvrir-document", async (e) => {
     await chargerDocs();
     const cible = docs.find((d) => d.chemin_sortie === (e.detail && e.detail.chemin_sortie));
-    if (cible) selectionnerDoc(cible);
+    if (!cible) return;
+    selectionnerDoc(cible);
+    if (e.detail.vue === "fiche") $("vue-fiche").click();
   });
   document.addEventListener("backend-connecte", chargerDocs);
 

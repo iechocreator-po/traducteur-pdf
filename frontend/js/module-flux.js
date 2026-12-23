@@ -8,7 +8,7 @@
 (function () {
   const esc = (s) => echapperHtml(s);
   const vide = () => ({ chemin: null, origine: null, nom: "", analyse: null, chapitres: null, coches: null,
-    jobId: null, sortie: null, doc: null, extracteur: null });
+    jobId: null, sortie: null, doc: null, pages: 0 });
   let etat = vide();
   let jeton = 0;          // change à chaque nouveau document : les réponses en retard sont ignorées
   let minuteur = null;
@@ -45,6 +45,8 @@
     $("fx-reprendre").hidden = true;
     $("fx-traduire").hidden = false;
     $("fx-traduire").disabled = false;
+    $("fx-redressement").replaceChildren();
+    delete $("fx-redressement").dataset.chemin;
     aller(1);
   }
 
@@ -242,9 +244,12 @@
     $("fx-reprendre").hidden = true;
     dire("fx-trad-etat", "⏳ Lancement…");
     try {
+      // Une reprise suit le DOCUMENT (langues, modèle), jamais les menus : sinon elle repart sur une autre sortie.
+      const doc = reprise ? etat.doc : null;
       const d = await apiPost("/translate", corpsSource(etat.chemin, {
-        langue_source: $("fx-langue-source").value, langue_cible: $("fx-langue-cible").value,
-        modele_ollama: $("fx-modele").value, resume: reprise,
+        langue_source: doc?.langue_source || $("fx-langue-source").value,
+        langue_cible: doc?.langue_cible || $("fx-langue-cible").value,
+        modele_ollama: doc?.modele || $("fx-modele").value, resume: reprise,
         estimation_temps_total: etat.analyse?.estimation_temps_secondes || null,
         ...(partielle ? { chapitres_selectionnes: [...etat.coches].sort((a, b) => a - b) } : {}),
       }), API_TIMEOUT_LONG_MS);
@@ -256,6 +261,7 @@
     } catch (e) {
       if (moi !== jeton) return;
       $("fx-traduire").disabled = false;
+      $("fx-reprendre").hidden = !reprise;
       dire("fx-trad-etat", e.message, true);
     }
   }
@@ -295,34 +301,26 @@
 
   // ── 4. Utiliser ───────────────────────────────────────────────────────────
 
+  // Après la lecture OCR d'un scan, la source traduite est le texte : le calque repart du PDF déposé.
+  const pdfOrigine = (doc) => [etat.origine, doc.chemin_source].find((c) => c && !estMarkdown(c));
+
   function versUtiliser(doc) {
     resume(3, `${doc.langue_source || "—"} → ${doc.langue_cible || "—"} · ${doc.modele || "—"}`);
-    const pdf = !estMarkdown(doc.chemin_source);
+    const pdf = !!pdfOrigine(doc);
     const calque = $("fx-calque");
     calque.hidden = featureFlags.export_calque !== true;
     calque.disabled = !pdf;
-    calque.querySelector("small").textContent = pdf ? "Mise en page d'origine, texte remplacé" : "Indisponible : la source n'est pas un PDF à texte";
+    calque.querySelector("small").textContent = pdf ? "Mise en page d'origine, texte remplacé" : "Indisponible : la source n'est pas un PDF";
     $("fx-calque-zones").hidden = calque.hidden || !pdf;
     document.querySelectorAll("[data-fx-export]").forEach((b) => { b.hidden = featureFlags.reconstruction_scan !== true; });
+    $("fx-etude").hidden = !document.documentElement.classList.contains("avance");   // fiches : mode avancé
     dire("fx-export-etat", "");
     aller(4);
   }
 
-  function ouvrirBibliotheque() {
+  function ouvrirBibliotheque(vueDocument) {
     activerModule("bibliotheque");
-    document.dispatchEvent(new CustomEvent("ouvrir-document", { detail: { chemin_sortie: etat.sortie } }));
-  }
-
-  async function telecharger(chemin) {
-    // Passage par un blob : l'attribut download est ignoré d'une origine à l'autre.
-    const rep = await fetch(`${API_BASE}/telecharger?chemin=${encodeURIComponent(chemin)}`);
-    if (!rep.ok) throw new Error(`Téléchargement impossible (${rep.status}).`);
-    const url = URL.createObjectURL(await rep.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nomFichier(chemin);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    document.dispatchEvent(new CustomEvent("ouvrir-document", { detail: { chemin_sortie: etat.sortie, vue: vueDocument } }));
   }
 
   async function exporter(format, bouton) {
@@ -334,7 +332,7 @@
       const titre = etat.nom.replace(/\.[^.]+$/, "");
       const r = await apiPost(`/reconstruction/${format}?chemin_sortie=${encodeURIComponent(sortie)}&titre=${encodeURIComponent(titre)}`,
         {}, 5 * 60 * 1000);
-      await telecharger(r.chemin);
+      await telechargerFichier(r.chemin);
       if (moi === jeton) dire("fx-export-etat", `✅ ${nomFichier(r.chemin)}, aussi enregistré à côté de la traduction.`);
     } catch (e) {
       if (moi === jeton) dire("fx-export-etat", e.message, true);
@@ -351,20 +349,14 @@
     image.dataset.etat = "efface";
     try {
       dire("fx-export-etat", "⏳ Calque : analyse du PDF…");
-      const r = await apiPost("/calque", { chemin_pdf: d.chemin_source, langue_source: d.langue_source,
+      const r = await apiPost("/calque", { chemin_pdf: pdfOrigine(d), langue_source: d.langue_source,
         langue_cible: d.langue_cible, modele_ollama: d.modele }, 60000);
-      for (;;) {
-        await new Promise((ok) => setTimeout(ok, 2000));
-        const s = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(r.chemin_sortie)}`);
-        if (!s) throw new Error("Calque introuvable.");
+      const { alertes } = await suivreCalque(r.chemin_sortie, (s) => {
         image.dataset.etat = s.total_sections ? "pose" : "efface";
         if (moi === jeton) dire("fx-export-etat", `⏳ Calque : paragraphe ${s.derniere_section_completee}/${s.total_sections || "—"}`);
-        if (["en_attente", "en_cours"].includes(s.statut)) continue;
-        if (s.statut !== "termine") throw new Error((s.erreurs || []).slice(-1)[0] || "Calque interrompu : relancez-le.");
-        await telecharger(r.chemin_sortie);
-        if (moi === jeton) dire("fx-export-etat", `✅ ${nomFichier(r.chemin_sortie)}${(s.avertissements || []).length ? " · " + s.avertissements.join(" · ") : ""}`);
-        break;
-      }
+      });
+      await telechargerFichier(r.chemin_sortie);
+      if (moi === jeton) dire("fx-export-etat", `✅ ${[nomFichier(r.chemin_sortie), ...alertes].join(" · ")}`);
     } catch (e) {
       if (moi === jeton) dire("fx-export-etat", e.message, true);
     } finally {
@@ -466,12 +458,15 @@
   $("fx-traduire").addEventListener("click", () => traduire(false));
   $("fx-reprendre").addEventListener("click", () => traduire(true));
   $("fx-pause").addEventListener("click", pause);
-  $("fx-lire").addEventListener("click", ouvrirBibliotheque);
-  $("fx-etude").addEventListener("click", ouvrirBibliotheque);
-  $("fx-audio").addEventListener("click", ouvrirBibliotheque);
+  $("fx-lire").addEventListener("click", () => ouvrirBibliotheque());
+  $("fx-etude").addEventListener("click", () => ouvrirBibliotheque("fiche"));
+  $("fx-audio").addEventListener("click", () => ouvrirBibliotheque());
   document.querySelectorAll("[data-fx-export]").forEach((b) => b.addEventListener("click", () => exporter(b.dataset.fxExport, b)));
   $("fx-calque").addEventListener("click", calque);
-  $("fx-calque-zones").addEventListener("click", () => ouvrirZonesCalque(etat.doc.chemin_source, () => $("fx-calque").click()));
+  $("fx-calque-zones").addEventListener("click", () => ouvrirZonesCalque(pdfOrigine(etat.doc), () => {
+    if ($("fx-calque").disabled) dire("fx-export-etat", "Un calque est déjà en cours : refaites-le quand il aura fini.");
+    else $("fx-calque").click();
+  }));
   $("fx-autre").addEventListener("click", recommencer);
   $("fx-recherche").addEventListener("input", rendreDocuments);
   $("fx-liste").addEventListener("click", (e) => {

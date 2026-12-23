@@ -22,6 +22,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
 import time
 import uuid
 
@@ -80,6 +81,11 @@ class _Annule(Exception):
     pass
 
 
+def _langues_tesseract() -> set[str]:
+    res = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, check=False)
+    return set((res.stdout + res.stderr).split())
+
+
 def _pages_choisies(nb_pages: int, pages: list[int] | None) -> list[int]:
     """Indices (à partir de 0) des pages demandées (numéros à partir de 1), dans l'ordre du document."""
     if not pages:
@@ -110,6 +116,8 @@ def soumettre_calque(
         raise calque_impossible(f"Nature du document : {nature.libelle.lower()}. Il n'a pas de texte à reprendre.")
     if scan and not shutil.which("tesseract"):
         raise calque_impossible("Ce PDF est un scan et Tesseract n'est pas installé.")
+    if scan and (code := LANGUES_OCR.get(langue_source, "eng")) not in _langues_tesseract():
+        raise calque_impossible(f"Tesseract n'a pas la langue « {code} » : brew install tesseract-lang.")
     indices = _pages_choisies(nature.nb_pages, pages)
 
     sortie = chemin_calque(source_path, modele)
@@ -138,6 +146,14 @@ def soumettre_calque(
     return state.job_id, sortie, False
 
 
+def _conservee(rect: fitz.Rect, page: fitz.Page, zones: list[dict]) -> bool:
+    """Le centre du paragraphe est-il dans une zone « conserver » ? Les zones sont dessinées sur la page AFFICHÉE,
+    le texte extrait est en coordonnées non pivotées (`/Rotate`)."""
+    centre = fitz.Point((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2) * page.rotation_matrix
+    return any(z["type"] == "conserver" and calque_zones.contient(z, centre.x / page.rect.width, centre.y / page.rect.height)
+               for z in zones)
+
+
 def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
     from app.services.translation_runner import _traduire_avec_controle
 
@@ -155,6 +171,7 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
         doc = fitz.open(state.chemin_pdf)
         pages_doc = [doc[i] for i in indices]
         unites: list = []
+        obstacles: list[list[tuple]] = [[] for _ in pages_doc]     # scan : ce qui reste en place, par page
         zones = calque_zones.lire(state.chemin_pdf)
         a_redresser = set(redressement.lire(state.chemin_pdf)) if scan else set()
         for position, page in enumerate(pages_doc):
@@ -165,12 +182,11 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
                 _journaliser(state, f"Scan : lecture de la page {indices[position] + 1}")
                 sauvegarder_etat(state)
                 unites += calque_scan.lire_page(page, position, LANGUES_OCR.get(state.langue_source, "eng"), zones_page,
-                                                redresser=indices[position] + 1 in a_redresser)
+                                                redresser=indices[position] + 1 in a_redresser,
+                                                obstacles=obstacles[position])
             else:
                 unites += [u for u in calque.extraire_unites(page, indice_page=position)
-                           if not any(z["type"] == "conserver" and calque_zones.contient(
-                               z, (u.rect.x0 + u.rect.x1) / 2 / page.rect.width,
-                               (u.rect.y0 + u.rect.y1) / 2 / page.rect.height) for z in zones_page)]
+                           if not _conservee(u.rect, page, zones_page)]
         state.total_sections = len(unites)
         state.derniere_section_completee = 0
         state.total_mots = sum(len(u.texte.split()) for u in unites)
@@ -219,19 +235,25 @@ def _executer(state: EtatJob, indices: list[int], scan: bool = False) -> None:
                     de_la_page = [u for u in unites if u.page == position]
                     droit = indices[position] + 1 in a_redresser
                     if droit or any(u.traduit for u in de_la_page):
-                        rapports += calque_scan.composer(neuf, page, de_la_page, redresser=droit)
+                        rapports += calque_scan.composer(neuf, page, de_la_page, redresser=droit,
+                                                         zones=zones.get(indices[position] + 1),
+                                                         obstacles=obstacles[position])
                     else:
                         neuf.insert_pdf(doc, from_page=page.number, to_page=page.number)
                 neuf.subset_fonts()
                 ecrire_binaire_atomique(sortie, neuf.tobytes(garbage=3, deflate=True))
-            state.avertissements.append(
-                "Scan : texte effacé dans l'image et reposé en Times New Roman. Vérifiez les illustrations et les tableaux.")
+            if unites:
+                state.avertissements.append(
+                    "Scan : texte effacé dans l'image et reposé en Times New Roman. Vérifiez les illustrations et les tableaux.")
         else:
             for position, page in enumerate(pages_doc):
                 rapports += calque.appliquer(page, [u for u in unites if u.page == position])
             if len(indices) != len(doc):
                 doc.select(indices)      # seules les pages demandées sont écrites
             ecrire_binaire_atomique(sortie, doc.tobytes(garbage=3, deflate=True))
+
+        if not unites:      # ne pas laisser croire à une traduction
+            state.avertissements.append("Aucun paragraphe lisible : le PDF produit est la page d'origine, rien n'est traduit.")
 
         reduits = [r for r in rapports if r.taille < 0.8 * r.taille_origine]
         deborde = [r for r in rapports if not r.tient]

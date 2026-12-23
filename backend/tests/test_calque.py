@@ -4,6 +4,7 @@ import shutil
 import time
 
 import fitz
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -290,3 +291,33 @@ def test_les_routes_des_zones(tmp_path, monkeypatch):
     assert lu["nb_pages"] == 2 and lu["zones"] == zones
     assert client.get("/api/calque/apercu", params={"chemin_pdf": source}).headers["content-type"] == "image/png"
     assert client.get("/api/calque/zones", params={"chemin_pdf": source, "page": 9}).status_code == 422
+
+
+def test_une_zone_conserver_suit_la_rotation_de_la_page():
+    page = fitz.open().new_page(width=300, height=400)
+    page.set_rotation(90)
+    texte = fitz.Rect(20, 20, 120, 40)                       # coordonnées non pivotées, comme l'extraction
+    centre = fitz.Point(70, 30) * page.rotation_matrix       # là où l'utilisateur le voit et dessine sa zone
+    x, y = centre.x / page.rect.width, centre.y / page.rect.height
+    zone = {"type": "conserver", "rect": [x - 0.05, y - 0.05, x + 0.05, y + 0.05]}
+    assert calque_runner._conservee(texte, page, [zone])
+    assert not calque_runner._conservee(fitz.Rect(20, 300, 120, 320), page, [zone])
+
+
+def test_scan_une_zone_conserver_au_milieu_d_une_ligne_n_est_pas_effacee():
+    image = np.full((60, 300, 3), 255, np.uint8)
+    for x0 in (20, 140, 220):
+        image[20:40, x0:x0 + 40] = 0                          # deux mots et, entre eux, un logo
+    mots = [calque_scan.Mot("Old", (20, 20, 60, 40), 90), calque_scan.Mot("Town", (220, 20, 260, 40), 90)]
+    unite = calque_scan.UniteScan(page=0, texte="Old Town", lignes=[mots])
+    fond = calque_scan.effacer(image, [unite], [(130, 10, 190, 50)])
+    assert (fond[20:40, 140:180] == 0).all()
+
+
+def test_scan_sans_la_langue_tesseract_le_calque_est_refuse_avant_de_traduire(tmp_path, monkeypatch, fausse_traduction):
+    monkeypatch.setattr(calque_runner.shutil, "which", lambda nom: "/usr/bin/tesseract")
+    monkeypatch.setattr(calque_runner, "_langues_tesseract", lambda: {"fra"})
+    with pytest.raises(ErreurMetier, match="eng"):
+        _lancer(_pdf(tmp_path, pages=1, scan=True))
+    assert fausse_traduction == []
+

@@ -237,9 +237,9 @@ function parcoursCalculer() {
 
   let detail = "";
   let action = null;
-  const ouvrirBiblio = () => {
+  const ouvrirBiblio = (vue) => {
     activerModule("bibliotheque");
-    if (doc) document.dispatchEvent(new CustomEvent("ouvrir-document", { detail: { chemin_sortie: doc.chemin_sortie } }));
+    if (doc) document.dispatchEvent(new CustomEvent("ouvrir-document", { detail: { chemin_sortie: doc.chemin_sortie, vue } }));
   };
   const exigeAvance = (texte, fn) => {
     if (modeAvance) return { texte, fn };
@@ -265,20 +265,20 @@ function parcoursCalculer() {
     action = exigeAvance("Ouvrir le Laboratoire", () => activerModule("laboratoire"));
   } else if (cle === "lire") {
     detail = doc ? `« ${nomDoc} » est traduit : lisez-le chapitre par chapitre, ou comparez avec l'original.` : "";
-    action = doc ? { texte: "Lire dans la Bibliothèque", fn: ouvrirBiblio } : null;
+    action = doc ? { texte: "Lire dans la Bibliothèque", fn: () => ouvrirBiblio() } : null;
   } else if (cle === "etudier") {
     detail = ["en_cours", "en_attente"].includes(parcoursSignaux.etude)
       ? "Génération du résumé et du quiz en cours — suivez-la dans la Bibliothèque."
       : "Le panneau Résumé et quiz de la Bibliothèque génère les points clés et les questions par chapitre.";
-    action = exigeAvance("Ouvrir Résumé et quiz", ouvrirBiblio);
+    action = exigeAvance("Ouvrir Résumé et quiz", () => ouvrirBiblio("fiche"));
   } else if (cle === "ecouter") {
     detail = ["en_cours", "en_attente"].includes(parcoursSignaux.audio)
       ? "Génération de l'audio en cours — suivez-la dans la Bibliothèque."
       : "La lecture audio se trouve sous le texte, dans la Bibliothèque.";
-    action = { texte: "Écouter dans la Bibliothèque", fn: ouvrirBiblio };
+    action = { texte: "Écouter dans la Bibliothèque", fn: () => ouvrirBiblio() };
   } else if (iCours < 0 && doc) {
     detail = `« ${nomDoc} » : toutes les étapes sont faites.`;
-    action = { texte: "Ouvrir dans la Bibliothèque", fn: ouvrirBiblio };
+    action = { texte: "Ouvrir dans la Bibliothèque", fn: () => ouvrirBiblio() };
   }
   return { pas, titre, detail, action };
 }

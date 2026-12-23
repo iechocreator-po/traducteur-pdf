@@ -27,6 +27,7 @@ import fitz
 import numpy as np
 
 from app.services import calque, calque_zones, redressement
+from app.services.scan_colonnes import RATIO_DOUBLE_PAGE
 
 DPI = 200
 PT = 72 / DPI                   # pixel du rendu → point PDF
@@ -230,6 +231,11 @@ def _texte_ligne(mots: list[Mot]) -> str:
     return " ".join(f"⟦icône:{m.icone // 1000}.{m.icone % 1000}⟧" if m.icone else m.texte for m in mots)
 
 
+def _texte_paragraphe(lignes: list[list[Mot]]) -> str:
+    """Les lignes jointes, césures réparées."""
+    return re.sub(r"(\w)- (\w)", r"\1\2", " ".join(_texte_ligne(lg) for lg in lignes))
+
+
 def _recoller(lignes: list[tuple[tuple, list[Mot]]], image: np.ndarray) -> list[tuple[tuple, list[Mot]]]:
     """Tesseract range parfois un mot d'une ligne dans une « ligne » à part : posé seul, il chevaucherait le reste.
     Deux morceaux à la même hauteur et proches ne font qu'un (le paragraphe est celui du plus long)."""
@@ -249,14 +255,14 @@ def _recoller(lignes: list[tuple[tuple, list[Mot]]], image: np.ndarray) -> list[
     return sorted(sortie, key=lambda c: tuple(int(v) for v in c[0]))
 
 
-def _voisins(a: tuple, b: tuple, image: np.ndarray | None = None) -> bool:
+def _voisins(a: tuple, b: tuple, image: np.ndarray) -> bool:
     h = min(a[3] - a[1], b[3] - b[1])
     if min(a[3], b[3]) - max(a[1], b[1]) <= 0.6 * h:
         return False
     ecart = max(a[0] - b[2], b[0] - a[2])
     if ecart <= max(1.2 * h, 12):
         return True
-    if image is None or ecart > 6 * h:
+    if ecart > 6 * h:
         return False
     # Un mot non lu remplit le blanc sur une bonne hauteur ; des points de conduite ou une gouttière, non.
     trou = (min(a[2], b[2]) + 1, max(a[1], b[1]), max(a[0], b[0]) - 1, min(a[3], b[3]))
@@ -367,7 +373,7 @@ def _absorber(unites: list[UniteScan]) -> list[UniteScan]:
                                                                + _union([m.boite for m in lg])[3]) / 2))
         ligne.extend(u.mots)
         ligne.sort(key=lambda m: m.boite[0])
-        hote.texte = re.sub(r"(\w)- (\w)", r"\1\2", " ".join(_texte_ligne(lg) for lg in hote.lignes))
+        hote.texte = _texte_paragraphe(hote.lignes)
     return sorted(gardes, key=unites.index)
 
 
@@ -398,7 +404,7 @@ def _appliquer_zones(groupes: dict[tuple, list[Mot]], image: np.ndarray, zones: 
     for i, z in enumerate(zones):
         if z["type"] != "bloc":
             continue
-        x0, y0, x1, y1 = (int(round(v * d)) for v, d in zip(z["rect"], (large, haut, large, haut)))
+        x0, y0, x1, y1 = _pixels(z["rect"], large, haut)
         lignes = []
         for mots in _ocr(image[y0:y1, x0:x1], langue, psm=6).values():
             for m in mots:
@@ -413,8 +419,10 @@ def _appliquer_zones(groupes: dict[tuple, list[Mot]], image: np.ndarray, zones: 
 
 
 def lire_page(page: fitz.Page, indice_page: int, langue: str = "eng",
-              zones: list[dict] | None = None, redresser: bool = False) -> list[UniteScan]:
-    """Les paragraphes traduisibles d'une page scannée, avec leur style mesuré."""
+              zones: list[dict] | None = None, redresser: bool = False,
+              obstacles: list[tuple] | None = None) -> list[UniteScan]:
+    """Les paragraphes traduisibles d'une page scannée, avec leur style mesuré. `obstacles` reçoit le cadre de ce
+    qui est lu mais laissé tel quel (valeur, prix, numéro) : voir `_boite`."""
     mesures: dict = {}
     image, croche = _image(page, redresser, mesures)
     groupes = _ocr(image, langue)
@@ -430,11 +438,13 @@ def lire_page(page: fitz.Page, indice_page: int, langue: str = "eng",
                     m.icone = indice_page * 1000 + n_icone
     unites: list[UniteScan] = []
     for p in paragraphes:
-        texte = re.sub(r"(\w)- (\w)", r"\1\2", " ".join(_texte_ligne(lg) for lg in p))
+        texte = _texte_paragraphe(p)
         lus = [m.confiance for lg in p for m in lg if not m.icone]
         # Un bloc dessiné à la main est du texte : sa confiance n'est pas jugée.
         peu_sur = p not in blocs and (not lus or st.mean(lus) < CONFIANCE_MIN_PARAGRAPHE)
         if not calque._a_traduire(RE_ICONE.sub(" ", texte)) or peu_sur:
+            if obstacles is not None and not peu_sur:
+                obstacles.append(_union([m.boite for lg in p for m in lg]))
             continue
         unites.append(UniteScan(page=indice_page, texte=texte, lignes=p))
     unites = _absorber(unites)
@@ -453,7 +463,7 @@ def _harmoniser(unites: list[UniteScan], largeur: int, hauteur: int) -> None:
         return
     corps = st.median(u.taille for u in longs)
     graisse = st.median(u.graisse for u in longs if u.graisse) if any(u.graisse for u in longs) else 0.0
-    moities = [(0, largeur / 2), (largeur / 2, largeur)] if largeur / hauteur >= 1.25 else [(0, largeur)]
+    moities = [(0, largeur / 2), (largeur / 2, largeur)] if largeur / hauteur >= RATIO_DOUBLE_PAGE else [(0, largeur)]
     for u in unites:
         # La hauteur d'une ligne seule surestime souvent le corps : une phrase de texte courant le reprend.
         n = len(u.texte.split())
@@ -482,7 +492,12 @@ def _harmoniser(unites: list[UniteScan], largeur: int, hauteur: int) -> None:
 
 # ── Effacement et pose ───────────────────────────────────────────────────────
 
-def effacer(image: np.ndarray, unites: list[UniteScan]) -> np.ndarray:
+def _pixels(rect, largeur: int, hauteur: int) -> tuple[int, int, int, int]:
+    """Zone en fractions de page → pixels de l'image de travail."""
+    return tuple(int(round(v * d)) for v, d in zip(rect, (largeur, hauteur, largeur, hauteur)))
+
+
+def effacer(image: np.ndarray, unites: list[UniteScan], conserver: list[tuple] = ()) -> np.ndarray:
     """L'image sans les lettres des unités données : le fond est reconstitué à partir des pixels voisins."""
     import cv2
 
@@ -499,13 +514,15 @@ def effacer(image: np.ndarray, unites: list[UniteScan]) -> np.ndarray:
             if m.icone:
                 x0, y0, x1, y1 = m.boite
                 masque[max(0, y0 - 2):y1 + 2, max(0, x0 - 2):x1 + 2] = 255
+    for x0, y0, x1, y1 in conserver:      # zones « conserver » : rien n'y est effacé, même au milieu d'une ligne
+        masque[y0:y1, x0:x1] = 0
     return cv2.inpaint(image, masque, 4, cv2.INPAINT_TELEA)
 
 
 def _boite(u: UniteScan, autres: list[tuple], largeur: int, hauteur: int) -> tuple[float, float, float, float]:
     """Le cadre d'origine, agrandi dans le vide qui l'entoure : le français est plus long que l'anglais."""
     x0, y0, x1, y1 = u.rect
-    double = largeur / hauteur >= 1.25
+    double = largeur / hauteur >= RATIO_DOUBLE_PAGE
     bord = largeur / 2 if double and (x0 + x1) / 2 < largeur / 2 else largeur
     if len(u.lignes) == 1:
         limite = min(bord - 12, x1 + 0.6 * (x1 - x0))
@@ -560,14 +577,16 @@ def _css(u: UniteScan) -> str:
 
 
 def composer(sortie: fitz.Document, page: fitz.Page, unites: list[UniteScan],
-             redresser: bool = False) -> list[calque.Rapport]:
+             redresser: bool = False, zones: list[dict] | None = None,
+             obstacles: list[tuple] | None = None) -> list[calque.Rapport]:
     """Ajoute à `sortie` la page nettoyée (image) surmontée des traductions. `unites` : toutes celles de la page."""
     from PIL import Image
 
     image, croche = _image(page, redresser)
     hauteur, largeur = image.shape[:2]
     a_poser = [u for u in unites if u.traduit]
-    fond = effacer(image, a_poser)
+    conserver = [_pixels(z["rect"], largeur, hauteur) for z in zones or [] if z["type"] == "conserver"]
+    fond = effacer(image, a_poser, conserver)
     tampon = io.BytesIO()
     Image.fromarray(fond).save(tampon, "JPEG", quality=90)
     # Une page redressée a une marge en plus : elle prend la taille de son image.
@@ -587,7 +606,7 @@ def composer(sortie: fitz.Document, page: fitz.Page, unites: list[UniteScan],
     corps = st.median(u.taille for u in unites) if unites else 10.0
     rapports: list[calque.Rapport] = []
     for u in a_poser:
-        cadre = fitz.Rect(*_boite(u, [v.rect for v in unites if v is not u], largeur, hauteur)) * fitz.Matrix(PT, PT)
+        cadre = fitz.Rect(*_boite(u, [v.rect for v in unites if v is not u] + conserver + list(obstacles or []), largeur, hauteur)) * fitz.Matrix(PT, PT)
         contenu, css = _html(u, corps), _css(u)
         reste, echelle = neuve.insert_htmlbox(cadre, contenu, css=css, archive=archive, scale_low=ECHELLE_TEXTE_MIN)
         tient = reste >= 0

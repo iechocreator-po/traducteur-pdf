@@ -1,16 +1,16 @@
 /**
  * Bibliothèque — exports d'un document et signature (bandeau de lecture).
  *
- *  - « ⬇ PDF mis en page » / « ⬇ HTML interactif » : actifs pour tout document (GET /reconstruction/info dit le
+ *  - « PDF mis en page » / « HTML interactif » : actifs pour tout document (GET /reconstruction/info dit le
  *    mode). Traduction issue du Scan multi-colonnes (mode « scan ») : le backend recrée le document au format
  *    d'origine avec ses illustrations (services/reconstruction.py). Tout autre document (mode « document ») : le
  *    texte traduit est recomposé, PDF A4 paginé ou page interactive avec l'original en regard
  *    (services/export_document.py). Le fichier est écrit à côté de la traduction, puis téléchargé par /telecharger.
- *  - « 🖼 Mise en page » : le même HTML interactif, LU dans la Bibliothèque (cadre à la place du corps de
+ *  - « Mise en page » : le même HTML interactif, LU dans la Bibliothèque (cadre à la place du corps de
  *    lecture) plutôt que téléchargé ; régénéré à chaque ouverture (rapide : géométrie en cache).
- *  - « ⬇ PDF calque » (flag export_calque) : PDF source à couche texte → même PDF, texte traduit reposé au même
+ *  - « PDF calque » (flag export_calque) : PDF à texte ou scanné → même PDF, texte traduit reposé au même
  *    endroit (services/calque_runner.py). Job de fond suivi par GET /calque/statut, puis téléchargé.
- *  - « ✍ Signer un PDF… » : signature VISUELLE (dessinée, tapée ou importée) placée à la souris
+ *  - « Signer… » : signature VISUELLE (dessinée, tapée ou importée) placée à la souris
  *    sur une ou plusieurs pages ; le backend écrit une copie `_signe.pdf` (services/signature.py).
  *
  * Le document actif arrive par l'évènement "doc-actif" émis par module-bibliotheque.js.
@@ -67,20 +67,6 @@
     } catch { /* backend absent : boutons inactifs, raison par défaut */ }
   }
 
-  async function telecharger(chemin) {
-    // Passage par un blob : l'attribut download est ignoré d'une origine à l'autre (5500 → 8000).
-    const rep = await fetch(`${API_BASE}/telecharger?chemin=${encodeURIComponent(chemin)}`);
-    if (!rep.ok) throw new Error(`Téléchargement impossible (${rep.status}).`);
-    const url = URL.createObjectURL(await rep.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nomFichier(chemin);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-
   // Résumé d'une génération. Mode « document » (pas un scan) : le HTML n'a pas de pages, il a des chapitres.
   function resume(r, format) {
     if (r.mode !== "document") return `${r.pages} page(s), ${r.illustrations} illustration(s)`;
@@ -105,7 +91,7 @@
       const r = await apiPost(
         `/reconstruction/${format}?chemin_sortie=${encodeURIComponent(doc.chemin_sortie)}&titre=${encodeURIComponent(titre)}`,
         {}, TIMEOUT_GENERATION_MS);
-      await telecharger(r.chemin);
+      await telechargerFichier(r.chemin);
       let msg = `✅ ${resume(r, format)} — enregistré aussi à côté de la traduction : ${nomFichier(r.chemin)}`;
       if (r.pages_suite && r.pages_suite.length) {
         msg += ` · ⚠ texte trop long pour la page d'origine, continué sur une page « suite » : p. ${r.pages_suite.join(", ")}`;
@@ -140,31 +126,16 @@
         modele_ollama: doc.modele,
       }, 60000);
       calqueEnCours = r.chemin_sortie;
-      let etat = null;
-      for (;;) {
-        await new Promise((ok) => setTimeout(ok, 2000));
-        etat = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(r.chemin_sortie)}`);
-        if (!etat) throw new Error("Calque introuvable.");
-        image.dataset.etat = etat.total_sections ? "pose" : "efface";
-        texte.textContent = etat.total_sections ? `Calque ${etat.derniere_section_completee}/${etat.total_sections}` : "Calque…";
+      const { etat, alertes } = await suivreCalque(r.chemin_sortie, (s) => {
+        image.dataset.etat = s.total_sections ? "pose" : "efface";
+        texte.textContent = s.total_sections ? `Calque ${s.derniere_section_completee}/${s.total_sections}` : "Calque…";
         if (courant === doc) {
-          statut(etat.total_sections
-            ? `⏳ Calque : paragraphe ${etat.derniere_section_completee}/${etat.total_sections}`
+          statut(s.total_sections
+            ? `⏳ Calque : paragraphe ${s.derniere_section_completee}/${s.total_sections}`
             : "⏳ Calque : lecture des pages…");
         }
-        if (!["en_attente", "en_cours"].includes(etat.statut)) break;
-      }
-      if (etat.statut === "en_pause") throw new Error("Calque interrompu : relancez-le, il reprend là où il s'est arrêté.");
-      if (etat.statut === "annule") throw new Error("Calque annulé.");
-      const alertes = [...(etat.avertissements || [])];
-      if (etat.statut === "erreur") {
-        // Le PDF est écrit si la pose a eu lieu (paragraphes en échec laissés en langue d'origine) ; sinon rien à télécharger.
-        if (!etat.total_sections || etat.derniere_section_completee < etat.total_sections) {
-          throw new Error((etat.erreurs || ["Erreur pendant le calque."]).slice(-1)[0]);
-        }
-        alertes.unshift(`${(etat.erreurs || []).length} paragraphe(s) non traduits, laissés en langue d'origine : relancez pour les refaire`);
-      }
-      await telecharger(r.chemin_sortie);
+      });
+      await telechargerFichier(r.chemin_sortie);
       statut(`${etat.statut === "erreur" ? "⚠" : "✅"} Calque : ${etat.total_sections} paragraphe(s) — enregistré à côté de la traduction : `
         + `${nomFichier(r.chemin_sortie)}${alertes.length ? " · " + alertes.join(" · ") : ""}`);
     } catch (e) {
@@ -177,7 +148,11 @@
     }
   }
   $("doc-calque").addEventListener("click", calque);
-  $("doc-calque-zones").addEventListener("click", () => ouvrirZonesCalque(doc.chemin_source, () => $("doc-calque").click()));
+  $("doc-calque-zones").addEventListener("click", () => ouvrirZonesCalque(doc.chemin_source, () => {
+    // Bouton inactif = un calque tourne déjà : le dire au lieu de ne rien faire.
+    if ($("doc-calque").disabled) statut("ℹ Un calque est déjà en cours : refaites-le quand il aura fini.");
+    else $("doc-calque").click();
+  }));
 
   $("doc-pdf-mise-en-page").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("pdf"); });
   $("doc-html-interactif").addEventListener("click", (e) => { if (!indisponible(e.currentTarget)) generer("html"); });
@@ -570,7 +545,7 @@
         placements: Object.entries(placements).map(([page, p]) => ({ page: Number(page), ...p })),
         mention: mention(),
       }, 120000);
-      await telecharger(r.chemin);
+      await telechargerFichier(r.chemin);
       sigStatut("");
       statut(`✅ PDF signé (p. ${r.pages.join(", ")}) — enregistré à côté de l'original : ${r.nom}`);
       dlg.close();

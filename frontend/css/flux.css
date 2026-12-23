@@ -1,7 +1,6 @@
 /* Onglet « Parcours » (essai) : un seul flux du fichier à son usage, et les documents repensés. js/module-flux.js.
    Le rail d'étapes reprend les classes .se-* de css/scan-etapes.css. Variables sémantiques seulement. */
 .flux { max-width: 860px; }
-.flux [hidden] { display: none !important; }
 .flux-vues { display: flex; gap: 6px; margin: 0 0 16px; }
 .flux-vues button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
 .flux-depot { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; }

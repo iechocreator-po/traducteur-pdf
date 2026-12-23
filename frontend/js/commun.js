@@ -470,3 +470,42 @@ function marqueChapitreTraduit() {
   marque.textContent = "✓ traduit";
   return marque;
 }
+
+// ── Fichiers produits et calque (Bibliothèque et Parcours) ───────────────────
+
+async function telechargerFichier(chemin) {
+  // Passage par un blob : l'attribut download est ignoré d'une origine à l'autre (5500 → 8000).
+  const rep = await fetch(`${API_BASE}/telecharger?chemin=${encodeURIComponent(chemin)}`);
+  if (!rep.ok) throw new Error(`Téléchargement impossible (${rep.status}).`);
+  const url = URL.createObjectURL(await rep.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nomFichier(chemin);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Suit un calque jusqu'à sa fin. Rend l'état et les alertes si le PDF a été écrit, lève une erreur sinon.
+// Un calque « erreur » dont tous les paragraphes sont posés a quand même son PDF (échecs laissés en langue d'origine).
+async function suivreCalque(cheminSortie, surProgres) {
+  let etat;
+  for (;;) {
+    await new Promise((ok) => setTimeout(ok, 2000));
+    etat = await apiGet(`/calque/statut?chemin_sortie=${encodeURIComponent(cheminSortie)}`);
+    if (!etat) throw new Error("Calque introuvable.");
+    surProgres(etat);
+    if (!["en_attente", "en_cours"].includes(etat.statut)) break;
+  }
+  if (etat.statut === "en_pause") throw new Error("Calque interrompu : relancez-le, il reprend là où il s'est arrêté.");
+  if (etat.statut === "annule") throw new Error("Calque annulé.");
+  const alertes = [...(etat.avertissements || [])];
+  if (etat.statut === "erreur") {
+    if (!etat.total_sections || etat.derniere_section_completee < etat.total_sections) {
+      throw new Error((etat.erreurs || ["Erreur pendant le calque."]).slice(-1)[0]);
+    }
+    alertes.unshift(`${(etat.erreurs || []).length} paragraphe(s) non traduits, laissés en langue d'origine : relancez pour les refaire`);
+  }
+  return { etat, alertes };
+}

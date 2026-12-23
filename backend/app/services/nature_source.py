@@ -122,7 +122,7 @@ def traitements_possibles(type_doc: str, comptes: dict[str, int], fond_image: in
                     disponible=True, note="Police approchée ; à vérifier sur les illustrations.")
     if type_doc == "texte":
         notes = f"{fond_image} page(s) ont un fond illustré : le calque les conserverait." if fond_image else None
-        return [traduction, recompose, calque.model_copy(update={"note": notes or calque.note})]
+        return [traduction, recompose, calque.model_copy(update={"note": notes})]
     if type_doc == "scan_ocr":
         return [traduction.model_copy(update={"note": "La couche OCR est de qualité inconnue : à relire."}),
                 scan_colonnes, recompose, calque_scan]

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import os
+import threading
 from typing import Callable
 
 import fitz
@@ -21,6 +22,7 @@ from app.services import scan_colonnes
 from app.services.persistance import ecrire_json_atomique, lire_json_tolerant
 
 MARGE = 0.04        # part de la hauteur ajoutée sur chaque bord (suffit à INCLINAISON_MAX sur une demi-page)
+_VERROU = threading.Lock()     # deux cases cochées vite ne doivent pas s'écraser
 
 
 def redresser_page(page: fitz.Page, mesures: dict | None = None) -> tuple[np.ndarray, list[float], bool]:
@@ -70,7 +72,8 @@ def lire(source_path: str) -> list[int]:
 
 
 def choisir(source_path: str, page: int, redresser: bool) -> list[int]:
-    pages = set(lire(source_path))
-    pages.add(page) if redresser else pages.discard(page)
-    ecrire_json_atomique(chemin_choix(source_path), {"pages": sorted(pages)})
+    with _VERROU:
+        pages = set(lire(source_path))
+        pages.add(page) if redresser else pages.discard(page)
+        ecrire_json_atomique(chemin_choix(source_path), {"pages": sorted(pages)})
     return sorted(pages)

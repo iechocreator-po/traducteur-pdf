@@ -11,12 +11,14 @@ Rectangles en fractions de la page (0 à 1) : indépendants de la résolution de
 from __future__ import annotations
 
 import os
+import threading
 
 from app.services.persistance import ecrire_json_atomique, lire_json_tolerant
 
 TYPES = ("conserver", "bloc")
 NB_MAX_ZONES = 60
 COTE_MIN = 0.005
+_VERROU = threading.Lock()     # deux enregistrements rapprochés ne doivent pas s'écraser
 
 
 def chemin_zones(source_path: str) -> str:
@@ -52,13 +54,14 @@ def lire(source_path: str) -> dict[int, list[dict]]:
 
 def enregistrer(source_path: str, page: int, zones) -> list[dict]:
     """Remplace les zones d'une page ; liste vide : la page revient à la détection seule."""
-    toutes = lire(source_path)
     valides = normaliser(zones)
-    if valides:
-        toutes[page] = valides
-    else:
-        toutes.pop(page, None)
-    ecrire_json_atomique(chemin_zones(source_path), {"pages": {str(k): v for k, v in sorted(toutes.items())}})
+    with _VERROU:
+        toutes = lire(source_path)
+        if valides:
+            toutes[page] = valides
+        else:
+            toutes.pop(page, None)
+        ecrire_json_atomique(chemin_zones(source_path), {"pages": {str(k): v for k, v in sorted(toutes.items())}})
     return valides
 
 

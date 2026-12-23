@@ -1524,7 +1524,7 @@ class CalqueRequest(BaseModel):
 def lancer_calque(req: CalqueRequest) -> dict:
     """
     Lance le calque en tâche de fond (file d'attente commune, avec les traductions). Écrit `_calque.pdf` à côté de la
-    traduction de ce document et de ce modèle. 422 `calque_impossible` si le PDF n'a pas de texte à retirer (scan).
+    traduction de ce document et de ce modèle. 422 `calque_impossible` si le PDF n'a aucun texte à reprendre, ou si Tesseract (ou sa langue) manque pour un scan.
     """
     _exiger_flag("export_calque")
     chemin = valider_chemin_source(req.chemin_pdf, extensions=(".pdf",), label="PDF")
