@@ -92,9 +92,10 @@
   async function generer(format) {
     if (!doc) return;
     const bouton = $(format === "pdf" ? "doc-pdf-mise-en-page" : "doc-html-interactif");
-    const libelle = bouton.textContent;
+    const texte = bouton.querySelector(".bt-texte");
+    const libelle = texte.textContent;
     bouton.disabled = true;
-    bouton.textContent = "Préparation…";
+    texte.textContent = "Préparation…";
     const scan = !infoReconstruction || infoReconstruction.mode !== "document";
     statut(format === "pdf"
       ? (scan ? "⏳ Reconstruction du PDF (illustrations + colonnes)…" : "⏳ Mise en pages du PDF (un livre entier : jusqu'à une minute)…")
@@ -114,7 +115,7 @@
       statut(`❌ ${e.message}`);
     } finally {
       bouton.disabled = false;
-      bouton.textContent = libelle;
+      texte.textContent = libelle;
     }
   }
 
@@ -231,6 +232,7 @@
     if ($("doc-vue-interactive").getAttribute("aria-pressed") === "true") fermerVue();
     else ouvrirVue();
   });
+  document.addEventListener("fermer-mise-en-page", fermerVue);
   document.addEventListener("doc-actif", (e) => { doc = e.detail; statut(""); fermerVue(); majBoutons(); });
   document.addEventListener("flags-charges", majBoutons);
 

@@ -11,7 +11,6 @@
   let ficheParChapitre = {}; // index → FicheChapitre (depuis /etude/statut)
   let pollFiche = null;
   let pollAudio = null;
-  let lectureVisible = false; // texte central masqué par défaut (flag biblio_toggle_contenu)
 
   const audio = $("audio-el");
 
@@ -24,34 +23,8 @@
   // échoue (chapitre implicite, corps tronqué par un arrêt impromptu…).
   const titreAffiche = (chap) => titreChapitreListe(chap.titre_traduit || chap.titre);
 
-  // ── Affichage du texte (flag biblio_toggle_contenu) ────────────────────────
-  // En mode avancé, le panneau Résumé & Quiz occupe le centre et la colonne de
-  // lecture est masquée par défaut pour alléger l'écran ; le bouton la révèle.
-  // Flag off → comportement historique : texte toujours visible, bouton masqué.
-
-  function appliquerLectureVisible() {
-    const flagActif = featureFlags.biblio_toggle_contenu !== false;
-    const visible = flagActif ? lectureVisible : true;
-    $("biblio-toggle-lecture").hidden = !flagActif;
-    $("biblio-layout").classList.toggle("lecture-cachee", !visible);
-    $("biblio-toggle-lecture").textContent = visible ? "Masquer le texte" : "📖 Afficher le texte";
-  }
-
-  // Un clic explicite sur un titre de chapitre = intention de lire → on révèle
-  // la colonne (la sélection automatique du premier chapitre, elle, ne le fait pas).
-  function montrerLecture() {
-    if (lectureVisible) return;
-    lectureVisible = true;
-    appliquerLectureVisible();
-  }
-
-  $("biblio-toggle-lecture").addEventListener("click", () => {
-    lectureVisible = !lectureVisible;
-    appliquerLectureVisible();
-  });
-  document.addEventListener("flags-charges", appliquerLectureVisible);
-  document.addEventListener("montrer-lecture", montrerLecture);   // vue « Mise en page » (bibliotheque-exports.js)
-  appliquerLectureVisible();
+  // Une seule zone de contenu : « Texte » ou « Résumé & quiz » (js/bibliotheque-vues.js).
+  const montrerLecture = () => document.dispatchEvent(new CustomEvent("montrer-lecture"));
 
   // ── Poignées de redimensionnement (sidebar | Résumé & Quiz | lecture) ──────
   // Largeur pilotée par une variable CSS sur <html>, mesurée sur l'élément à
@@ -97,8 +70,7 @@
     });
   }
 
-  initResizer("biblio-resizer-1", "biblio-w1", "biblio-sidebar", 230, 180, 420);
-  initResizer("biblio-resizer-2", "biblio-w2", "biblio-ia", 380, 260, 720);
+  initResizer("biblio-resizer-1", "biblio-w1", "biblio-sidebar", 300, 220, 640);
 
   // ── Documents (sidebar) ─────────────────────────────────────────────────────
 
@@ -229,7 +201,7 @@
   }
 
   function rendreMeta(doc) {
-    const bloc = $("lecture-meta");
+    const bloc = $("lecture-infos");
     const langues = doc.langue_source && doc.langue_cible ? `${doc.langue_source} → ${doc.langue_cible}` : "—";
     const nbChap = Array.isArray(doc.chapitres_traduits) ? doc.chapitres_traduits.length : null;
     // Pas de « N sur M sélectionnés » : un titre sans texte est sélectionné mais jamais marqué traduit, et un
@@ -268,9 +240,13 @@
       if (chemin) dd.classList.add("lecture-meta-chemin");
       grille.append(dt, dd);
     }
-    const resume = [langues, doc.modele, nbChap != null ? `${nbChap} chapitre${nbChap > 1 ? "s" : ""}` : null,
-                    doc.maj_a ? `mis à jour le ${dateLisible(doc.maj_a)}` : null].filter((x) => x && x !== "—");
-    $("lecture-meta-resume").textContent = resume.join(" · ");
+    const duree = dureeLisible(doc.temps_ecoule_secondes);
+    const pastilles = [LIBELLES_STATUT[doc.statut] || doc.statut, langues, doc.modele,
+      nbChap != null ? `${nbChap} chapitre${nbChap > 1 ? "s" : ""}` : null,
+      echecs ? `${echecs} morceau(x) en échec` : null,
+      duree !== "—" ? `traduit en ${duree}` : null,
+      doc.maj_a ? `mis à jour le ${dateLisible(doc.maj_a)}` : null].filter((x) => x && x !== "—");
+    $("lecture-pastilles").replaceChildren(...pastilles.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
     bloc.hidden = false;
   }
 
@@ -1549,8 +1525,9 @@
   async function exporterDocumentHtml() {
     if (!docActif) return;
     const bouton = $("doc-exporter");
+    const texte = bouton.querySelector(".bt-texte");
     bouton.disabled = true;
-    bouton.textContent = "Préparation…";
+    texte.textContent = "Préparation…";
     try {
       const html = await construireDocumentHtml();
       const base = (docActif.nom || "document").replace(/\.[^.]+$/, "");
@@ -1572,7 +1549,7 @@
       }
     } finally {
       bouton.disabled = false;
-      bouton.textContent = "⬇ Exporter (HTML)…";
+      texte.textContent = "Exporter (HTML)…";
     }
   }
 

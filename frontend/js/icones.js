@@ -15,6 +15,15 @@ const ICONES = {
   zones: `<rect x="14" y="8" width="36" height="48" rx="3"/><path d="M21 40h22M21 47h15"/>
     <rect class="zone" x="19" y="15" width="26" height="18" rx="2"/>
     <g class="cadenas ac"><rect x="26" y="23" width="12" height="8" rx="1.5"/><path d="M28.5 23v-2a3.5 3.5 0 017 0v2"/></g>`,
+  // Barre d'outils de la Bibliothèque : s'animent au survol et quand l'outil est actif (css/icones.css).
+  texte: `<rect x="14" y="8" width="36" height="48" rx="4"/><path class="trait" d="M22 22h20"/><path class="trait t2" d="M22 32h20"/><path class="trait t3" d="M22 42h12"/>`,
+  quiz: `<g class="toque"><path d="M6 24l26-12 26 12-26 12z"/><path class="ac" d="M52 28v14"/></g><path d="M18 31v12c8 8 20 8 28 0V31"/>`,
+  comparer: `<rect class="gauche" x="8" y="14" width="21" height="36" rx="3"/><rect class="droite ac" x="35" y="14" width="21" height="36" rx="3"/>`,
+  miseenpage: `<rect x="10" y="10" width="44" height="44" rx="4"/><rect class="bloc ac" x="17" y="17" width="13" height="13" rx="2"/><path class="trait" d="M37 19h10M37 27h10"/><path class="trait t2" d="M17 38h30M17 46h20"/>`,
+  export: `<path d="M12 40v12h40V40"/><g class="fleche ac"><path d="M32 8v30M21 28l11 11 11-11"/></g>`,
+  pdf: `<path d="M16 6h22l12 12v40H16z"/><path d="M38 6v12h12"/><g class="fleche ac"><path d="M33 26v20M25 39l8 8 8-8"/></g>`,
+  html: `<path class="chevron-g" d="M22 18L8 32l14 14"/><path class="chevron-d" d="M42 18l14 14-14 14"/><path class="ac" d="M37 12L27 52"/>`,
+  signer: `<path d="M8 54h48"/><g class="plume"><path d="M16 46l4-14 24-24 10 10-24 24z"/></g><path class="paraphe ac" d="M10 48c8-8 10 4 18-2s10 2 18-3"/>`,
 };
 
 function dessinerIcone(span) {

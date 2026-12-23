@@ -12,12 +12,12 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=65">
+  <link rel="stylesheet" href="css/style.css?v=67">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=1">
-  <link rel="stylesheet" href="css/icones.css?v=1">
+  <link rel="stylesheet" href="css/icones.css?v=2">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -397,15 +397,88 @@
         </div>
       </aside>
 
-      <div class="biblio-resizer" id="biblio-resizer-1" data-avance hidden
-           role="separator" aria-orientation="vertical" title="Glisser pour redimensionner — double-clic pour réinitialiser"></div>
+      <div class="biblio-resizer" id="biblio-resizer-1"
+           role="separator" aria-orientation="vertical" title="Glisser pour élargir la liste — double-clic pour réinitialiser"></div>
 
-      <aside class="biblio-ia" id="biblio-ia" data-avance hidden>
-        <div class="ia-conteneur">
-          <div class="ia-entete">
-            <div class="sidebar-titre">Résumé &amp; Quiz</div>
-            <button type="button" id="biblio-toggle-lecture" class="ds-btn ds-btn--sm">📖 Afficher le texte</button>
+      <div class="biblio-lecture">
+        <div class="lecture-bandeau" id="lecture-bandeau" hidden>
+          <span class="ds-badge ds-badge--accent badge-type" id="lecture-badge">MD</span>
+          <span id="lecture-doc-nom" class="lecture-doc-nom"></span>
+        </div>
+        <!-- Infos du document choisi : tirées du registre et des chapitres déjà chargés
+             (js/module-bibliotheque.js › rendreMeta). Une valeur absente s'affiche « — » ou n'a pas de pastille. -->
+        <div class="lecture-infos" id="lecture-infos" hidden>
+          <ul class="lecture-pastilles" id="lecture-pastilles"></ul>
+          <details class="lecture-meta" id="lecture-meta">
+            <summary>Tous les détails</summary>
+            <dl class="lecture-meta-grille" id="lecture-meta-grille"></dl>
+          </details>
+        </div>
+        <!-- Barre d'outils du document. Vues à gauche (js/bibliotheque-vues.js), actions ensuite. -->
+        <div class="biblio-outils" id="biblio-outils" role="toolbar" aria-label="Actions sur le document" hidden>
+          <div class="outils-vues" role="tablist" aria-label="Affichage">
+            <button type="button" id="vue-texte" class="ds-btn ds-btn--sm" role="tab" aria-selected="true"><span class="ic" data-ic="texte" data-etat="repos"></span><span class="bt-texte">Texte</span></button>
+            <button type="button" id="vue-fiche" class="ds-btn ds-btn--sm" role="tab" aria-selected="false" data-avance hidden><span class="ic" data-ic="quiz" data-etat="repos"></span><span class="bt-texte">Résumé &amp; quiz</span></button>
           </div>
+          <div class="outils-groupe">
+            <button id="doc-comparer" class="ds-btn ds-btn--sm" aria-pressed="false" title="Afficher la version d'origine à côté de la traduction"><span class="ic" data-ic="comparer" data-etat="repos"></span><span class="bt-texte">Comparer</span></button>
+            <!-- Scan multi-colonnes : document recréé avec ses illustrations (services/reconstruction.py) ;
+                 tout autre document : texte traduit recomposé (services/export_document.py). -->
+            <button id="doc-vue-interactive" class="ds-btn ds-btn--sm" hidden aria-pressed="false" title="Lire la version interactive ici même (sommaire, recherche, original en regard)"><span class="ic" data-ic="miseenpage" data-etat="repos"></span><span class="bt-texte">Mise en page</span></button>
+            <button id="doc-glossaire" class="ds-btn ds-btn--sm" hidden title="Termes à garder tels quels ou à traduire toujours pareil, propres à ce document"><span class="ic" id="doc-gloss-icone" data-ic="glossaire" data-etat="repos"></span><span class="bt-texte">Glossaire</span></button>
+          </div>
+          <div class="outils-groupe">
+            <button id="doc-exporter" class="ds-btn ds-btn--sm" hidden title="Exporter le document avec ses images"><span class="ic" data-ic="export" data-etat="repos"></span><span class="bt-texte">Exporter (HTML)…</span></button>
+            <button id="doc-html-interactif" class="ds-btn ds-btn--sm" hidden title="Page HTML autonome : sommaire, recherche, taille, thème, version d'origine en regard"><span class="ic" data-ic="html" data-etat="repos"></span><span class="bt-texte">HTML interactif</span></button>
+            <button id="doc-pdf-mise-en-page" class="ds-btn ds-btn--sm" hidden title="PDF de la traduction : au format d'origine pour un scan, A4 paginé avec signets pour un autre document"><span class="ic" data-ic="pdf" data-etat="repos"></span><span class="bt-texte">PDF mis en page</span></button>
+            <!-- Calque (épopée E17) : services/calque_runner.py. -->
+            <button id="doc-calque" class="ds-btn ds-btn--sm" hidden title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit. Relancer reprend là où il s'est arrêté."><span class="ic" data-ic="calque" data-etat="repos"></span><span class="bt-texte" id="doc-calque-texte">PDF calque</span></button>
+            <button id="doc-calque-zones" class="ds-btn ds-btn--sm" hidden title="Dessiner sur la page d'origine ce qu'il faut garder tel quel ou relire comme un bloc"><span class="ic" data-ic="zones" data-etat="repos"></span><span class="bt-texte">Zones du calque</span></button>
+            <button id="doc-signer" class="ds-btn ds-btn--sm" hidden title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)"><span class="ic" data-ic="signer" data-etat="repos"></span><span class="bt-texte">Signer…</span></button>
+          </div>
+          <span id="doc-export-statut" class="aide doc-export-statut" role="status"></span>
+        </div>
+        <div class="lecture-echec" id="lecture-echec" hidden>
+          <span class="lecture-echec-icone">⚠</span>
+          <span id="lecture-echec-texte"></span>
+          <button id="lecture-echec-reprendre" class="ds-btn ds-btn--sm">⏯ Reprendre</button>
+        </div>
+        <!-- Vue « Mise en page » : le HTML interactif de la reconstruction, affiché dans la Bibliothèque
+             (js/bibliotheque-exports.js). Remplace le corps de lecture tant que le bouton est enfoncé. -->
+        <div class="lecture-interactif" id="lecture-interactif" hidden>
+          <div class="lecture-interactif-barre">
+            <span id="lecture-interactif-statut" class="aide" role="status"></span>
+            <a id="lecture-interactif-onglet" class="bouton-lien" target="_blank" rel="noopener" hidden>↗ Ouvrir dans un onglet</a>
+          </div>
+          <!-- allow-same-origin : sans lui, la page (générée par l'app, texte échappé par reconstruction.inline_html)
+               restait blanche dans le cadre (mesuré le 17/11/2026). -->
+          <iframe id="lecture-interactif-cadre" title="Version mise en page du document"
+                  sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+        </div>
+        <div class="lecture-corps" id="lecture-corps">
+          <div id="lecture-vide" class="lecture-vide">
+            <p>Sélectionnez un document dans la liste de gauche.</p>
+            <p class="aide">Les documents apparaissent ici une fois traduits dans « Nouveau document ».</p>
+          </div>
+          <h2 id="lecture-titre" hidden></h2>
+          <!-- Relecture comparative (feature 297) : deux colonnes synchronisées,
+               l'origine à gauche, la traduction à droite. Hors comparaison, seule
+               la colonne de traduction existe et garde son identifiant historique
+               #lecture-texte — tout le code de rendu, d'export et de TTS continue
+               de la viser sans changement. -->
+          <div id="lecture-colonnes" class="lecture-colonnes">
+            <div id="lecture-source-panneau" class="lecture-panneau" hidden>
+              <div class="lecture-panneau-titre" id="lecture-source-langue">Version d'origine</div>
+              <div id="lecture-source" class="lecture-texte"></div>
+            </div>
+            <div class="lecture-panneau">
+              <div class="lecture-panneau-titre" id="lecture-trad-langue" hidden>Traduction</div>
+              <div id="lecture-texte" class="lecture-texte"></div>
+            </div>
+          </div>
+        </div>
+        <div class="biblio-ia" id="biblio-ia" hidden>
+        <div class="ia-conteneur">
           <p class="aide">Coche des chapitres à gauche, choisis quoi générer, puis lance : l'IA locale écrit la fiche.</p>
           <!-- Options de génération (22/11/2026) : contenu (points et/ou quiz), stratégie en deux boutons, quantités.
                Les choix sont mémorisés pour ce navigateur (js/module-bibliotheque.js › optionsFiche). Chaque stratégie
@@ -475,83 +548,6 @@
           <div id="ia-resultats" class="ia-resultats"></div>
 
         </div>
-      </aside>
-
-      <div class="biblio-resizer" id="biblio-resizer-2" data-avance hidden
-           role="separator" aria-orientation="vertical" title="Glisser pour redimensionner — double-clic pour réinitialiser"></div>
-
-      <div class="biblio-lecture">
-        <div class="lecture-bandeau" id="lecture-bandeau" hidden>
-          <span class="ds-badge ds-badge--accent badge-type" id="lecture-badge">MD</span>
-          <span id="lecture-doc-nom" class="lecture-doc-nom"></span>
-          <button id="doc-comparer" class="ds-btn ds-btn--sm" aria-pressed="false"
-                  title="Afficher la version d'origine à côté de la traduction">⇄ Comparer</button>
-          <button id="doc-exporter" class="ds-btn ds-btn--sm" hidden>⬇ Exporter (HTML)…</button>
-          <!-- Scan multi-colonnes : document recréé avec ses illustrations (services/reconstruction.py) ;
-               tout autre document : texte traduit recomposé (services/export_document.py). js/bibliotheque-exports.js. -->
-          <button id="doc-vue-interactive" class="ds-btn ds-btn--sm" hidden aria-pressed="false"
-                  title="Lire la version interactive ici même (sommaire, recherche, original en regard)">🖼 Mise en page</button>
-          <button id="doc-pdf-mise-en-page" class="ds-btn ds-btn--sm" hidden
-                  title="PDF de la traduction : au format d'origine pour un scan, A4 paginé avec signets pour un autre document">⬇ PDF mis en page</button>
-          <button id="doc-html-interactif" class="ds-btn ds-btn--sm" hidden
-                  title="Page HTML autonome : sommaire, recherche, taille, thème, version d'origine en regard">⬇ HTML interactif</button>
-          <!-- Calque (épopée E17, flag export_calque) : PDF source à couche texte, fond et images gardés, texte traduit
-               reposé au même endroit. Job en arrière-plan : services/calque_runner.py. -->
-          <button id="doc-calque" class="ds-btn ds-btn--sm" hidden
-                  title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit (fond et images conservés). Réservé aux PDF à couche texte ; relancer reprend là où il s'est arrêté."><span class="ic" data-ic="calque" data-etat="repos"></span><span id="doc-calque-texte">PDF calque</span></button>
-          <button id="doc-calque-zones" class="ds-btn ds-btn--sm" hidden
-                  title="Dessiner sur la page d'origine ce qu'il faut garder tel quel ou relire comme un bloc, avant de refaire le calque."><span class="ic" data-ic="zones" data-etat="repos"></span>Zones du calque</button>
-          <!-- Glossaire du document (épopée E18) : js/glossaire-document.js. -->
-          <button id="doc-glossaire" class="ds-btn ds-btn--sm" hidden
-                  title="Termes à garder tels quels ou à traduire toujours pareil, propres à ce document">📖 Glossaire</button>
-          <button id="doc-signer" class="ds-btn ds-btn--sm" hidden
-                  title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)">✍ Signer un PDF…</button>
-          <span id="doc-export-statut" class="aide doc-export-statut" role="status"></span>
-        </div>
-        <!-- Infos du document choisi : tirées du registre (GET /api/bibliotheque) et des chapitres déjà chargés,
-             aucun appel de plus (js/module-bibliotheque.js › rendreMeta). Une valeur absente s'affiche « — ». -->
-        <details class="lecture-meta" id="lecture-meta" hidden>
-          <summary><span class="lecture-meta-titre">ⓘ Infos</span> <span id="lecture-meta-resume"></span></summary>
-          <dl class="lecture-meta-grille" id="lecture-meta-grille"></dl>
-        </details>
-        <div class="lecture-echec" id="lecture-echec" hidden>
-          <span class="lecture-echec-icone">⚠</span>
-          <span id="lecture-echec-texte"></span>
-          <button id="lecture-echec-reprendre" class="ds-btn ds-btn--sm">⏯ Reprendre</button>
-        </div>
-        <!-- Vue « Mise en page » : le HTML interactif de la reconstruction, affiché dans la Bibliothèque
-             (js/bibliotheque-exports.js). Remplace le corps de lecture tant que le bouton est enfoncé. -->
-        <div class="lecture-interactif" id="lecture-interactif" hidden>
-          <div class="lecture-interactif-barre">
-            <span id="lecture-interactif-statut" class="aide" role="status"></span>
-            <a id="lecture-interactif-onglet" class="bouton-lien" target="_blank" rel="noopener" hidden>↗ Ouvrir dans un onglet</a>
-          </div>
-          <!-- allow-same-origin : sans lui, la page (générée par l'app, texte échappé par reconstruction.inline_html)
-               restait blanche dans le cadre (mesuré le 17/11/2026). -->
-          <iframe id="lecture-interactif-cadre" title="Version mise en page du document"
-                  sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
-        </div>
-        <div class="lecture-corps" id="lecture-corps">
-          <div id="lecture-vide" class="lecture-vide">
-            <p>Sélectionne un document dans la colonne de gauche.</p>
-            <p class="aide">Les documents apparaissent ici une fois traduits dans « Nouveau document ».</p>
-          </div>
-          <h2 id="lecture-titre" hidden></h2>
-          <!-- Relecture comparative (feature 297) : deux colonnes synchronisées,
-               l'origine à gauche, la traduction à droite. Hors comparaison, seule
-               la colonne de traduction existe et garde son identifiant historique
-               #lecture-texte — tout le code de rendu, d'export et de TTS continue
-               de la viser sans changement. -->
-          <div id="lecture-colonnes" class="lecture-colonnes">
-            <div id="lecture-source-panneau" class="lecture-panneau" hidden>
-              <div class="lecture-panneau-titre" id="lecture-source-langue">Version d'origine</div>
-              <div id="lecture-source" class="lecture-texte"></div>
-            </div>
-            <div class="lecture-panneau">
-              <div class="lecture-panneau-titre" id="lecture-trad-langue" hidden>Traduction</div>
-              <div id="lecture-texte" class="lecture-texte"></div>
-            </div>
-          </div>
         </div>
         <div class="barre-audio" id="barre-audio" hidden>
           <button id="audio-play" class="bouton-play" disabled>▸</button>
@@ -1505,11 +1501,12 @@
 
   <script src="js/commun.js?v=19"></script>
   <script src="js/module-import.js?v=27"></script>
-  <script src="js/module-bibliotheque.js?v=24"></script>
-  <script src="js/icones.js?v=1"></script>
+  <script src="js/module-bibliotheque.js?v=25"></script>
+  <script src="js/icones.js?v=2"></script>
   <script src="js/redressement.js?v=3"></script>
   <script src="js/calque-zones.js?v=3"></script>
-  <script src="js/bibliotheque-exports.js?v=14"></script>
+  <script src="js/bibliotheque-exports.js?v=15"></script>
+  <script src="js/bibliotheque-vues.js?v=1"></script>
   <script src="js/glossaire-document.js?v=5"></script>
   <script src="js/module-flux.js?v=5"></script>
   <script src="js/module-illustrations.js?v=1"></script>

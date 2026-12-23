@@ -415,25 +415,12 @@ pre { white-space: pre-wrap; font-size: 0.85rem; }
 /* ── Module B : bibliothèque ───────────────────────────────────────────────── */
 .biblio-layout {
   display: grid;
-  /* Mode non-avancé : sidebar + lecture (la colonne Résumé & Quiz est masquée). */
-  grid-template-columns: var(--biblio-w1, 230px) minmax(0, 1fr);
+  /* Liste redimensionnable | poignée | document. */
+  grid-template-columns: var(--biblio-w1, 300px) 7px minmax(0, 1fr);
   height: calc(100vh - var(--hauteur-barre));
 }
-/* Mode avancé : sidebar | poignée | Résumé & Quiz (centre, redimensionnable) |
-   poignée | lecture du texte (droite, occupe l'espace restant). */
-html.avance .biblio-layout {
-  grid-template-columns: var(--biblio-w1, 230px) 7px var(--biblio-w2, 380px) 7px minmax(0, 1fr);
-}
-/* Texte masqué (bouton « Afficher le texte », flag biblio_toggle_contenu) :
-   le panneau Résumé & Quiz occupe alors toute la largeur restante — plus
-   besoin de la 2e poignée. */
-html.avance .biblio-layout.lecture-cachee {
-  grid-template-columns: var(--biblio-w1, 230px) 7px minmax(0, 1fr);
-}
-html.avance .biblio-layout.lecture-cachee .biblio-lecture,
-html.avance .biblio-layout.lecture-cachee #biblio-resizer-2 { display: none; }
 
-/* Poignées de redimensionnement entre les colonnes (mode avancé uniquement). */
+/* Poignée de redimensionnement de la liste. */
 .biblio-resizer {
   position: relative;
   cursor: col-resize;
@@ -539,12 +526,6 @@ html:not(.avance) .chap-selection-barre { display: none; }
   min-width: 0;
   background: var(--bg);
 }
-/* En mode avancé la lecture devient le panneau de droite (auxiliaire) :
-   le centre (Résumé & Quiz) porte le fond principal. */
-html.avance .biblio-lecture {
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
 .lecture-bandeau {
   display: flex;
   align-items: center;
@@ -569,10 +550,12 @@ html.avance .biblio-lecture {
   color: var(--amber);
   font-size: 0.85rem;
 }
-/* Infos du document (js/module-bibliotheque.js › rendreMeta) : une ligne repliée, une grille dépliée. */
-.lecture-meta { margin: 0.6rem 2.4rem 0; font-size: 0.82rem; color: var(--text-2); }
+/* Infos du document (js/module-bibliotheque.js › rendreMeta) : pastilles toujours visibles, détails repliés. */
+.lecture-infos { margin: 0.5rem 2.4rem 0; }
+.lecture-pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; padding: 0; list-style: none; }
+.lecture-pastilles li { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 0.76rem; color: var(--text-2); background: var(--surface); }
+.lecture-meta { font-size: 0.8rem; color: var(--text-2); }
 .lecture-meta > summary { cursor: pointer; width: fit-content; max-width: 100%; }
-.lecture-meta-titre { color: var(--accent); font-weight: 600; }
 .lecture-meta-grille { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px;
                        margin: 0.6rem 0 0; padding: 0.7rem 0.9rem; border: 1px solid var(--border);
                        border-radius: var(--radius-sm); background: var(--surface-2); }
@@ -580,7 +563,7 @@ html.avance .biblio-lecture {
 .lecture-meta-grille dd { margin: 0; color: var(--text); min-width: 0; }
 .lecture-meta-chemin { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; word-break: break-all; }
 @media (max-width: 600px) {
-  .lecture-meta { margin-inline: 1rem; }
+  .lecture-infos, .biblio-outils { margin-inline: 1rem; }
   .lecture-meta-grille { grid-template-columns: minmax(0, 1fr); }
   .lecture-meta-grille dd { margin-bottom: 4px; }
 }
@@ -704,19 +687,9 @@ html.avance .biblio-lecture {
 }
 .barre-audio .bouton-lien { white-space: nowrap; margin: 0; text-decoration: none; }
 
-.biblio-ia {
-  background: var(--bg);
-  padding: 1.1rem 1.6rem;
-  overflow-y: auto;
-}
-.ia-conteneur { max-width: 680px; margin: 0 auto; }
-.ia-entete {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ia-entete .sidebar-titre { padding: 0; }
+.biblio-ia { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem 2.4rem 1.6rem; }
+.biblio-ia[hidden] { display: none; }
+.ia-conteneur { max-width: 760px; }
 .bouton-ia {
   width: 100%;
   margin: 0.7rem 0 0.3rem;
@@ -927,12 +900,7 @@ html.avance .biblio-lecture {
 }
 
 @media (max-width: 900px) {
-  .biblio-layout,
-  html.avance .biblio-layout,
-  html.avance .biblio-layout.lecture-cachee { grid-template-columns: 200px minmax(0, 1fr); }
-  .biblio-ia { display: none; }
-  /* Le panneau Résumé & Quiz étant masqué, la lecture reste toujours visible. */
-  html.avance .biblio-layout.lecture-cachee .biblio-lecture { display: flex; }
+  .biblio-layout { grid-template-columns: 200px minmax(0, 1fr); }
   /* Colonnes fixes en dessous de 900px : rien à redimensionner. */
   .biblio-resizer { display: none; }
 }
@@ -1272,7 +1240,6 @@ details.reglages-lot > summary .aide { margin: 0; }
 .antic-intro p { margin: 0; }
 
 /* ── Bibliothèque : exports « mise en page d'origine » + signature ─────────── */
-.lecture-bandeau { flex-wrap: wrap; }
 .doc-export-statut { flex-basis: 100%; min-height: 0; }
 .doc-export-statut:empty { display: none; }
 
@@ -1479,3 +1446,22 @@ details.reglages-lot > summary .aide { margin: 0; }
 .rd-images { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
 .rd-images img { width: 100%; border: 1px solid var(--border); }
 .rd-images figcaption { color: var(--text-2); }
+
+/* ── Bibliothèque : liste (noms complets) et barre d'outils du document ── */
+.biblio-sidebar .sidebar-item { font-size: 0.78rem; align-items: flex-start; }
+.biblio-sidebar .sidebar-item-nom { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; }
+.biblio-lecture { min-height: 0; }
+.lecture-doc-nom { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.biblio-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0.6rem 2.4rem 0; padding: 6px 0; border-block: 1px solid var(--border); }
+.biblio-outils[hidden] { display: none; }
+.outils-vues, .outils-groupe { display: flex; flex-wrap: wrap; gap: 4px; }
+.outils-groupe { border-left: 1px solid var(--border); padding-left: 14px; }
+.biblio-outils .ds-btn { display: inline-flex; align-items: center; }
+.biblio-outils .ds-btn[hidden] { display: none; }
+.biblio-outils .ic { width: 20px; height: 20px; }
+.biblio-outils [aria-selected="true"], .biblio-outils [aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+/* Deux listes qui défilent chacune : les chapitres restent visibles sous une longue liste de documents. */
+.biblio-sidebar { overflow: hidden; color-scheme: inherit; }
+.biblio-sidebar .sidebar-section { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.biblio-sidebar .sidebar-section:first-child { flex: 3 1 0; }
+.biblio-sidebar .sidebar-section:last-child { flex: 2 1 0; }

@@ -40,4 +40,27 @@
 .ic[data-etat="garde"] .cadenas { opacity: 1; }
 @keyframes ic-fourmis { to { stroke-dashoffset: -10; } }
 
+/* Barre d'outils : animation au survol, au clavier et quand l'outil est actif. */
+.ic .trait { stroke-dasharray: 30; }
+:is(button:hover, button:focus-visible, [aria-selected="true"]) .ic .trait { animation: ic-ecrire-trait .7s ease both; }
+:is(button:hover, button:focus-visible, [aria-selected="true"]) .ic .t2 { animation-delay: .12s; }
+:is(button:hover, button:focus-visible, [aria-selected="true"]) .ic .t3 { animation-delay: .24s; }
+@keyframes ic-ecrire-trait { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+.ic .toque, .ic .gauche, .ic .droite, .ic .bloc, .ic .fleche, .ic .chevron-g, .ic .chevron-d, .ic .plume { transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+:is(button:hover, button:focus-visible, [aria-selected="true"]) .ic .toque { transform: translateY(-6px) rotate(-8deg); }
+:is(button:hover, button:focus-visible, [aria-pressed="true"]) .ic .gauche { transform: translateX(-4px); }
+:is(button:hover, button:focus-visible, [aria-pressed="true"]) .ic .droite { transform: translateX(4px); }
+:is(button:hover, button:focus-visible, [aria-pressed="true"]) .ic .bloc { transform: translate(17px, 0); }
+:is(button:hover, button:focus-visible) .ic .fleche { animation: ic-descendre .8s ease-in-out infinite; }
+@keyframes ic-descendre { 50% { transform: translateY(6px); } }
+:is(button:hover, button:focus-visible) .ic .chevron-g { transform: translateX(-5px); }
+:is(button:hover, button:focus-visible) .ic .chevron-d { transform: translateX(5px); }
+:is(button:hover, button:focus-visible) .ic .plume { transform: translate(8px, -3px); }
+.ic .paraphe { stroke-dasharray: 60; }
+:is(button:hover, button:focus-visible) .ic .paraphe { animation: ic-parapher 1s ease both; }
+@keyframes ic-parapher { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+:is(button:hover, button:focus-visible) .ic[data-ic="calque"][data-etat="repos"] .dessus { transform: translate(7px, -9px); }
+:is(button:hover, button:focus-visible) .ic[data-ic="calque"][data-etat="repos"] .fond { transform: translate(-5px, 6px); }
+:is(button:hover, button:focus-visible) .ic[data-ic="calque"][data-etat="repos"] .cadre { opacity: 1; }
+
 @media (prefers-reduced-motion: reduce) { .ic svg * { animation: none !important; transition: none !important; } }
