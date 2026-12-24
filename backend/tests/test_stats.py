@@ -266,3 +266,13 @@ def test_la_colonne_parties_est_ajoutee_a_une_base_existante(tmp_path):
     store.reinitialiser_pour_tests(str(chemin))
     colonnes = {r[1] for r in store.connexion().execute("PRAGMA table_info(stats_runs)")}
     assert "parties" in colonnes
+
+
+def test_les_durees_par_modele_ne_chiffrent_que_les_modeles_assez_mesures():
+    for _ in range(stats.ECHANTILLONS_MIN):
+        stats.inserer_run({"type": "traduction", "modele": "lent", "duree_secondes": 100,
+                           "caracteres_traites": 10_000, "demarre_a": 1.0, "statut": "termine", "reconstitue": 0})
+    lent, neuf = stats.durees_traduction(20_000, [{"nom": "lent", "usage": "qualite"},
+                                                  {"nom": "neuf", "usage": "rapidite"}])
+    assert (lent["usage"], lent["statut"], lent["secondes"]) == ("qualite", "ok", 200)
+    assert neuf["statut"] == "insuffisant" and "secondes" not in neuf

@@ -8,7 +8,7 @@
 (function () {
   const esc = (s) => echapperHtml(s);
   const vide = () => ({ chemin: null, origine: null, nom: "", analyse: null, chapitres: null, coches: null,
-    jobId: null, sortie: null, doc: null, pages: 0, scan: false });
+    jobId: null, sortie: null, doc: null, pages: 0, scan: false, durees: null });
   let etat = vide();
   let jeton = 0;          // change à chaque nouveau document : les réponses en retard sont ignorées
   let minuteur = null;
@@ -21,9 +21,9 @@
       e.classList.toggle("cours", i + 1 === n);
     });
   }
-  // Fil d'étapes en tête : un scan ajoute la lecture du texte entre l'analyse et la vérification.
+  // Fil d'étapes en tête : un scan ajoute la lecture du texte avant la vérification.
   function fil(courante) {
-    const pas = [["importer", "Importer"], ["analyser", "Analyser"], ...(etat.scan ? [["scan", "Scan colonnes"]] : []),
+    const pas = [["importer", "Importer"], ...(etat.scan ? [["scan", "Scan colonnes"]] : []),
       ["verifier", "Vérifier"], ["traduire", "Traduire"], ["utiliser", "Utiliser"]];
     const i = pas.findIndex(([cle]) => cle === courante);
     dessinerFil($("fx-fil"), pas.map((p, j) => [...p, j < i ? "fait" : j === i ? "cours" : ""]));
@@ -72,6 +72,7 @@
     $("fx-traduire").hidden = false;
     $("fx-traduire").disabled = false;
     $("fx-redressement").replaceChildren();
+    $("fx-durees").replaceChildren();
     delete $("fx-redressement").dataset.chemin;
     finTraitement();
     aller(1);
@@ -118,7 +119,7 @@
     copierMenus();
     resume(1, etat.nom);
     aller(2);
-    fil(etat.scan ? "verifier" : "analyser");
+    fil("verifier");
     traitement("redressement", "mesure", "Analyse du document", etat.nom);
     $("fx-scan").hidden = true;
     $("fx-texte").hidden = true;
@@ -150,13 +151,35 @@
       }
       dire("fx-verif-etat", "");
       finTraitement();
-      fil("verifier");
       $("fx-faits").innerHTML = faits.map((f) => `<li>${esc(f)}</li>`).join("");
       $("fx-texte").hidden = false;
       $("fx-continuer").focus({ preventScroll: true });
+      chargerDurees(chemin);
     } catch (e) {
       if (moi === jeton) { finTraitement(); dire("fx-verif-etat", e.message, true); }
     }
+  }
+
+  // Temps estimé par modèle (Chronique) : choisir une ligne choisit le modèle de la traduction.
+  async function chargerDurees(chemin) {
+    const moi = jeton;
+    etat.durees = null;
+    $("fx-durees").replaceChildren();
+    try {
+      const r = await apiGet(`/stats/durees?${new URLSearchParams({ chemin_source: chemin })}`, API_TIMEOUT_LONG_MS);
+      if (moi !== jeton) return;
+      etat.durees = r.durees;
+    } catch { return; /* inconnu : rien d'affiché */ }
+    majDurees();
+  }
+
+  function majDurees() {
+    $("fx-durees").replaceChildren(rendreDurees(etat.durees, $("fx-modele").value, (modele) => {
+      $("fx-modele").value = modele;
+      majDurees();
+    }));
+    const sec = dureeDuModele(etat.durees, $("fx-modele").value) ?? etat.analyse?.estimation_temps_secondes;
+    $("fx-traduire").textContent = sec ? `Traduire (≈ ${formaterEstimation(sec)})` : "Traduire";
   }
 
   async function proposerOcr() {
@@ -230,8 +253,7 @@
     $("fx-chap-liste").innerHTML = "";
     $("fx-chap").hidden = !(etat.chapitres ? etat.chapitres.length : etat.analyse?.nb_chapitres);
     etat.coches = null;
-    const sec = etat.analyse?.estimation_temps_secondes;
-    $("fx-traduire").textContent = sec ? `Traduire (≈ ${formaterDuree(sec)})` : "Traduire";
+    majDurees();
     aller(3);
     fil("traduire");
     chargerGlossaire();
@@ -241,8 +263,8 @@
     const moi = jeton;
     const q = new URLSearchParams({ chemin_source: etat.chemin });
     try {
-      const [g, r] = await Promise.all([apiGet(`/glossaire-document?${q}`, API_TIMEOUT_LONG_MS),
-        apiGet(`/glossaire-document/reutilisables?${q}`)]);
+      const [g, r, enAttente] = await Promise.all([apiGet(`/glossaire-document?${q}`, API_TIMEOUT_LONG_MS),
+        apiGet(`/glossaire-document/reutilisables?${q}`), glossairesAValider(etat.chemin)]);
       if (moi !== jeton) return;
       const attente = g.termes.filter((t) => t.statut === "a_valider").length;
       $("fx-gloss-icone").dataset.etat = etatGlossaire(g.termes.length - attente, attente);
@@ -251,10 +273,7 @@
       const sources = r.sources.filter((s) => s.genre !== "general");
       // Toujours les deux : réutiliser un glossaire existant, ou créer celui du document (dans l'onglet Glossaire).
       $("fx-gloss-choix").hidden = false;
-      $("fx-gloss-choix").disabled = !sources.length;
-      $("fx-gloss-choix").innerHTML = `<option value="">${sources.length ? "Réutiliser un glossaire…" : "Aucun glossaire à réutiliser"}</option>`
-        + sources.map((s) =>
-          `<option value="${esc(s.id)}">${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${esc(s.nom)} (${s.nb_termes})</option>`).join("");
+      remplirChoixGlossaire($("fx-gloss-choix"), sources, enAttente);
       $("fx-gloss-modifier").textContent = g.termes.length ? "Modifier le glossaire" : "Créer un glossaire";
     } catch (e) {
       if (moi !== jeton) return;
@@ -263,6 +282,10 @@
       dire("fx-gloss-etat", e.message, true);
     }
   }
+
+  const ouvrirGlossaireDe = (chemin) => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
+    chemin, langueSource: $("fx-langue-source").value, langueCible: $("fx-langue-cible").value, modele: $("fx-modele").value,
+  } }));
 
   async function ouvrirChapitres() {
     if (!$("fx-chap").open || $("fx-chap-liste").childElementCount) return;
@@ -297,7 +320,8 @@
         langue_source: doc?.langue_source || $("fx-langue-source").value,
         langue_cible: doc?.langue_cible || $("fx-langue-cible").value,
         modele_ollama: doc?.modele || $("fx-modele").value, resume: reprise,
-        estimation_temps_total: etat.analyse?.estimation_temps_secondes || null,
+        estimation_temps_total: dureeDuModele(etat.durees, doc?.modele || $("fx-modele").value)
+          ?? etat.analyse?.estimation_temps_secondes ?? null,
         ...(partielle ? { chapitres_selectionnes: [...etat.coches].sort((a, b) => a - b) } : {}),
       }), API_TIMEOUT_LONG_MS);
       if (moi !== jeton) return;
@@ -501,15 +525,16 @@
     verifier(chemin);
   });
   $("fx-continuer").addEventListener("click", versTraduire);
+  $("fx-modele").addEventListener("change", majDurees);
   $("fx-ocr-lancer").addEventListener("click", lancerOcr);
   $("fx-chap").addEventListener("toggle", ouvrirChapitres);
   $("fx-chap-liste").addEventListener("change", () => {
     etat.coches = new Set([...$("fx-chap-liste").querySelectorAll("input:checked")].map((i) => Number(i.value)));
   });
   $("fx-gloss-choix").addEventListener("change", async () => {
-    const depuis = $("fx-gloss-choix").value;
-    if (!depuis) return;
     try {
+      const depuis = await sourceGlossaireChoisie($("fx-gloss-choix"));
+      if (!depuis) return;
       const r = await apiPost("/glossaire-document/import", { chemin_source: etat.chemin, mode: "ajouter", depuis,
         langue_source: $("fx-langue-source").value, langue_cible: $("fx-langue-cible").value });
       dire("fx-gloss-etat", `${r.ajoutes} terme(s) repris`);
@@ -518,9 +543,7 @@
     }
     chargerGlossaire();
   });
-  $("fx-gloss-modifier").addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
-    chemin: etat.chemin, langueSource: $("fx-langue-source").value, langueCible: $("fx-langue-cible").value, modele: $("fx-modele").value,
-  } })));
+  $("fx-gloss-modifier").addEventListener("click", () => ouvrirGlossaireDe(etat.chemin));
   $("fx-traduire").addEventListener("click", () => traduire(false));
   $("fx-reprendre").addEventListener("click", () => traduire(true));
   $("fx-pause").addEventListener("click", pause);

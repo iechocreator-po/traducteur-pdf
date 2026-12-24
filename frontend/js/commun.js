@@ -525,3 +525,83 @@ function dessinerFil(conteneur, pas) {
     return d;
   }));
 }
+
+// ── « Réutiliser un glossaire… » (Accueil et Parcours) ──────────────────────
+// Seuls les termes acceptés se réutilisent. Un glossaire entièrement « à valider » est montré quand même : le
+// choisir propose d'accepter ses termes (jamais sans confirmation), puis le reprend.
+const PREFIXE_A_VALIDER = "valider:";
+
+async function glossairesAValider(cheminCourant) {
+  const { modeles, documents } = await apiGet("/glossaires", API_TIMEOUT_LONG_MS);
+  const tous = [...modeles.map((m) => ({ ...m, chemin: m.id, libelle: `Mon glossaire : ${m.nom}` })),
+    ...Object.entries(documents).map(([chemin, d]) => ({ ...d, chemin, libelle: `Document : ${nomFichier(chemin)}` }))];
+  return tous.filter((g) => g.chemin !== cheminCourant && !g.nb_termes && g.a_valider);
+}
+
+function remplirChoixGlossaire(select, sources, enAttente) {
+  const vide = !sources.length && !enAttente.length;
+  select.replaceChildren(new Option(vide ? "Aucun glossaire à réutiliser" : "Réutiliser un glossaire…", ""),
+    ...sources.map((s) => new Option(`${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id)));
+  if (enAttente.length) {
+    const groupe = document.createElement("optgroup");
+    groupe.label = "Propositions pas encore acceptées";
+    groupe.append(...enAttente.map((g) => {
+      const option = new Option(`${g.libelle} (${g.a_valider} à valider)`, PREFIXE_A_VALIDER + g.chemin);
+      option.dataset.nb = g.a_valider;
+      return option;
+    }));
+    select.append(groupe);
+  }
+  select.disabled = vide;
+  select.title = "Seuls les termes acceptés d'un glossaire se réutilisent";
+}
+
+/** Identifiant à reprendre pour le choix fait dans le menu ; null si l'utilisateur refuse d'accepter les termes. */
+async function sourceGlossaireChoisie(select) {
+  if (!select.value.startsWith(PREFIXE_A_VALIDER)) return select.value || null;
+  const chemin = select.value.slice(PREFIXE_A_VALIDER.length);
+  const nb = select.selectedOptions[0].dataset.nb;
+  if (!confirm(`Accepter les ${nb} termes proposés par l'IA et les reprendre ici ?\n\nPour les relire un à un d'abord, annulez et ouvrez l'onglet Glossaire.`)) {
+    select.value = "";
+    return null;
+  }
+  await apiPost("/glossaire-document/propositions", { chemin_source: chemin, action: "accepter" });
+  return chemin.startsWith("modele:") ? chemin : `document:${chemin}`;
+}
+
+// ── Temps de traduction estimé à l'analyse (Accueil et Parcours) ───────────
+const LIBELLES_USAGE = { rapidite: "Rapide", qualite: "Qualité" };
+
+function formaterEstimation(secondes) {
+  const min = Math.round(secondes / 60);
+  return min < 1 ? "moins d'1 min" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Durée estimée pour ce modèle, ou null si la Chronique n'en sait pas assez. */
+const dureeDuModele = (durees, modele) => durees?.find((d) => d.modele === modele && d.statut === "ok")?.secondes ?? null;
+
+/** Un bouton par modèle proposé ; `choisir(modele)` absent : la ligne n'est qu'une information. */
+function rendreDurees(durees, modeleChoisi, choisir) {
+  const bloc = document.createElement("div");
+  bloc.className = "durees";
+  if (!durees?.length) return bloc;
+  const titre = document.createElement("span");
+  titre.className = "aide";
+  titre.textContent = "Temps de traduction estimé :";
+  bloc.append(titre, ...[...durees].sort((a) => (a.usage === "rapidite" ? -1 : 1)).map((d) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "duree-choix";
+    b.disabled = !choisir;
+    b.setAttribute("aria-pressed", String(d.modele === modeleChoisi));
+    const connu = d.statut === "ok";
+    b.textContent = `${LIBELLES_USAGE[d.usage] || d.modele} : ` + (connu
+      ? `≈ ${formaterEstimation(d.secondes)}${formaterEstimation(d.max) !== formaterEstimation(d.secondes) ? `, jusqu'à ${formaterEstimation(d.max)}` : ""}`
+      : "pas encore assez de mesures");
+    b.title = connu ? `${d.modele} — d'après ${d.echantillons} traduction(s) de la Chronique, hors chargement du modèle`
+      : `${d.modele} — moins de 3 traductions mesurées`;
+    if (choisir) b.addEventListener("click", () => choisir(d.modele));
+    return b;
+  }));
+  return bloc;
+}

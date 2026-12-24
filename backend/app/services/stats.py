@@ -284,6 +284,12 @@ def estimer(modele: str, caracteres: int | None = None, mots: int | None = None,
     return resultat
 
 
+def durees_traduction(caracteres: int, modeles: list[dict]) -> list[dict]:
+    """La même traduction estimée avec chaque modèle proposé (`modeles` : entrées de MODELES_RECOMMANDES) : sert à
+    choisir entre rapidité et qualité AVANT de lancer."""
+    return [{"modele": m["nom"], "usage": m["usage"], **estimer(m["nom"], caracteres=caracteres)} for m in modeles]
+
+
 # ── Reconstitution depuis les traductions déjà faites ────────────────────────
 
 def reconstituer_depuis_documents() -> int:

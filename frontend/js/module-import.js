@@ -41,16 +41,27 @@
   }
 
   // ── Glossaire du document (E18), choisi AVANT la traduction ─────────────────
+  // Temps estimé par modèle : en arrière-plan, l'analyse ne l'attend pas ; inconnu = rien d'affiché.
+  async function chargerDurees(item) {
+    try {
+      item.durees = (await apiGet(`/stats/durees?${new URLSearchParams({ chemin_source: item.chemin })}`, API_TIMEOUT_LONG_MS)).durees;
+    } catch {
+      item.durees = null;
+    }
+    rendreLot();
+  }
+
   async function chargerGlossaire(item) {
     const q = new URLSearchParams({ chemin_source: item.chemin });
     try {
-      const [g, r] = await Promise.all([
+      const [g, r, enAttente] = await Promise.all([
         apiGet(`/glossaire-document?${q}`, API_TIMEOUT_LONG_MS),
         apiGet(`/glossaire-document/reutilisables?${q}`),
+        glossairesAValider(item.chemin),
       ]);
       const attente = g.termes.filter((t) => t.statut === "a_valider").length;
       item.glossaire = {
-        nb: g.termes.length - attente, attente,
+        nb: g.termes.length - attente, attente, enAttente,
         sources: r.sources.filter((s) => s.genre !== "general"),   // le général s'applique déjà à tous
       };
     } catch {
@@ -75,6 +86,12 @@
 
   function rendreGlossaire(item) {
     const g = item.glossaire;
+    const ouvrirGlossaireDe = (chemin) => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
+      chemin,
+      langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,
+      langueCible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
+      modele: item.reglagesFiges?.modele || $("modele").value,
+    } }));
     const ligne = document.createElement("div");
     ligne.className = "lot-glossaire";
 
@@ -89,13 +106,16 @@
       const choix = document.createElement("select");
       choix.className = "ds-select";
       choix.setAttribute("aria-label", `Réutiliser un glossaire pour ${nomFichier(item.chemin)}`);
-      choix.disabled = !g.sources.length;
-      choix.title = "Seuls les termes acceptés d'un glossaire se réutilisent";
-      choix.add(new Option(g.sources.length ? "Réutiliser un glossaire…" : "Aucun glossaire à réutiliser", ""));
-      for (const s of g.sources) {
-        choix.add(new Option(`${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id));
-      }
-      choix.addEventListener("change", () => { if (choix.value) reprendreGlossaire(item, choix.value); });
+      remplirChoixGlossaire(choix, g.sources, g.enAttente);
+      choix.addEventListener("change", async () => {
+        try {
+          const depuis = await sourceGlossaireChoisie(choix);
+          if (depuis) await reprendreGlossaire(item, depuis);
+        } catch (e) {
+          item.glossaireMessage = `❌ ${e.message}`;
+          rendreLot();
+        }
+      });
       ligne.appendChild(choix);
     }
 
@@ -103,12 +123,7 @@
     modifier.type = "button";
     modifier.className = "ds-btn ds-btn--sm";
     modifier.textContent = g && g.nb + g.attente > 0 ? "Modifier le glossaire" : "Créer un glossaire";
-    modifier.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
-      chemin: item.chemin,
-      langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,
-      langueCible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
-      modele: item.reglagesFiges?.modele || $("modele").value,
-    } })));
+    modifier.addEventListener("click", () => ouvrirGlossaireDe(item.chemin));
     ligne.appendChild(modifier);
 
     if (item.glossaireMessage) {
@@ -169,6 +184,7 @@
         // à la re-demander (contrairement aux PDF, chargés à l'ouverture).
         initSelectionChapitres(item, data.chapitres);
         item.stage = "pret";
+        chargerDurees(item);
       } else {
         const data = await apiPost("/analyser", {
           chemin_pdf: item.chemin,
@@ -185,6 +201,7 @@
         if (data.texte_extractible) {
           item.qualite = data.avertissements.length ? "Correcte" : "Excellente";
           item.stage = "pret";
+          chargerDurees(item);
         } else {
           item.qualite = "Problème";
           item.stage = "probleme";
@@ -295,7 +312,7 @@
           langue_cible: figes?.langue_cible || $("langue-cible").value,
           modele_ollama: figes?.modele || $("modele").value,
           extracteur_pdf: item.extracteurChapitres || $("extracteur-pdf").value,
-          estimation_temps_total: item.eta ?? null,
+          estimation_temps_total: dureeDuModele(item.durees, figes?.modele || $("modele").value) ?? item.eta ?? null,
           // La qualité observée à l'analyse suit le document dans le registre :
           // sans ça elle mourait avec le lot en mémoire (feature 320).
           qualite: item.qualite ?? null,
@@ -604,11 +621,18 @@
         const morceaux = [];
         if (item.nature) morceaux.push(`Source : ${item.nature.libelle.toLowerCase()}`);
         if (item.qualite) morceaux.push(`Extraction : ${libelleExtraction(item.qualite)}`);
-        if (item.eta != null) morceaux.push(`≈ ${formaterDuree(item.eta)}`);
         if (item.chapitres === 0) morceaux.push("aucun titre : document entier");
         else if (item.chapitres != null) morceaux.push(`${item.chapitres} chapitre${item.chapitres > 1 ? "s" : ""}`);
         info.textContent = morceaux.join("   ·   ");
         ligne.appendChild(info);
+        if (item.stage === "pret") {
+          const figes = item.reglagesFiges?.modele;
+          ligne.appendChild(rendreDurees(item.durees, figes || $("modele").value, figes ? null : (modele) => {
+            $("modele").value = modele;
+            $("modele").dispatchEvent(new Event("change"));
+            rendreLot();
+          }));
+        }
         if (item.redressement) ligne.appendChild(item.redressement);
         if (item.stage === "probleme" && item.recommandation) {
           const reco = document.createElement("div");
@@ -658,6 +682,7 @@
 
   // Un autre module (ex. Laboratoire › Scan multi-colonnes) envoie un fichier produit ici :
   // il passe par un événement plutôt que par un appel direct, ajouterAuLot() étant privée.
+  $("modele").addEventListener("change", () => rendreLot());
   document.addEventListener("ajouter-au-lot", (e) => ajouterAuLot(e.detail));
   // Lecture seule du lot pour l'Accueil (js/parcours.js) ; retrait d'un fichier remplacé par sa version nettoyée.
   window.__lotItems = () => lot.map(({ id, chemin, type, stage }) => ({ id, chemin, type, stage }));

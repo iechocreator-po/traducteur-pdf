@@ -1259,6 +1259,28 @@ def reconstituer_historique() -> dict:
     return {"ajoutes": stats.reconstituer_depuis_documents()}
 
 
+@router.get("/stats/durees")
+def durees_de_traduction(chemin_source: str) -> dict:
+    """Durée de traduction du document entier avec chaque modèle recommandé installé, d'après la Chronique. Sous 3
+    traductions mesurées pour un modèle : « insuffisant »."""
+    chemin = valider_chemin_source(chemin_source, extensions=(".pdf", ".md"), label="Document")
+
+    from app.config.settings import MODELES_RECOMMANDES
+    from app.services import stats
+    from app.services.ollama_client import lister_modeles
+    from app.services.pdf_extractor import extraire_texte
+
+    if chemin.lower().endswith(".md"):
+        with open(chemin, encoding="utf-8", errors="replace") as f:
+            texte = f.read()
+    else:
+        texte = extraire_texte(chemin)
+    installes = {m["nom"] for m in lister_modeles()}
+    modeles = [m for m in MODELES_RECOMMANDES if m["nom"] in installes]
+    caracteres = len(texte.strip())
+    return {"durees": stats.durees_traduction(caracteres, modeles) if caracteres else []}
+
+
 @router.get("/stats/estimation")
 def estimation_duree(modele: str, caracteres: int | None = None, mots: int | None = None,
                      type: str = "traduction", strategie: str | None = None, parties: str | None = None) -> dict:

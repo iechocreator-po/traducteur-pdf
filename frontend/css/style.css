@@ -1548,3 +1548,10 @@ button.ep-inserer { flex: none; width: 1.8rem; margin: 0; padding: 0; border: 2p
 .ep-pied { justify-content: flex-end; }
 .ep-pied #ep-resume { margin-right: auto; }
 .ep-pied .ds-input { width: 18rem; max-width: 60vw; }
+
+/* Temps de traduction estimé à l'analyse : un choix par modèle (js/commun.js, rendreDurees). */
+.durees { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.durees:empty { display: none; }
+.durees button.duree-choix { border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); padding: 4px 12px; margin: 0; font: inherit; cursor: pointer; }
+.durees button.duree-choix[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+.durees button.duree-choix:disabled { cursor: default; }
