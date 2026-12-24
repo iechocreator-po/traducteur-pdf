@@ -135,6 +135,8 @@
   // état reprenable. La Bibliothèque est la console unique de reprise.
   const STATUTS_REPRENABLES = new Set(["erreur", "annule"]);
 
+  const CHAPITRE_VIDE = "Ce chapitre ne contient pas de texte.";
+
   async function selectionnerDoc(doc) {
     // Un document interrompu (erreur ou annulé) reste lisible : il peut être
     // traduit à 98 %. On l'ouvre, avec un bandeau pour reprendre.
@@ -172,17 +174,37 @@
     }
     rendreChapitres();
     if (chapitres.length > 0) {
-      selectionnerChapitre(chapitres[0]);
+      ouvrirPremierChapitre(doc);
     } else {
-      // Document sans titres Markdown : lecture du fichier entier impossible par
-      // chapitre — on l'affiche comme un chapitre unique via l'index 0 absent.
-      $("lecture-titre").hidden = false;
-      $("lecture-titre").textContent = doc.nom;
-      $("lecture-texte").textContent = "Ce document ne contient aucun titre de chapitre — utilise la lecture audio ou ouvre le fichier directement : " + doc.chemin_sortie;
+      afficherDocumentEntier(doc);   // aucun titre de chapitre : tout le texte d'un coup
     }
 
     chargerFicheExistante();
     rafraichirAudio();
+  }
+
+  async function afficherDocumentEntier(doc) {
+    $("lecture-titre").hidden = false;
+    $("lecture-titre").textContent = doc.nom;
+    $("lecture-texte").textContent = "Chargement…";
+    $("lecture-source").textContent = "Comparaison indisponible sans chapitres : utilisez « Mise en page ».";
+    try {
+      const rep = await fetch(`${API_BASE}/traduction?chemin=${encodeURIComponent(doc.chemin_sortie)}`);
+      if (!rep.ok) throw new Error((await rep.json().catch(() => ({}))).detail || `Erreur HTTP ${rep.status}`);
+      const texte = await rep.text();
+      if (docActif === doc) rendreContenu(texte);
+    } catch (e) {
+      if (docActif === doc) $("lecture-texte").textContent = `Impossible de charger le document : ${e.message}`;
+    }
+  }
+
+  // Une page de titre n'a que son titre : on avance jusqu'au premier chapitre qui a du texte.
+  async function ouvrirPremierChapitre(doc) {
+    for (const chap of chapitres.slice(0, 6)) {
+      await selectionnerChapitre(chap);
+      if (docActif !== doc || chapActif !== chap) return;          // l'utilisateur a choisi autre chose
+      if ($("lecture-texte").textContent !== CHAPITRE_VIDE) return;
+    }
   }
 
   // ── Infos du document (registre seulement, aucun appel de plus) ─────────────
@@ -385,6 +407,7 @@
       }, API_TIMEOUT_LONG_MS);
       if (perime()) return;
       rendreContenu(data.contenu);
+      if (!$("lecture-texte").textContent.trim()) $("lecture-texte").textContent = CHAPITRE_VIDE;
     } catch (e) {
       if (perime()) return;
       $("lecture-texte").textContent = `Impossible de charger le chapitre : ${e.message}`;
@@ -560,6 +583,7 @@
       if (/^\s*<!--.*-->\s*$/.test(ligne)) continue;
       const image = imagesActives ? ligne.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/) : null;
       const titre = ligne.match(/^(#{1,6})\s+(.*)/);
+      if (!imagesActives && /^\s*!\[[^\]]*\]\(.+\)\s*$/.test(ligne)) continue;   // jamais le chemin brut à l'écran
       if (image) {
         viderParagraphe();
         const img = document.createElement("img");

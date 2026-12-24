@@ -1394,8 +1394,6 @@ details.reglages-lot > summary .aide { margin: 0; }
 .gloss-choix:hover { background: var(--surface-2); }
 .gloss-choix small { display: block; color: var(--text-2); }
 .gloss-case { display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.8rem; padding: 0.3rem 0.5rem; }
-.gloss-modele { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.4rem 0.5rem; }
-.gloss-modele .ds-input { margin: 0; }
 .gloss-progres { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .gloss-progres progress { flex: 1; max-width: 260px; accent-color: var(--accent); }
 .gloss-puces { display: flex; gap: 0.4rem; flex-wrap: wrap; }
@@ -1415,6 +1413,37 @@ details.reglages-lot > summary .aide { margin: 0; }
 @media (max-width: 640px) {
   .gloss-saisie { grid-template-columns: 1fr; }
   .gloss-fleche { display: none; }
+}
+
+/* Onglet Glossaire : la liste des glossaires à gauche, le choisi à droite (js/glossaires-gestion.js). */
+.gl-gestion { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.gl-rail { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 0.6rem; max-height: 70vh; overflow: hidden auto; }
+.gl-rail h4 { margin: 0.7rem 0.4rem 0.2rem; font-size: 0.7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.gl-rail p { margin: 0 0.4rem; }
+.gl-item { box-sizing: border-box; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; text-align: left; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 0.35rem 0.5rem; font: inherit; color: var(--text); cursor: pointer; }
+.gl-item span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.gl-item:hover { background: var(--surface); }
+.gl-item[aria-current="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.gl-nouveau { color: var(--accent); }
+.gl-compte { flex: none; font-size: 0.75rem; font-weight: 400; color: var(--text-2); }
+.gl-detail { min-width: 0; }
+.gl-detail [hidden] { display: none !important; }
+.gl-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.gl-tete h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+#gloss-titre { text-transform: none; letter-spacing: normal; }
+.gl-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
+.gl-actions--fin { justify-content: flex-end; margin-top: 0.6rem; }
+.gloss-corps.nomme #gloss-ia, .gloss-corps.nomme .gloss-herites, .gloss-corps.nomme .gloss-doc,
+.gloss-corps.nomme .gloss-vu, .gloss-corps.nomme td:nth-child(5),
+.gloss-corps:not(.nomme) .gloss-nomme { display: none; }
+.gl-dialogue { width: min(460px, 92vw); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.2rem; }
+.gl-dialogue::backdrop { background: rgb(0 0 0 / 45%); }
+.gl-dialogue form { display: flex; flex-direction: column; gap: 0.6rem; }
+.gl-dialogue h3 { margin: 0; }
+.gl-departs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+@media (max-width: 760px) {
+  .gl-gestion { grid-template-columns: minmax(0, 1fr); }
+  .gl-rail { max-height: 240px; }
 }
 
 /* Lot de l'Accueil : glossaire du document, choisi avant la traduction (js/module-import.js). */

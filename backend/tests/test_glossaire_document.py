@@ -123,9 +123,9 @@ def test_export_reimportable_sans_les_propositions(doc, tmp_path, format_):
         ("Health Boxes", "Cases de santé"), ("=cmd", None)]
 
 
-def test_modele_enregistre_puis_reutilise(doc, tmp_path):
+def test_glossaire_nomme_reutilise_par_un_document(doc, tmp_path):
     gd.ajouter(doc, "TNN")
-    gd.enregistrer_modele(doc, "../Paranoia: base")
+    gd.creer("../Paranoia: base", f"document:{doc}")
     autre = str(tmp_path / "autre.md")
     ids = [s["id"] for s in gd.reutilisables(autre)]
     assert ids == ["modele:Paranoia base"]
@@ -255,3 +255,39 @@ def test_proposition_au_pluriel_ramenee_au_singulier_employe():
     texte = "Troubleshooters arrive. A Troubleshooter leaves. Sadlands, the Sadlands."
     retenus = glossaire_suggestion.filtrer([{"source": "Troubleshooters"}, {"source": "Sadlands"}], texte, connus=[])
     assert sorted(r["source"] for r in retenus) == ["Sadlands", "Troubleshooter"]
+
+
+def test_un_glossaire_se_cree_se_clone_se_renomme_et_se_supprime(doc, client):
+    gd.ajouter(doc, "Alpha Complex", None, "anglais", "français")
+    a = client.post("/api/glossaires", json={"depuis": f"document:{doc}", "nom": "Paranoia"}).json()
+    assert a == {"id": "modele:Paranoia", "nom": "Paranoia", "nb_termes": 1}
+    b = client.post("/api/glossaires", json={"depuis": a["id"]}).json()
+    c = client.post("/api/glossaires", json={"depuis": a["id"]}).json()
+    assert [b["nom"], c["nom"]] == ["Paranoia (copie)", "Paranoia (copie 2)"]
+    # la copie se modifie sans toucher à l'original
+    client.post("/api/glossaire-document/termes", json={"chemin_source": b["id"], "source": "Friend Computer"})
+    assert len(gd.charger(b["id"])["termes"]) == 2 and len(gd.charger(a["id"])["termes"]) == 1
+    assert client.patch("/api/glossaires", json={"id": b["id"], "nom": "Jeu"}).json()["id"] == "modele:Jeu"
+    assert client.patch("/api/glossaires", json={"id": "modele:Jeu", "nom": "Paranoia"}).status_code == 409
+    assert client.delete("/api/glossaires", params={"id": "modele:Jeu"}).status_code == 200
+    assert gd.charger("modele:Jeu")["termes"] == []        # le double du store ne le fait pas revivre
+    noms = [m["nom"] for m in client.get("/api/glossaires").json()["modeles"]]
+    assert noms == ["Paranoia", "Paranoia (copie 2)"]
+
+
+@pytest.mark.parametrize("identifiant", ["modele:../secret", "modele:a/b", "modele:absent"])
+def test_un_identifiant_de_glossaire_ne_sort_pas_de_son_dossier(client, identifiant):
+    reponse = client.get("/api/glossaire-document", params={"chemin_source": identifiant})
+    assert reponse.status_code in (404, 422)
+    assert client.delete("/api/glossaires", params={"id": identifiant}).status_code in (404, 422)
+
+
+def test_le_general_se_copie_et_un_nom_pris_est_refuse(monkeypatch):
+    monkeypatch.setattr(gd.glossaire, "charger_termes", lambda: ["TNN", "Labyrinth tile => tuile Labyrinthe"])
+    assert gd.creer("Base", "general")["nb_termes"] == 2
+    assert {t["source"]: t["cible"] for t in gd.charger("modele:Base")["termes"]} == {
+        "TNN": None, "Labyrinth tile": "tuile Labyrinthe"}
+    with pytest.raises(gd.TermeEnDouble):
+        gd.creer("Base")
+    with pytest.raises(gd.TermeInvalide):
+        gd.creer(None)

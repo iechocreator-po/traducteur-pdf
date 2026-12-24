@@ -304,6 +304,12 @@ def lire_glossaire_document(chemin: str) -> str | None:
     return ligne["donnees"] if ligne else None
 
 
+def supprimer_glossaire_document(chemin: str) -> None:
+    conn = connexion()
+    with conn:
+        conn.execute("DELETE FROM glossaires WHERE chemin = ?", (chemin,))
+
+
 def ecrire_glossaire_document(chemin: str, donnees: str) -> None:
     conn = connexion()
     with conn:

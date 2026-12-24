@@ -721,6 +721,18 @@
   // deja:Set, chargement, lancement}.
   const selecteurs = new Map();
 
+  const rappeles = new Set();   // documents terminés demandés depuis la Bibliothèque (chapitres à ajouter)
+
+  document.addEventListener("completer-chapitres", async (e) => {
+    const doc = e.detail;
+    rappeles.add(doc.chemin_sortie);
+    activerModule("import");
+    await rafraichir();
+    if (!selecteurs.get(doc.chemin_sortie)?.ouvert) basculerSelecteur(doc);
+    $("zone-reprendre").scrollIntoView({ block: "start" });
+  });
+  document.addEventListener("supprimer-document", (e) => supprimerDoc(e.detail));
+
   function selecteurOuvert() {
     return [...selecteurs.values()].some(s => s.ouvert);
   }
@@ -733,7 +745,10 @@
 
     // Dédup : masque les documents encore en préparation dans le lot (neufs).
     const dansLot = window.__lotChemins ? window.__lotChemins() : new Set();
-    docs = docs.filter(d => !dansLot.has(d.chemin_source));
+    // Un document traduit en entier se récupère dans la Bibliothèque : il quitte la liste, sauf rappelé par
+    // « ➕ Chapitres » depuis là-bas.
+    docs = docs.filter(d => !dansLot.has(d.chemin_source)
+      && (d.statut !== "termine" || d.nb_sections_echouees || rappeles.has(d.chemin_sortie)));
 
     $("zone-reprendre").hidden = docs.length === 0;
     const liste = $("liste-reprendre");

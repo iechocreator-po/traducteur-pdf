@@ -35,6 +35,9 @@
     } catch { /* source introuvable : l'onglet Glossaire dira pourquoi */ }
   }
 
+  // Actions portées par l'Accueil (js/module-import.js) : ses documents terminés n'y sont plus listés.
+  $("doc-chapitres").addEventListener("click", () => document.dispatchEvent(new CustomEvent("completer-chapitres", { detail: doc })));
+  $("doc-supprimer").addEventListener("click", () => document.dispatchEvent(new CustomEvent("supprimer-document", { detail: doc })));
   $("vue-texte").addEventListener("click", () => {
     document.dispatchEvent(new CustomEvent("fermer-mise-en-page"));
     choisir("texte");

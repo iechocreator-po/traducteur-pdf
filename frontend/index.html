@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=68">
+  <link rel="stylesheet" href="css/style.css?v=71">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -361,7 +361,7 @@
     <section class="ds-card carte" id="zone-reprendre" hidden>
       <div class="lot-entete">
         <h2 class="reprendre-titre">Vos traductions</h2>
-        <span class="aide">Reprendre, compléter (ajouter des chapitres) ou nettoyer</span>
+        <span class="aide">En cours, en pause ou à reprendre. Les documents terminés sont dans la Bibliothèque.</span>
       </div>
       <div id="liste-reprendre" class="liste-reprendre"></div>
     </section>
@@ -435,6 +435,10 @@
             <button id="doc-calque" class="ds-btn ds-btn--sm" hidden title="PDF au format d'origine : le texte est retiré de chaque page puis la traduction est reposée au même endroit. Relancer reprend là où il s'est arrêté."><span class="ic" data-ic="calque" data-etat="repos"></span><span class="bt-texte" id="doc-calque-texte">PDF calque</span></button>
             <button id="doc-calque-zones" class="ds-btn ds-btn--sm" hidden title="Dessiner sur la page d'origine ce qu'il faut garder tel quel ou relire comme un bloc"><span class="ic" data-ic="zones" data-etat="repos"></span><span class="bt-texte">Zones du calque</span></button>
             <button id="doc-signer" class="ds-btn ds-btn--sm" hidden title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)"><span class="ic" data-ic="signer" data-etat="repos"></span><span class="bt-texte">Signer…</span></button>
+          </div>
+          <div class="outils-groupe">
+            <button type="button" id="doc-chapitres" class="ds-btn ds-btn--sm" title="Traduire d'autres chapitres : ils s'ajoutent au document"><span class="bt-texte">➕ Chapitres</span></button>
+            <button type="button" id="doc-supprimer" class="ds-btn ds-btn--sm ds-btn--danger" title="Retirer de la liste (les fichiers sur disque sont conservés)"><span class="bt-texte">🗑 Retirer</span></button>
           </div>
           <span id="doc-export-statut" class="aide doc-export-statut" role="status"></span>
         </div>
@@ -886,15 +890,25 @@
       <p class="aide">Les mots que la traduction doit garder tels quels ou traduire toujours pareil.</p>
     </div>
 
-    <section class="ds-card carte" id="gloss-carte">
-      <h2><span class="ic ic-grande" id="gloss-icone" data-ic="glossaire" data-etat="repos"></span>Glossaire d'un document</h2>
-      <label for="gloss-choix">Document :</label>
-      <select class="ds-select" id="gloss-choix"></select>
-      <p class="aide" id="gloss-aucun" hidden>Aucun document pour l'instant : ajoutez-en un au lot depuis l'Accueil.</p>
+    <p class="erreur" id="gl-erreur" role="alert"></p>
+    <div class="gl-gestion">
+    <nav class="gl-rail" id="gl-rail" aria-label="Glossaires"></nav>
+    <div class="gl-detail">
+    <section class="ds-card carte" id="gloss-carte" hidden>
+      <div class="gl-tete">
+        <h2><span class="ic ic-grande" id="gloss-icone" data-ic="glossaire" data-etat="repos"></span><span id="gloss-titre"></span></h2>
+        <span class="ds-badge" id="gl-genre"></span>
+        <div class="gl-actions">
+          <button type="button" class="ds-btn ds-btn--sm" id="gl-renommer">Renommer</button>
+          <button type="button" class="ds-btn ds-btn--sm" id="gl-dupliquer">Dupliquer</button>
+          <button type="button" class="ds-btn ds-btn--sm" disabled title="Partage entre utilisateurs : à venir">Partager (à venir)</button>
+          <button type="button" class="ds-btn ds-btn--sm ds-btn--danger" id="gl-supprimer">Supprimer</button>
+        </div>
+      </div>
       <div class="gloss-corps" id="gloss-corps" hidden>
       <p class="aide gloss-compteur" id="gloss-compteur"></p>
       <p class="aide">Les mots que la traduction doit <strong>garder tels quels</strong> (noms propres, sigles) ou
-        <strong>traduire toujours de la même façon</strong>. Ce glossaire suit le document ; exportez-le pour le reprendre ailleurs.</p>
+        <strong>traduire toujours de la même façon</strong>.</p>
 
       <form class="gloss-saisie" id="gloss-ajout" autocomplete="off">
         <label>Terme du document
@@ -930,10 +944,6 @@
           <div class="gloss-menu-liste">
             <button type="button" class="gloss-choix" data-gloss-export="json">Fichier toledo (.json) <small>se réimporte tel quel</small></button>
             <button type="button" class="gloss-choix" data-gloss-export="csv">Tableur (.csv) <small>Excel, Numbers</small></button>
-            <form class="gloss-modele" id="gloss-modele">
-              <input class="ds-input" id="gloss-modele-nom" placeholder="Nom du modèle" aria-label="Nom du modèle" required maxlength="60">
-              <button class="ds-btn ds-btn--sm" type="submit">Enregistrer comme modèle</button>
-            </form>
           </div>
         </details>
       </div>
@@ -957,7 +967,7 @@
       </div>
       <div class="gloss-table-zone">
         <table class="gloss-table">
-          <thead><tr><th>Terme</th><th>Traduction</th><th>Type</th><th>Origine</th><th>Vu</th><th></th></tr></thead>
+          <thead><tr><th>Terme</th><th>Traduction</th><th>Type</th><th>Origine</th><th class="gloss-vu">Vu</th><th></th></tr></thead>
           <tbody id="gloss-lignes"></tbody>
         </table>
       </div>
@@ -967,13 +977,20 @@
         <summary class="aide" id="gloss-herites-titre"></summary>
         <ul class="aide" id="gloss-herites"></ul>
       </details>
-      <p class="aide">Seuls les termes acceptés sont appliqués, aux prochaines traductions. Pour un document déjà traduit,
-        relancer le calque retraduit les paragraphes concernés.</p>
+      <p class="aide gloss-doc">Seuls les termes acceptés sont appliqués, aux prochaines traductions. Pour un document
+        déjà traduit, relancer le calque retraduit les paragraphes concernés.</p>
+      <p class="aide gloss-nomme">Ce glossaire s'applique à un document quand vous le reprenez chez lui (« 📚 Réutiliser… »,
+        ou le choix du glossaire avant de traduire).</p>
       </div>
     </section>
 
-    <section class="ds-card carte">
-      <h2>Glossaire général</h2>
+    <section class="ds-card carte" id="gl-general">
+      <div class="gl-tete">
+        <h2>Glossaire général</h2>
+        <div class="gl-actions">
+          <button type="button" class="ds-btn ds-btn--sm" id="gl-general-dupliquer">Copier dans mes glossaires</button>
+        </div>
+      </div>
       <p class="aide">Un terme par ligne, appliqué automatiquement à chaque traduction dès l'enregistrement. Un terme seul n'est jamais traduit ; <code>terme =&gt; traduction</code> impose sa traduction (ex. <code>Labyrinth tile =&gt; tuile Labyrinthe</code>).</p>
       <textarea class="ds-textarea" id="glossaire-termes" rows="4" placeholder="Un terme par ligne…&#10;Labyrinth tile => tuile Labyrinthe"></textarea>
       <div>
@@ -981,6 +998,34 @@
         <span id="glossaire-statut" class="aide"></span>
       </div>
     </section>
+    </div>
+    </div>
+
+    <dialog class="gl-dialogue" id="gl-dialogue" aria-labelledby="gl-dlg-titre">
+      <form id="gl-dlg-form">
+        <h3 id="gl-dlg-titre">Nouveau glossaire</h3>
+        <label>Nom <input class="ds-input" id="gl-dlg-nom" maxlength="60" placeholder="ex. Aeon Trespass" autocomplete="off"></label>
+        <fieldset class="gl-departs" id="gl-dlg-departs">
+          <legend>Point de départ</legend>
+          <label><input type="radio" name="gl-depart" value="vide" checked> Vide</label>
+          <label><input type="radio" name="gl-depart" value="liste"> Coller une liste</label>
+          <label><input type="radio" name="gl-depart" value="copie"> Copier un glossaire</label>
+          <label><input type="radio" name="gl-depart" value="fichier"> Fichier (.json, .csv)</label>
+        </fieldset>
+        <textarea class="ds-textarea" id="gl-dlg-liste" data-gl-zone="liste" rows="4" aria-label="Liste de termes, un par ligne"
+                  placeholder="Un terme par ligne&#10;Alpha Complex&#10;Troubleshooter => Dépanneur"></textarea>
+        <div data-gl-zone="copie">
+          <select class="ds-select" id="gl-dlg-copie" aria-label="Glossaire à copier"></select>
+          <p class="aide">Sans nom, la copie s'appelle « … (copie) ».</p>
+        </div>
+        <input type="file" id="gl-dlg-fichier" data-gl-zone="fichier" accept=".json,.csv" aria-label="Fichier de glossaire">
+        <p class="erreur" id="gl-dlg-erreur" role="alert"></p>
+        <div class="gl-actions gl-actions--fin">
+          <button type="button" class="ds-btn ds-btn--sm" id="gl-dlg-annuler">Annuler</button>
+          <button type="submit" class="ds-btn ds-btn--sm ds-btn--primary">Créer</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 
   <!-- ══ Module C : Laboratoire ════════════════════════════════════════════ -->
@@ -1500,17 +1545,18 @@
   </dialog>
 
   <script src="js/commun.js?v=20"></script>
-  <script src="js/module-import.js?v=27"></script>
-  <script src="js/module-bibliotheque.js?v=26"></script>
+  <script src="js/module-import.js?v=28"></script>
+  <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=2"></script>
   <script src="js/redressement.js?v=3"></script>
   <script src="js/calque-zones.js?v=4"></script>
   <script src="js/bibliotheque-exports.js?v=16"></script>
-  <script src="js/bibliotheque-vues.js?v=1"></script>
-  <script src="js/glossaire-document.js?v=5"></script>
+  <script src="js/bibliotheque-vues.js?v=2"></script>
+  <script src="js/glossaire-document.js?v=6"></script>
+  <script src="js/glossaires-gestion.js?v=1"></script>
   <script src="js/module-flux.js?v=6"></script>
   <script src="js/module-illustrations.js?v=1"></script>
-  <script src="js/module-laboratoire.js?v=14"></script>
+  <script src="js/module-laboratoire.js?v=15"></script>
   <script src="js/module-chronique.js?v=2"></script>
   <script src="vendor/anticipation/anticipation-ui.js"></script>
   <script src="js/module-anticipation.js?v=5"></script>

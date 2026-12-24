@@ -7,6 +7,7 @@ import os
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import PlainTextResponse
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.config.feature_flags import charger_flags, EXTRACTEURS_PDF, EXTRACTEUR_PAR_DEFAUT
@@ -1680,6 +1681,14 @@ def telecharger_fichier(chemin: str):
     return FileResponse(chemin, filename=os.path.basename(chemin))
 
 
+@router.get("/traduction")
+def lire_traduction(chemin: str) -> PlainTextResponse:
+    """Le Markdown traduit en entier : lecture d'un document sans titres de chapitre (Bibliothèque)."""
+    chemin = valider_chemin_source(chemin, extensions=(".md",), label="Traduction")
+    with open(chemin, encoding="utf-8", errors="replace") as f:
+        return PlainTextResponse(f.read())
+
+
 # ── Signature électronique (visuelle) d'un PDF ───────────────────────────────
 
 class PlacementSignature(BaseModel):
@@ -1975,17 +1984,20 @@ class ImportGlossaireRequest(_DocumentGlossaire):
     langue_cible: str | None = None
 
 
-class ModeleGlossaireRequest(_DocumentGlossaire):
-    nom: str
-
-
 class SuggestionGlossaireRequest(_DocumentGlossaire):
     modele_ollama: str
     langue_source: str = "anglais"
     langue_cible: str = "français"
 
 
-def _source_glossaire(chemin_source: str) -> str:
+def _source_glossaire(chemin_source: str, document_seul: bool = False) -> str:
+    """Un document, ou un glossaire nommé existant (« modele:<nom> ») sauf pour ce qui lit le texte d'un document."""
+    from app.services import glossaire_document as gd
+
+    if not document_seul and chemin_source.startswith(gd.PREFIXE_MODELE):
+        if not _appeler_glossaire(gd.modele_existe, chemin_source):
+            raise HTTPException(status_code=404, detail="Ce glossaire n'existe plus.")
+        return chemin_source
     return valider_chemin_source(chemin_source, label="Document")
 
 
@@ -2024,14 +2036,15 @@ def lire_glossaire_document(chemin_source: str) -> dict:
     from app.services import glossaire_suggestion as gs
 
     donnees = gd.charger(chemin)
-    vus = gs.compter([t["source"] for t in donnees["termes"]], chemin)
+    modele = chemin.startswith(gd.PREFIXE_MODELE)     # pas de texte, ni d'héritage, ni de génération
+    vus = {} if modele else gs.compter([t["source"] for t in donnees["termes"]], chemin)
     return {
         "termes": [{**t, "vu": vus.get(t["source"])} for t in donnees["termes"]],
-        "herites": gd.herites(),
+        "herites": [] if modele else gd.herites(),
         "langue_source": donnees["langue_source"],
         "langue_cible": donnees["langue_cible"],
         "fichier": gd.chemin_glossaire(chemin),
-        "suggestion": gs.etat(chemin),
+        "suggestion": None if modele else gs.etat(chemin),
     }
 
 
@@ -2103,17 +2116,51 @@ def exporter_glossaire_document(chemin_source: str, format: Literal["json", "csv
     return Response(content=contenu.encode("utf-8"), media_type=f"{types[format]}; charset=utf-8")
 
 
-@router.post("/glossaire-document/modeles")
-def enregistrer_modele_glossaire(req: ModeleGlossaireRequest) -> dict:
-    chemin = _source_glossaire(req.chemin_source)
+class NouveauGlossaireRequest(BaseModel):
+    nom: str | None = Field(default=None, max_length=200)
+    depuis: str | None = None      # « general », « modele:<nom> » ou « document:<chemin> »
+
+
+class NomGlossaireRequest(BaseModel):
+    id: str
+    nom: str = Field(max_length=200)
+
+
+@router.get("/glossaires")
+def lister_glossaires() -> dict:
     from app.services import glossaire_document as gd
 
-    return _appeler_glossaire(gd.enregistrer_modele, chemin, req.nom)
+    return gd.lister()
+
+
+@router.post("/glossaires")
+def creer_glossaire(req: NouveauGlossaireRequest) -> dict:
+    """Nouveau glossaire, vide ou cloné."""
+    from app.services import glossaire_document as gd
+
+    if req.depuis and req.depuis.startswith("document:"):
+        _source_glossaire(req.depuis.removeprefix("document:"), document_seul=True)
+    return _appeler_glossaire(gd.creer, req.nom, req.depuis)
+
+
+@router.patch("/glossaires")
+def renommer_glossaire(req: NomGlossaireRequest) -> dict:
+    from app.services import glossaire_document as gd
+
+    return _appeler_glossaire(gd.renommer_modele, req.id, req.nom)
+
+
+@router.delete("/glossaires")
+def supprimer_glossaire(id: str) -> dict:
+    from app.services import glossaire_document as gd
+
+    _appeler_glossaire(gd.supprimer_modele, id)
+    return {"supprime": id}
 
 
 @router.get("/glossaire-document/occurrences")
 def occurrences_terme_document(chemin_source: str, terme: str) -> dict:
-    chemin = _source_glossaire(chemin_source)
+    chemin = _source_glossaire(chemin_source, document_seul=True)
     from app.services import glossaire_suggestion as gs
 
     if not terme.strip() or len(terme) > 100:
@@ -2124,7 +2171,7 @@ def occurrences_terme_document(chemin_source: str, terme: str) -> dict:
 @router.post("/glossaire-document/suggestions")
 def suggerer_glossaire_document(req: SuggestionGlossaireRequest) -> dict:
     """Lance la génération en tâche de fond ; suivre par GET /glossaire-document (champ `suggestion`)."""
-    chemin = _source_glossaire(req.chemin_source)
+    chemin = _source_glossaire(req.chemin_source, document_seul=True)
     _verifier_langues(req.langue_source, req.langue_cible)
     from app.services import glossaire_suggestion as gs
 

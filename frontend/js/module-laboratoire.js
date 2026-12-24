@@ -22,6 +22,7 @@ $("bouton-sauver-glossaire").addEventListener("click", async () => {
     });
     const data = await rep.json();
     $("glossaire-termes").value = data.termes.join("\n");
+    document.dispatchEvent(new CustomEvent("glossaire-change"));
     $("glossaire-statut").textContent = `✅ ${data.termes.length} terme(s) enregistré(s)`;
     setTimeout(() => { $("glossaire-statut").textContent = ""; }, 4000);
   } catch {

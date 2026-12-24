@@ -1,9 +1,9 @@
 /**
- * Glossaire rattaché à un document (épopée E18).
+ * Termes d'un glossaire : celui d'un document, ou un de « Mes glossaires » (épopée E18).
  *
- * Onglet « Glossaire ». On y choisit un document, ou on y arrive par l'évènement "ouvrir-glossaire"
- * {chemin, langueSource, langueCible, modele} (lot de l'Accueil) ou le bouton « 📖 Glossaire » de la Bibliothèque.
- * Le glossaire général, lui, reste géré par module-laboratoire.js. Aucune règle ici : tout est décidé par /api/glossaire-document.
+ * Le choix se fait dans glossaires-gestion.js, qui envoie "glossaire-choisi" {chemin, langueSource, langueCible,
+ * modele} pour un document, {chemin: "modele:<nom>", nom, nomme: true} pour un glossaire nommé, ou null.
+ * Le glossaire général reste géré par module-laboratoire.js. Aucune règle ici : tout est décidé par /api/glossaire-document.
  */
 (function () {
   const TYPES = { nom_propre: "Nom propre", sigle: "Sigle", terme_jeu: "Terme technique" };
@@ -19,8 +19,6 @@
   let filtre = "tous";
   let minuteur = null;
   let terOuvert = null;  // terme dont le contexte est affiché
-  let docBibliotheque = null;
-  let proposes = new Map();   // chemin → {chemin, langueSource, langueCible, modele}
 
   const statut = (t) => { $("gloss-statut").textContent = t || ""; };
   const erreur = (t) => { $("gloss-erreur").textContent = t || ""; };
@@ -47,6 +45,7 @@
       const message = await action();
       await charger();
       if (message) statut(message);
+      document.dispatchEvent(new CustomEvent("glossaire-change"));
       return true;
     } catch (e) {
       erreur(e.message);
@@ -83,49 +82,21 @@
     $("gloss-source").value = "";
     $("gloss-cible").value = "";
     $("gloss-corps").hidden = false;
+    // Un glossaire nommé n'a ni texte à lire ni héritage : ni proposition de l'IA, ni colonne « Vu ».
+    $("gloss-corps").classList.toggle("nomme", !!doc.nomme);
     majPuces();
     charger().catch((e) => erreur(e.message));
   }
 
-  // Documents proposés : la Bibliothèque (avec SES langues et son modèle), puis le lot (menus de l'Accueil).
-  async function listerDocuments() {
-    const liste = new Map();
-    try {
-      for (const d of (await apiGet("/bibliotheque")).documents) {
-        if (d.chemin_source && !liste.has(d.chemin_source)) {
-          liste.set(d.chemin_source, {
-            chemin: d.chemin_source, langueSource: d.langue_source, langueCible: d.langue_cible, modele: d.modele,
-          });
-        }
-      }
-    } catch { /* backend absent : on garde ce qu'on a */ }
-    for (const item of window.__lotItems?.() || []) {
-      if (!liste.has(item.chemin)) {
-        liste.set(item.chemin, {
-          chemin: item.chemin, langueSource: $("langue-source").value, langueCible: $("langue-cible").value,
-          modele: $("modele").value,
-        });
-      }
-    }
-    if (doc && !liste.has(doc.chemin)) liste.set(doc.chemin, doc);
-    proposes = liste;
-    const choix = $("gloss-choix");
-    choix.innerHTML = "";
-    choix.add(new Option("Choisir un document…", ""));
-    for (const chemin of liste.keys()) {
-      const option = new Option(nomFichier(chemin), chemin);
-      option.title = chemin;
-      choix.add(option);
-    }
-    choix.value = doc ? doc.chemin : "";
-    $("gloss-aucun").hidden = liste.size > 0;
+  function fermer() {
+    doc = null;
+    clearTimeout(minuteur);
+    $("gloss-corps").hidden = true;
   }
 
-  // À chaque affichage de l'onglet (et au démarrage s'il est restauré) : liste et glossaire à jour.
+  // Au retour sur l'onglet : la génération a pu avancer.
   function rafraichir() {
-    if ($("module-glossaire").hidden) return;
-    listerDocuments();
-    if (doc) charger().catch((e) => erreur(e.message));
+    if (!$("module-glossaire").hidden && doc) charger().catch((e) => erreur(e.message));
   }
 
   function majPuces() {
@@ -223,7 +194,7 @@
 
   async function importer(corps) {
     const remplacer = $("gloss-remplacer").checked;
-    if (remplacer && !window.confirm("Remplacer tous les termes de ce document par ceux-ci ?")) return false;
+    if (remplacer && !window.confirm("Remplacer tous les termes de ce glossaire par ceux-ci ?")) return false;
     $("gloss-reutiliser").open = false;
     return agir(async () => {
       const r = await envoyer("/glossaire-document/import", "POST",
@@ -236,28 +207,13 @@
 
   // ── Écouteurs ───────────────────────────────────────────────────────────────
 
-  function montrer(cible) {
-    ouvrir(cible);
-    activerModule("glossaire");   // "module-affiche" rafraîchit la liste, document choisi compris
-  }
-
-  document.addEventListener("ouvrir-glossaire", (e) => montrer(e.detail));
+  document.addEventListener("glossaire-choisi", (e) => {
+    if (!e.detail) return fermer();
+    if (doc?.chemin === e.detail.chemin) return rafraichir();
+    ouvrir(e.detail);
+  });
   document.addEventListener("module-affiche", (e) => {
     if (e.detail === "glossaire") rafraichir(); else clearTimeout(minuteur);
-  });
-  document.addEventListener("flags-charges", rafraichir);
-  document.addEventListener("doc-actif", (e) => { docBibliotheque = e.detail; });
-  $("doc-glossaire").addEventListener("click", () => {
-    const d = docBibliotheque;
-    // Les options suivent le DOCUMENT (langues et modèle de sa traduction), jamais les menus.
-    if (d) montrer({ chemin: d.chemin_source, langueSource: d.langue_source, langueCible: d.langue_cible, modele: d.modele });
-  });
-  $("gloss-choix").addEventListener("change", () => {
-    const choisi = proposes.get($("gloss-choix").value);
-    if (choisi) return ouvrir(choisi);
-    doc = null;
-    clearTimeout(minuteur);
-    $("gloss-corps").hidden = true;
   });
 
   $("gloss-ajout").addEventListener("submit", async (e) => {
@@ -349,7 +305,7 @@
     zone.innerHTML = "";
     try {
       const { sources } = await apiGet(`/glossaire-document/reutilisables?${requete({ chemin_source: doc.chemin })}`);
-      const genres = { general: "appliqué à tous les documents", modele: "modèle", document: "autre document" };
+      const genres = { general: "appliqué à tous les documents", modele: "mes glossaires", document: "autre document" };
       for (const s of sources) {
         const b = document.createElement("button");
         b.type = "button";
@@ -384,20 +340,10 @@
     const url = URL.createObjectURL(await rep.blob());
     const lien = document.createElement("a");
     lien.href = url;
-    lien.download = `${nomFichier(doc.chemin).replace(/\.[^.]+$/, "")}.glossaire.${format}`;
+    lien.download = `${doc.nom || nomFichier(doc.chemin).replace(/\.[^.]+$/, "")}.glossaire.${format}`;
     lien.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     $("gloss-exporter").open = false;
     return `Exporté : ${lien.download} (termes acceptés seulement)`;
   })));
-
-  $("gloss-modele").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const ok = await agir(async () => {
-      const r = await envoyer("/glossaire-document/modeles", "POST",
-        { chemin_source: doc.chemin, nom: $("gloss-modele-nom").value });
-      return `Modèle « ${r.nom} » enregistré (${r.nb_termes} termes)`;
-    });
-    if (ok) { $("gloss-modele-nom").value = ""; $("gloss-exporter").open = false; }
-  });
 })();

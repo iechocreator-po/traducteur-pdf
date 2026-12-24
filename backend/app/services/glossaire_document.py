@@ -30,6 +30,10 @@ LONGUEUR_MAX = 100
 TERMES_MAX = 2000
 DOSSIER_MODELES = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "glossaires_modeles"))
 
+# Un glossaire nommé (« Mes glossaires ») se désigne par cet identifiant partout où un document donne son chemin :
+# mêmes fonctions de saisie, d'import et d'export. Le partage entre utilisateurs est à venir.
+PREFIXE_MODELE = "modele:"
+
 # Un seul verrou : les modifications sont rares et minuscules (lecture, changement, écriture).
 _lock = threading.RLock()
 
@@ -47,7 +51,10 @@ class TermeInconnu(KeyError):
 
 
 def chemin_glossaire(chemin_source: str) -> str:
-    """`<base>.glossaire.json` ; un `_converti_xx.md` partage le glossaire de son PDF."""
+    """`<base>.glossaire.json` ; un `_converti_xx.md` partage le glossaire de son PDF. « modele:<nom> » désigne un
+    glossaire nommé."""
+    if chemin_source.startswith(PREFIXE_MODELE):
+        return _chemin_modele(chemin_source[len(PREFIXE_MODELE):])
     from app.services.translation_runner import _base_depuis_source
 
     return _base_depuis_source(chemin_source) + SUFFIXE
@@ -393,15 +400,6 @@ def _nom_modele(nom: str) -> str:
     return propre
 
 
-def enregistrer_modele(chemin_source: str, nom: str) -> dict:
-    nom = _nom_modele(nom)
-    donnees = json.loads(exporter(chemin_source, "json"))
-    if not donnees["termes"]:
-        raise TermeInvalide("Aucun terme accepté à enregistrer.")
-    ecrire_json_atomique(os.path.join(DOSSIER_MODELES, f"{nom}.json"), donnees)
-    return {"nom": nom, "nb_termes": len(donnees["termes"])}
-
-
 def reutilisables(chemin_source: str) -> list[dict]:
     """Ce qu'on peut reprendre : glossaire général, modèles enregistrés, autres documents de la Bibliothèque."""
     from app.services import bibliotheque
@@ -418,6 +416,7 @@ def reutilisables(chemin_source: str) -> list[dict]:
                     sources.append({"id": f"modele:{fichier[:-5]}", "nom": fichier[:-5], "genre": "modele",
                                     "nb_termes": len(donnees["termes"])})
     vus = {chemin_glossaire(chemin_source)}
+    sources = [s for s in sources if s["id"] != chemin_source]     # un glossaire nommé ne se reprend pas lui-même
     for doc in bibliotheque.lister_documents():
         autre = doc.get("chemin_source")
         if not autre or chemin_glossaire(autre) in vus:
@@ -442,3 +441,105 @@ def entrees_de(identifiant: str, chemin_source: str) -> list[dict]:
     else:
         termes = charger(reste)["termes"]
     return [copy.copy(t) for t in termes if t["statut"] == "accepte"]
+
+
+# ── Glossaires nommés (« Mes glossaires ») ───────────────────────────────────
+
+def _chemin_modele(nom: str) -> str:
+    if _nom_modele(nom) != nom:      # rien qui sorte du dossier des glossaires
+        raise TermeInvalide(f"Nom de glossaire inacceptable : {nom}")
+    return os.path.join(DOSSIER_MODELES, f"{nom}.json")
+
+
+def modele_existe(identifiant: str) -> bool:
+    return os.path.isfile(chemin_glossaire(identifiant))
+
+
+def _resume(chemin_source: str) -> dict:
+    termes = charger(chemin_source)["termes"]
+    attente = sum(1 for t in termes if t["statut"] == "a_valider")
+    return {"nb_termes": len(termes) - attente, "a_valider": attente}
+
+
+def lister() -> dict:
+    """Le rail de l'onglet Glossaire : général, glossaires nommés, et compte par document de la Bibliothèque."""
+    from app.services import bibliotheque
+
+    fichiers = os.listdir(DOSSIER_MODELES) if os.path.isdir(DOSSIER_MODELES) else []
+    noms = sorted((f[:-5] for f in fichiers if f.endswith(".json") and _nom_modele(f[:-5]) == f[:-5]), key=str.casefold)
+    modeles = [{"id": PREFIXE_MODELE + n, "nom": n, **_resume(PREFIXE_MODELE + n)} for n in noms]
+    documents = {d["chemin_source"]: _resume(d["chemin_source"])
+                 for d in bibliotheque.lister_documents() if d.get("chemin_source")}
+    return {"nb_general": len(glossaire.charger_termes()), "modeles": modeles, "documents": documents}
+
+
+def _nom_libre(nom: str) -> str:
+    """« Jeu (copie) », puis « Jeu (copie 2) »…, dans la limite de longueur d'un nom."""
+    n = 1
+    while True:
+        suffixe = " (copie)" if n == 1 else f" (copie {n})"
+        candidat = _nom_modele(nom[:60 - len(suffixe)] + suffixe)
+        if not modele_existe(PREFIXE_MODELE + candidat):
+            return candidat
+        n += 1
+
+
+def creer(nom: str | None, depuis: str | None = None) -> dict:
+    """
+    Nouveau glossaire nommé, vide ou copié de `depuis` (« general », « modele:<nom> » ou « document:<chemin> », déjà
+    validé par l'appelant). La copie reprend les termes acceptés. Sans nom, une copie prend « <origine> (copie) ».
+    """
+    genre, _, reste = (depuis or "").partition(":")
+    termes: list[dict] = []
+    langues = (None, None)
+    origine = ""
+    if genre == "general":
+        termes, origine = herites(), "Général"
+    elif genre in ("modele", "document"):
+        source = depuis if genre == "modele" else reste
+        if genre == "modele" and not modele_existe(source):
+            raise TermeInconnu(source)
+        donnees = charger(source)
+        termes = [t for t in donnees["termes"] if t["statut"] == "accepte"]
+        langues = (donnees["langue_source"], donnees["langue_cible"])
+        origine = reste if genre == "modele" else os.path.splitext(os.path.basename(reste))[0]
+    elif depuis:
+        raise TermeInvalide("Source de glossaire inconnue.")
+    with _lock:
+        if nom and nom.strip():
+            nom = _nom_modele(nom)
+            if modele_existe(PREFIXE_MODELE + nom):
+                raise TermeEnDouble(f"Un glossaire « {nom} » existe déjà.")
+        elif origine:
+            nom = _nom_libre(origine)
+        else:
+            raise TermeInvalide("Donnez un nom au glossaire.")
+        donnees = {**_vide(), "langue_source": langues[0], "langue_cible": langues[1],
+                   "termes": [normaliser_terme(t) for t in termes]}
+        _enregistrer(PREFIXE_MODELE + nom, donnees)
+    return {"id": PREFIXE_MODELE + nom, "nom": nom, "nb_termes": len(termes)}
+
+
+def supprimer_modele(identifiant: str) -> None:
+    with _lock:
+        if not modele_existe(identifiant):
+            raise TermeInconnu(identifiant)
+        chemin = chemin_glossaire(identifiant)
+        os.remove(chemin)
+        store.supprimer_glossaire_document(chemin)     # sinon le double du store le ferait revivre
+
+
+def renommer_modele(identifiant: str, nom: str) -> dict:
+    nom = _nom_modele(nom)
+    neuf = PREFIXE_MODELE + nom
+    with _lock:
+        if not modele_existe(identifiant):
+            raise TermeInconnu(identifiant)
+        if neuf != identifiant:
+            # samefile : changer seulement la casse, sur un disque qui l'ignore, n'est pas un doublon.
+            if modele_existe(neuf) and not os.path.samefile(chemin_glossaire(neuf), chemin_glossaire(identifiant)):
+                raise TermeEnDouble(f"Un glossaire « {nom} » existe déjà.")
+            donnees = charger(identifiant)
+            supprimer_modele(identifiant)
+            _enregistrer(neuf, donnees)
+    return {"id": neuf, "nom": nom}
