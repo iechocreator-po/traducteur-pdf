@@ -1459,7 +1459,11 @@ details.reglages-lot > summary .aide { margin: 0; }
 .gloss-corps.nomme .gloss-vu, .gloss-corps.nomme td:nth-child(5),
 .gloss-corps:not(.nomme) .gloss-nomme { display: none; }
 .gloss-corps .gloss-doc, .gloss-corps .gloss-nomme { font-size: 12px; }
-#gl-general textarea { font-family: var(--font-mono); font-size: 13px; min-height: 260px; }
+/* Le général ne garde ni type ni origine : colonnes et filtre « Mes termes » sans objet. */
+.gloss-corps.general .gloss-table :is(th, td):is(:nth-child(3), :nth-child(4)), .gloss-corps.general .gloss-puces [data-gloss-filtre="moi"],
+.gloss-corps.general .gloss-puces [data-gloss-filtre="avalider"], .gloss-corps.general .gloss-nomme,
+.gloss-corps:not(.general) .gloss-note-general { display: none; }
+.gloss-actions .ic { width: 18px; height: 18px; }
 
 .gl-dialogue { width: min(520px, 94vw); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
 .gl-dialogue::backdrop { background: rgb(0 0 0 / 45%); }
@@ -1555,3 +1559,5 @@ button.ep-inserer { flex: none; width: 1.8rem; margin: 0; padding: 0; border: 2p
 .durees button.duree-choix { border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); padding: 4px 12px; margin: 0; font: inherit; cursor: pointer; }
 .durees button.duree-choix[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
 .durees button.duree-choix:disabled { cursor: default; }
+.gloss-coller > summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; }
+.gloss-coller > summary::-webkit-details-marker { display: none; }

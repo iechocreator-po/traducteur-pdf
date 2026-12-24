@@ -3,7 +3,7 @@
  *
  * Le choix se fait dans glossaires-gestion.js, qui envoie "glossaire-choisi" {chemin, langueSource, langueCible,
  * modele} pour un document, {chemin: "modele:<nom>", nom, nomme: true} pour un glossaire nommé, ou null.
- * Le glossaire général reste géré par module-laboratoire.js. Aucune règle ici : tout est décidé par /api/glossaire-document.
+ * Le général s'édite ici aussi ({chemin: "general", general: true}). Aucune règle ici : tout est décidé par /api/glossaire-document.
  */
 (function () {
   const TYPES = { nom_propre: "Nom propre", sigle: "Sigle", terme_jeu: "Terme technique" };
@@ -84,6 +84,7 @@
     $("gloss-corps").hidden = false;
     // Un glossaire nommé n'a ni texte à lire ni héritage : ni proposition de l'IA, ni colonne « Vu ».
     $("gloss-corps").classList.toggle("nomme", !!doc.nomme);
+    $("gloss-corps").classList.toggle("general", !!doc.general);
     majPuces();
     charger().catch((e) => erreur(e.message));
   }

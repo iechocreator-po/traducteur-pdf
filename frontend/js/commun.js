@@ -272,7 +272,7 @@ async function verifierStatut() {
 async function reconnecter() {
   const { backendEnLigne } = await verifierStatut();
   if (backendEnLigne) {
-    await Promise.all([chargerModeles(), chargerExtracteurs(), chargerGlossaire(), chargerMoteursTts(), chargerVoixClonees(), chargerFlags()]);
+    await Promise.all([chargerModeles(), chargerExtracteurs(), chargerMoteursTts(), chargerVoixClonees(), chargerFlags()]);
     document.dispatchEvent(new CustomEvent("backend-connecte"));
   }
 }
@@ -374,7 +374,7 @@ async function chargerFlags() {
 }
 
 // ── Init ─────────────────────────────────────────────────────────────────────
-// chargerGlossaire / chargerMoteursTts / chargerVoixClonees sont définis dans
+// chargerMoteursTts / chargerVoixClonees sont définis dans
 // module-laboratoire.js
 // (chargés avant l'appel différé ci-dessous).
 
@@ -511,8 +511,8 @@ async function suivreCalque(cheminSortie, surProgres) {
 }
 
 /** Fil d'étapes horizontal (Accueil et Parcours). `pas` : [[cle, libellé, "fait" | "cours" | "saute" | ""]]. */
-function dessinerFil(conteneur, pas) {
-  conteneur.replaceChildren(...pas.map(([, libelle, etat], i) => {
+function dessinerFil(conteneur, pas, { accessibles = [], surClic } = {}) {
+  conteneur.replaceChildren(...pas.map(([cle, libelle, etat], i) => {
     const d = document.createElement("div");
     d.className = `parcours-pas ${etat}`;
     const pt = document.createElement("div");
@@ -522,6 +522,14 @@ function dessinerFil(conteneur, pas) {
     lb.className = "lb";
     lb.textContent = libelle;
     d.append(pt, lb);
+    if (surClic && accessibles.includes(cle)) {     // étape déjà atteinte : on peut y revenir
+      d.classList.add("cliquable");
+      d.setAttribute("role", "button");
+      d.tabIndex = 0;
+      d.title = `Aller à « ${libelle} »`;
+      d.addEventListener("click", () => surClic(cle));
+      d.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); surClic(cle); } });
+    }
     return d;
   }));
 }

@@ -2,34 +2,6 @@
 // Glossaire, TTS (moteur/voix/extrait), outils document, launcher backend,
 // et teasers des fonctionnalités futures avec capture d'intérêt.
 
-// ── Glossaire ────────────────────────────────────────────────────────────────
-// (fonction globale : appelée par reconnecter() dans commun.js)
-
-async function chargerGlossaire() {
-  try {
-    const data = await apiGet("/glossaire");
-    $("glossaire-termes").value = data.termes.join("\n");
-  } catch { /* rechargé à la reconnexion */ }
-}
-
-$("bouton-sauver-glossaire").addEventListener("click", async () => {
-  const termes = $("glossaire-termes").value.split("\n").map(t => t.trim()).filter(Boolean);
-  try {
-    const rep = await fetch(`${API_BASE}/glossaire`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ termes }),
-    });
-    const data = await rep.json();
-    $("glossaire-termes").value = data.termes.join("\n");
-    document.dispatchEvent(new CustomEvent("glossaire-change"));
-    $("glossaire-statut").textContent = `✅ ${data.termes.length} terme(s) enregistré(s)`;
-    setTimeout(() => { $("glossaire-statut").textContent = ""; }, 4000);
-  } catch {
-    $("glossaire-statut").textContent = "❌ Sauvegarde impossible (backend hors ligne ?)";
-  }
-});
-
 // ── TTS : moteurs, voix, extrait ─────────────────────────────────────────────
 // (fonction globale : appelée par reconnecter() dans commun.js ; les selects
 //  moteur/voix sont aussi utilisés par la barre audio de la Bibliothèque)

@@ -7,6 +7,14 @@
 .flux-traitement[hidden] { display: none; }
 .flux-traitement > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .flux-traitement .barre-conteneur { margin-top: 6px; }
+.flux-volet > summary { display: flex; align-items: center; gap: 2px; list-style: none; }
+.flux-volet > summary::-webkit-details-marker { display: none; }
+.flux-volet > summary::after { content: "▸"; margin-left: 4px; }
+.flux-volet[open] > summary::after { content: "▾"; }
+.flux-retour { margin: 0 0 12px; }
+.flux-retour[hidden] { display: none; }
+.parcours-pas.cliquable { cursor: pointer; }
+.parcours-pas.cliquable:hover .lb, .parcours-pas.cliquable:focus-visible .lb { text-decoration: underline; color: var(--accent); }
 .flux-depot { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; }
 .flux-depot.is-survol { border-color: var(--accent); background: var(--accent-bg); }
 .flux-faits { margin: 0 0 4px; padding-left: 18px; }

@@ -33,6 +33,9 @@ DOSSIER_MODELES = os.path.normpath(os.path.join(os.path.dirname(__file__), "..",
 # Un glossaire nommé (« Mes glossaires ») se désigne par cet identifiant partout où un document donne son chemin :
 # mêmes fonctions de saisie, d'import et d'export. Le partage entre utilisateurs est à venir.
 PREFIXE_MODELE = "modele:"
+# Le glossaire général se désigne ainsi et s'édite avec les mêmes fonctions. Il reste stocké en liste de chaînes
+# (services/glossaire.py) : pas de type, d'origine ni de statut, tout ce qui y est s'applique.
+GENERAL = "general"
 
 # Un seul verrou : les modifications sont rares et minuscules (lecture, changement, écriture).
 _lock = threading.RLock()
@@ -128,6 +131,10 @@ def _assainir(donnees) -> dict:
 
 
 def charger(chemin_source: str) -> dict:
+    if chemin_source == GENERAL:
+        # Sans passer par _assainir : une entrée ancienne hors limites serait perdue à l'enregistrement suivant.
+        return {**_vide(), "termes": [{**t, "type": type_devine(t["source"]), "origine": "moi", "statut": "accepte"}
+                                      for t in herites()]}
     chemin = chemin_glossaire(chemin_source)
     with _lock:
         donnees = lire_json_tolerant(chemin, defaut=None)
@@ -141,6 +148,9 @@ def charger(chemin_source: str) -> dict:
 
 
 def _enregistrer(chemin_source: str, donnees: dict) -> None:
+    if chemin_source == GENERAL:
+        glossaire.sauvegarder_termes([_en_chaine(t) for t in donnees["termes"]])
+        return
     chemin = chemin_glossaire(chemin_source)
     ecrire_json_atomique(chemin, donnees)
     try:

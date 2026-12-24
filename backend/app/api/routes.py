@@ -2059,9 +2059,12 @@ class SuggestionGlossaireRequest(_DocumentGlossaire):
 
 
 def _source_glossaire(chemin_source: str, document_seul: bool = False) -> str:
-    """Un document, ou un glossaire nommé existant (« modele:<nom> ») sauf pour ce qui lit le texte d'un document."""
+    """Un document, le glossaire général (« general ») ou un glossaire nommé existant (« modele:<nom> »), sauf pour
+    ce qui lit le texte d'un document."""
     from app.services import glossaire_document as gd
 
+    if not document_seul and chemin_source == gd.GENERAL:
+        return chemin_source
     if not document_seul and chemin_source.startswith(gd.PREFIXE_MODELE):
         if not _appeler_glossaire(gd.modele_existe, chemin_source):
             raise HTTPException(status_code=404, detail="Ce glossaire n'existe plus.")
@@ -2104,7 +2107,8 @@ def lire_glossaire_document(chemin_source: str) -> dict:
     from app.services import glossaire_suggestion as gs
 
     donnees = gd.charger(chemin)
-    modele = chemin.startswith(gd.PREFIXE_MODELE)     # pas de texte, ni d'héritage, ni de génération
+    # Ni le général ni un glossaire nommé n'ont de texte, d'héritage ou de génération.
+    modele = chemin == gd.GENERAL or chemin.startswith(gd.PREFIXE_MODELE)
     vus = {} if modele else gs.compter([t["source"] for t in donnees["termes"]], chemin)
     return {
         "termes": [{**t, "vu": vus.get(t["source"])} for t in donnees["termes"]],

@@ -8,7 +8,8 @@
 (function () {
   const esc = (s) => echapperHtml(s);
   const vide = () => ({ chemin: null, origine: null, nom: "", analyse: null, chapitres: null, coches: null,
-    jobId: null, sortie: null, doc: null, pages: 0, scan: false, durees: null });
+    jobId: null, sortie: null, doc: null, pages: 0, scan: false, durees: null,
+    courante: "importer", atteint: "importer" });
   let etat = vide();
   let jeton = 0;          // change à chaque nouveau document : les réponses en retard sont ignorées
   let minuteur = null;
@@ -25,8 +26,47 @@
   function fil(courante) {
     const pas = [["importer", "Importer"], ...(etat.scan ? [["scan", "Scan colonnes"]] : []),
       ["verifier", "Vérifier"], ["traduire", "Traduire"], ["utiliser", "Utiliser"]];
-    const i = pas.findIndex(([cle]) => cle === courante);
-    dessinerFil($("fx-fil"), pas.map((p, j) => [...p, j < i ? "fait" : j === i ? "cours" : ""]));
+    const rang = (cle) => pas.findIndex(([c]) => c === cle);
+    const i = rang(courante);
+    etat.courante = courante;
+    if (i >= rang(etat.atteint)) etat.atteint = courante;
+    // La lecture du scan ne se rejoue que si l'on a encore le PDF (pas depuis « Mes documents »).
+    const accessibles = pas.slice(0, rang(etat.atteint) + 1).map(([cle]) => cle)
+      .filter((cle) => cle !== courante && (cle !== "scan" || !estMarkdown(etat.origine || "")));
+    dessinerFil($("fx-fil"), pas.map((p, j) => [...p, j < i ? "fait" : j === i ? "cours" : ""]),
+      { accessibles, surClic: allerA });
+    const avant = pas.slice(0, i).map(([cle]) => cle).filter((cle) => accessibles.includes(cle)).pop();
+    $("fx-retour").hidden = !avant;
+    $("fx-retour").onclick = () => allerA(avant);
+  }
+
+  // Revenir (ou retourner) à une étape déjà atteinte : on n'efface rien et on ne relance rien tout seul.
+  function allerA(cle) {
+    if (cle === "importer") { aller(1); fil(cle); return; }
+    if (cle === "scan") {
+      aller(2);
+      $("fx-texte").hidden = true;
+      $("fx-scan").hidden = false;
+      $("fx-ocr-lancer").disabled = false;
+      fil(cle);
+    } else if (cle === "verifier") {
+      if (!$("fx-faits").childElementCount) { verifier(etat.chemin); return; }   // document repris : pas encore lu ici
+      aller(2);
+      $("fx-scan").hidden = true;
+      $("fx-texte").hidden = false;
+      fil(cle);
+    } else if (cle === "traduire") {
+      aller(3);
+      // En cours ou en pause, l'écran reste tel quel. Terminé : on peut relancer avec d'autres réglages.
+      if (etat.doc?.statut === "termine") { $("fx-traduire").hidden = false; $("fx-traduire").disabled = false; }
+      fil(cle);
+      chargerGlossaire();
+    } else if (etat.doc?.statut === "termine") {
+      versUtiliser(etat.doc);
+    } else {
+      aller(3);
+      fil("traduire");
+    }
   }
 
   // Bandeau « traitement en cours » : l'icône animée dit ce que toledo fait ; `part` (0 à 1) seulement si mesurée.
@@ -195,7 +235,7 @@
       dire("fx-ocr-etat", "La lecture des scans est désactivée sur cette installation.", true);
       return;
     }
-    const d = await apiGet(`/labo/scan-colonnes/info?chemin_pdf=${encodeURIComponent(etat.chemin)}`, API_TIMEOUT_LONG_MS);
+    const d = await apiGet(`/labo/scan-colonnes/info?chemin_pdf=${encodeURIComponent(etat.origine)}`, API_TIMEOUT_LONG_MS);
     if (moi !== jeton) return;
     if (!d.tesseract) { dire("fx-ocr-etat", "Tesseract n'est pas installé : brew install tesseract.", true); return; }
     const noms = { eng: "Anglais", fra: "Français", spa: "Espagnol", deu: "Allemand", ita: "Italien", por: "Portugais" };
@@ -211,7 +251,7 @@
     $("fx-ocr-lancer").disabled = true;
     traitement("miseenpage", "actif", "Lecture du scan", "En attente dans la file…");
     try {
-      await apiPost("/labo/scan-colonnes", { chemin_pdf: etat.chemin, langue_ocr: $("fx-ocr-langue").value || "eng",
+      await apiPost("/labo/scan-colonnes", { chemin_pdf: etat.origine, langue_ocr: $("fx-ocr-langue").value || "eng",
         double_page: $("fx-ocr-double").value, page_debut: 1, page_fin: etat.pages }, API_TIMEOUT_LONG_MS);
       suivreOcr(moi);
     } catch (e) {
@@ -224,7 +264,7 @@
   async function suivreOcr(moi) {
     if (moi !== jeton) return;
     let s = null;
-    try { s = await apiGet(`/labo/scan-colonnes/statut?chemin_pdf=${encodeURIComponent(etat.chemin)}`); } catch { /* réessai */ }
+    try { s = await apiGet(`/labo/scan-colonnes/statut?chemin_pdf=${encodeURIComponent(etat.origine)}`); } catch { /* réessai */ }
     if (moi !== jeton) return;
     if (!s || ["en_attente", "en_cours"].includes(s.statut)) {
       $("fx-ocr-barre").hidden = false;

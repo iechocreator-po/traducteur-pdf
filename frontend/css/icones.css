@@ -77,4 +77,23 @@
 :is(button:hover, button:focus-visible) .ic .onde { animation: ic-pulser 1s ease-in-out infinite; }
 :is(button:hover, button:focus-visible) .ic .t2.onde { animation-delay: .15s; }
 
+/* Volets repliables (Parcours) : animation au survol, au clavier ; l'état ouvert reste marqué. */
+.ic .case { stroke: var(--accent); stroke-dasharray: 20; }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .trait { animation: ic-ecrire-trait .7s ease both; }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .case { animation: ic-tracer .5s ease both; }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .t2 { animation-delay: .12s; }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .t3 { animation-delay: .24s; }
+.ic svg .curseur { fill: var(--surface); stroke: var(--accent); transition: transform .4s cubic-bezier(.3,1.6,.5,1); }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .c1 { transform: translateX(20px); }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .c2 { transform: translateX(-22px); }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .c3 { transform: translateX(16px); }
+
+/* Barre du glossaire : coller, proposer, réutiliser, exporter. */
+.ic .etincelle, .ic .copie { transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+.ic[data-ic="proposer"] .etincelle { transform-origin: 27px 32px; }
+.ic[data-ic="proposer"] .t2 { transform-origin: 49px 49px; }
+:is(button:hover, button:focus-visible) .ic[data-ic="proposer"] .etincelle { transform: rotate(90deg) scale(1.1); }
+:is(summary:hover, summary:focus-visible, [open] > summary) .ic .copie { transform: translate(-7px, 7px); }
+:is(summary:hover, summary:focus-visible) .ic .fleche { animation: ic-descendre .8s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) { .ic svg * { animation: none !important; transition: none !important; } }

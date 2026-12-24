@@ -4,7 +4,7 @@
  * Le partage entre utilisateurs est à venir.
  *
  * Ce fichier ne fait que choisir et gérer ; les termes sont édités par glossaire-document.js (évènement
- * "glossaire-choisi") et le général par module-laboratoire.js. Aucune règle ici : /api/glossaires décide.
+ * "glossaire-choisi"), le général compris. Aucune règle ici : /api/glossaires décide.
  */
 (function () {
   const GENERAL = "general";
@@ -51,6 +51,7 @@
       erreur("Serveur local injoignable : la liste des glossaires n'a pas pu être lue.");
     }
     rendre();
+    if (choisi === GENERAL) document.dispatchEvent(new CustomEvent("glossaire-choisi", { detail: cible() }));
   }
 
   // ── Rendu ───────────────────────────────────────────────────────────────────
@@ -103,20 +104,18 @@
     rendreRail();
     const general = choisi === GENERAL;
     const nomme = modele(choisi);
-    $("gl-general").hidden = !general;
-    $("gloss-carte").hidden = general;
-    if (general) return;
-    $("gloss-titre").textContent = nomme ? nomme.nom : nomFichier(choisi);
-    $("gloss-titre").title = nomme ? "" : choisi;
-    $("gl-genre").textContent = nomme ? "Mon glossaire" : "Glossaire d'un document";
+    $("gloss-carte").hidden = false;
+    $("gloss-titre").textContent = general ? "Glossaire général" : nomme ? nomme.nom : nomFichier(choisi);
+    $("gloss-titre").title = general || nomme ? "" : choisi;
+    $("gl-genre").textContent = general ? "Toutes les traductions" : nomme ? "Mon glossaire" : "Glossaire d'un document";
     $("gl-renommer").hidden = !nomme;
     $("gl-supprimer").hidden = !nomme;
     $("gl-dupliquer").textContent = nomme ? "Dupliquer" : "Copier dans mes glossaires";
   }
 
-  // Ce que l'éditeur de termes doit ouvrir ; null pour le général.
+  // Ce que l'éditeur de termes doit ouvrir.
   function cible() {
-    if (choisi === GENERAL) return null;
+    if (choisi === GENERAL) return { chemin: GENERAL, nom: "Glossaire général", nomme: true, general: true };
     const nomme = modele(choisi);
     if (nomme) return { chemin: nomme.id, nom: nomme.nom, nomme: true };
     return documents.get(choisi) || null;
@@ -253,7 +252,6 @@
   });
   $("gl-renommer").addEventListener("click", renommer);
   $("gl-dupliquer").addEventListener("click", copier);
-  $("gl-general-dupliquer").addEventListener("click", copier);
   $("gl-supprimer").addEventListener("click", supprimer);
   $("gl-dlg-form").addEventListener("submit", creer);
   $("gl-dlg-annuler").addEventListener("click", () => $("gl-dialogue").close());

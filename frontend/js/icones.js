@@ -24,6 +24,13 @@ const ICONES = {
   pdf: `<path d="M16 6h22l12 12v40H16z"/><path d="M38 6v12h12"/><g class="fleche ac"><path d="M33 26v20M25 39l8 8 8-8"/></g>`,
   html: `<path class="chevron-g" d="M22 18L8 32l14 14"/><path class="chevron-d" d="M42 18l14 14-14 14"/><path class="ac" d="M37 12L27 52"/>`,
   audio: `<path d="M10 24h10l13-11v38L20 40H10z"/><path class="onde ac" d="M41 25c4 4 4 10 0 14"/><path class="onde t2 ac" d="M48 18c8 8 8 20 0 28"/>`,
+  chapitres: `<path class="trait" d="M28 18h26"/><path class="trait t2" d="M28 32h26"/><path class="trait t3" d="M28 46h26"/>
+    <g class="ac"><path class="case" d="M9 18l4 4 8-9"/><path class="case t2" d="M9 32l4 4 8-9"/><path class="case t3" d="M9 46l4 4 8-9"/></g>`,
+  reglages: `<path d="M9 18h46M9 32h46M9 46h46"/><circle class="curseur c1" cx="22" cy="18" r="6"/><circle class="curseur c2" cx="43" cy="32" r="6"/><circle class="curseur c3" cx="28" cy="46" r="6"/>`,
+  coller: `<path d="M22 12h-9v45h38V12h-9"/><rect x="22" y="7" width="20" height="11" rx="3"/>
+    <path class="trait ac" d="M22 30h20"/><path class="trait t2 ac" d="M22 39h20"/><path class="trait t3 ac" d="M22 48h12"/>`,
+  proposer: `<path class="etincelle ac" d="M27 12l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/><path class="etincelle t2" d="M49 40l2.500 7 7 2.500-7 2.500-2.500 7-2.500-7-7-2.500 7-2.500z"/>`,
+  reutiliser: `<rect x="9" y="19" width="31" height="37" rx="4"/><rect class="copie ac" x="24" y="8" width="31" height="37" rx="4"/>`,
   signer: `<path d="M8 54h48"/><g class="plume"><path d="M16 46l4-14 24-24 10 10-24 24z"/></g><path class="paraphe ac" d="M10 48c8-8 10 4 18-2s10 2 18-3"/>`,
 };
 
