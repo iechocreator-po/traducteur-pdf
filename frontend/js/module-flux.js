@@ -329,7 +329,8 @@
       if (moi !== jeton) return;
       const attente = g.termes.filter((t) => t.statut === "a_valider").length;
       $("fx-gloss-icone").dataset.etat = etatGlossaire(g.termes.length - attente, attente);
-      $("fx-gloss-resume").textContent = `${g.termes.length - attente} terme(s) propre(s)`
+      $("fx-gloss-resume").textContent = libelleGlossairesRepris(etat.chemin, g.termes.length - attente)
+        + `${g.termes.length - attente} terme(s) propre(s)`
         + (attente ? `, ${attente} à valider` : "") + ` · ${g.herites.length} du général`;
       const sources = r.sources.filter((s) => s.genre !== "general");
       // Toujours les deux : réutiliser un glossaire existant, ou créer celui du document (dans l'onglet Glossaire).
@@ -418,7 +419,8 @@
     $("fx-pause").hidden = !actif;
     $("fx-reprendre").hidden = actif || doc.statut === "termine";
     dire("fx-trad-etat", doc.statut === "en_attente" ? "En attente dans la file…"
-      : `${doc.statut.replace("_", " ")} · ${doc.sections_completees}/${doc.total_sections || "—"} morceaux`,
+      : [`${doc.statut.replace("_", " ")} · ${doc.sections_completees}/${doc.total_sections || "—"} morceaux`,
+        texteMinutage(doc)].filter(Boolean).join("   ·   "),
       doc.statut === "erreur");
     if (actif) {
       traitement("glossaire", doc.statut === "en_cours" ? "propose" : "repos", "Traduction", $("fx-trad-etat").textContent,
@@ -594,11 +596,14 @@
   });
   $("fx-gloss-choix").addEventListener("change", async () => {
     try {
+      const nom = $("fx-gloss-choix").selectedOptions[0]?.dataset.nom;
       const depuis = await sourceGlossaireChoisie($("fx-gloss-choix"));
       if (!depuis) return;
       const r = await apiPost("/glossaire-document/import", { chemin_source: etat.chemin, mode: "ajouter", depuis,
         langue_source: $("fx-langue-source").value, langue_cible: $("fx-langue-cible").value });
-      dire("fx-gloss-etat", `${r.ajoutes} terme(s) repris`);
+      noterGlossaireRepris(etat.chemin, nom);
+      dire("fx-gloss-etat", `« ${nom} » : ${r.ajoutes} terme(s) repris`
+        + (["en_cours", "en_pause"].includes(etat.doc?.statut) ? ", appliqués aux morceaux restants" : ""));
     } catch (e) {
       dire("fx-gloss-etat", e.message, true);
     }

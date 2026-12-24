@@ -15,6 +15,61 @@ function formaterDuree(secondes) {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// ── Temps écoulé et restant d'une traduction (Accueil et Parcours) ──────────
+function formaterHorloge(secondes) {
+  if (!Number.isFinite(secondes) || secondes < 0) return null;
+  const s = Math.round(secondes);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+    : `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function ecouleSecondes(doc) {
+  const enMarche = doc.statut === "en_cours" || doc.statut === "en_attente";
+  // Job vivant : on compte depuis `temps_debut` (même machine, donc horloges
+  // identiques). Job arrêté : la valeur figée par le moteur fait foi.
+  if (enMarche && doc.temps_debut) return Date.now() / 1000 - doc.temps_debut;
+  return doc.temps_ecoule_secondes || 0;
+}
+
+function texteMinutage(doc) {
+  const ecoule = ecouleSecondes(doc);
+  const parts = [];
+  const dureeEcoulee = formaterHorloge(ecoule);
+  if (dureeEcoulee && ecoule >= 1) parts.push(`⏱ ${dureeEcoulee} écoulées`);
+
+  const enMarche = doc.statut === "en_cours" || doc.statut === "en_attente";
+  if (enMarche) {
+    const total = doc.total_sections || 0;
+    const faites = doc.sections_completees || 0;
+    // ETA recalculé EN DIRECT sur le rythme observé, plutôt que l'estimation
+    // d'avant lancement : celle-ci vieillit mal (elle ignore la charge réelle
+    // de la machine et le cache chaud d'une reprise).
+    let restant = null;
+    if (faites > 0 && total > faites && ecoule > 0) {
+      restant = (ecoule / faites) * (total - faites);
+    } else if (doc.estimation_temps_total_secondes) {
+      restant = doc.estimation_temps_total_secondes - ecoule;
+    }
+    const dureeRestante = formaterHorloge(restant);
+    if (dureeRestante) parts.push(`reste ≈ ${dureeRestante}`);
+  }
+  return parts.join("   ·   ");
+}
+
+// Noms des glossaires repris pour un document : la reprise copie les termes, pas le nom, qu'on garde ici.
+const cleGlossairesRepris = (chemin) => `glossaires-repris:${chemin}`;
+const glossairesRepris = (chemin) => JSON.parse(localStorage.getItem(cleGlossairesRepris(chemin)) || "[]");
+function noterGlossaireRepris(chemin, nom) {
+  localStorage.setItem(cleGlossairesRepris(chemin), JSON.stringify([...new Set([...glossairesRepris(chemin), nom])]));
+}
+/** « « Test » repris · » devant le compte des termes ; vide si rien n'a été repris. */
+const libelleGlossairesRepris = (chemin, nb) =>
+  nb && glossairesRepris(chemin).length ? `${glossairesRepris(chemin).map((n) => `« ${n} »`).join(", ")} · ` : "";
+
 // Échappement HTML complet, guillemets compris : seul échappeur à utiliser, y compris
 // dans un attribut (`href="…"`, `alt="…"`). Passer par `textContent` → `innerHTML`
 // n'échappe ni `"` ni `'` : un lien `https://a"onmouseover=…` sortait de l'attribut.
@@ -549,13 +604,18 @@ async function glossairesAValider(cheminCourant) {
 function remplirChoixGlossaire(select, sources, enAttente) {
   const vide = !sources.length && !enAttente.length;
   select.replaceChildren(new Option(vide ? "Aucun glossaire à réutiliser" : "Réutiliser un glossaire…", ""),
-    ...sources.map((s) => new Option(`${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id)));
+    ...sources.map((s) => {
+      const option = new Option(`${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id);
+      option.dataset.nom = s.nom;
+      return option;
+    }));
   if (enAttente.length) {
     const groupe = document.createElement("optgroup");
     groupe.label = "Propositions pas encore acceptées";
     groupe.append(...enAttente.map((g) => {
       const option = new Option(`${g.libelle} (${g.a_valider} à valider)`, PREFIXE_A_VALIDER + g.chemin);
       option.dataset.nb = g.a_valider;
+      option.dataset.nom = g.libelle;
       return option;
     }));
     select.append(groupe);

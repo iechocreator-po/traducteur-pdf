@@ -760,8 +760,17 @@ def _mettre_a_jour_entete_chapitres(chemin_sortie: str, chapitres_traduits: list
 
 # ── Moteur unifié ─────────────────────────────────────────────────────────────
 
+def _cle_partielle(texte: str, state: EtatJob) -> str:
+    """Morceau déjà traduit d'un chapitre pas encore écrit. Sans le glossaire ni les contrôles qualité, exprès :
+    « Reprendre » continue le travail, il ne le refait pas (constaté le 24/12/2026 : pause au 23e morceau d'un
+    chapitre de 61, glossaire complété entre-temps, et tout repartait chez le modèle)."""
+    return "partiel:" + cache_traduction.calculer_cle(
+        texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value)
+
+
 def _executer_traduction(
     state: EtatJob, chapitres: list[dict], implicite: bool, couverts_par: dict[int, list[int]] | None = None,
+    apres_pause: bool = False,
 ) -> None:
     """
     Traduit la liste ordonnée `chapitres`, en append dans le fichier de sortie.
@@ -820,10 +829,16 @@ def _executer_traduction(
                     return
 
                 try:
-                    partie = _traduire_avec_controle(
-                        sous_chunk, state, cache,
-                        f"Chapitre {chap['index']} ({chap['titre']}), partie {j + 1}/{nb_sc}",
-                    )
+                    partielle = _cle_partielle(sous_chunk, state)
+                    if apres_pause and partielle in cache:
+                        partie = cache[partielle]
+                        metriques.enregistrer_cache(len(sous_chunk))
+                    else:
+                        partie = _traduire_avec_controle(
+                            sous_chunk, state, cache,
+                            f"Chapitre {chap['index']} ({chap['titre']}), partie {j + 1}/{nb_sc}",
+                        )
+                        cache[partielle] = partie
                     parties.append(partie)
                     cache_traduction.sauvegarder_cache(output_path, cache)
                 except (OllamaIndisponible, AppelInterrompu):
@@ -986,6 +1001,9 @@ def demarrer_traduction(
     except Exception as e:  # noqa: BLE001
         print(f"[traduction] enregistrement store ignoré : {e}", flush=True)
 
+    # Après une pause ou un arrêt, les morceaux déjà faits se reprennent tels quels ; après une erreur, on retente.
+    apres_pause = reprendre and existing.statut in (StatutJob.EN_PAUSE, StatutJob.EN_COURS, StatutJob.EN_ATTENTE)
+
     if reprendre:
         state = existing
         run_selection = set(state.chapitres_selectionnes or tous_index)
@@ -1081,7 +1099,8 @@ def demarrer_traduction(
     state.derniere_section_completee = 0
     state.total_mots = sum(len(c["contenu"].split()) for c in chapitres_a_traduire)
     state.mots_traduits = 0
-    state.temps_debut = time.time()
+    # Reculé du temps déjà passé : « écoulé » = maintenant - temps_debut reste juste après une reprise.
+    state.temps_debut = time.time() - state.temps_ecoule_secondes
     state.estimation_temps_total_secondes = (
         estimation_temps_total or total_sc * SECONDES_PAR_CHUNK_ESTIME
     )
@@ -1097,7 +1116,7 @@ def demarrer_traduction(
 
     soumettre_travail(
         state.job_id,
-        lambda: _executer_traduction(state, chapitres_a_traduire, implicite, couverts_par),
+        lambda: _executer_traduction(state, chapitres_a_traduire, implicite, couverts_par, apres_pause),
     )
     return state.job_id
 

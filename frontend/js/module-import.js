@@ -70,14 +70,15 @@
     rendreLot();
   }
 
-  async function reprendreGlossaire(item, depuis) {
+  async function reprendreGlossaire(item, depuis, nom) {
     try {
       const r = await apiPost("/glossaire-document/import", {
         chemin_source: item.chemin, mode: "ajouter", depuis,
         langue_source: item.reglagesFiges?.langue_source || $("langue-source").value,
         langue_cible: item.reglagesFiges?.langue_cible || $("langue-cible").value,
       });
-      item.glossaireMessage = `${r.ajoutes} terme(s) repris` + (r.doublons ? `, ${r.doublons} déjà présent(s)` : "");
+      noterGlossaireRepris(item.chemin, nom);
+      item.glossaireMessage = `« ${nom} » : ${r.ajoutes} terme(s) repris` + (r.doublons ? `, ${r.doublons} déjà présent(s)` : "");
     } catch (e) {
       item.glossaireMessage = `❌ ${e.message}`;
     }
@@ -98,7 +99,7 @@
     const resume = document.createElement("span");
     ligne.appendChild(icone("glossaire", g ? etatGlossaire(g.nb, g.attente) : "repos"));
     resume.textContent = !g ? "Glossaire : —"
-      : `Glossaire : ${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
+      : `Glossaire : ${libelleGlossairesRepris(item.chemin, g.nb)}${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
     ligne.appendChild(resume);
 
     // Toujours les deux : réutiliser un glossaire existant, ou créer celui du document (dans l'onglet Glossaire).
@@ -109,8 +110,9 @@
       remplirChoixGlossaire(choix, g.sources, g.enAttente);
       choix.addEventListener("change", async () => {
         try {
+          const nom = choix.selectedOptions[0]?.dataset.nom;
           const depuis = await sourceGlossaireChoisie(choix);
-          if (depuis) await reprendreGlossaire(item, depuis);
+          if (depuis) await reprendreGlossaire(item, depuis, nom);
         } catch (e) {
           item.glossaireMessage = `❌ ${e.message}`;
           rendreLot();
@@ -866,50 +868,6 @@
   // « Vos traductions », qui n'affichait ni durée ni estimation. On perdait donc
   // à la fois le « ≈ 173:00 » d'avant lancement ET toute notion de progression
   // dans le temps — au moment précis où elle intéresse le plus.
-
-  function formaterDuree(secondes) {
-    if (!Number.isFinite(secondes) || secondes < 0) return null;
-    const s = Math.round(secondes);
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const r = s % 60;
-    return h > 0
-      ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
-      : `${m}:${String(r).padStart(2, "0")}`;
-  }
-
-  function ecouleSecondes(doc) {
-    const enMarche = doc.statut === "en_cours" || doc.statut === "en_attente";
-    // Job vivant : on compte depuis `temps_debut` (même machine, donc horloges
-    // identiques). Job arrêté : la valeur figée par le moteur fait foi.
-    if (enMarche && doc.temps_debut) return Date.now() / 1000 - doc.temps_debut;
-    return doc.temps_ecoule_secondes || 0;
-  }
-
-  function texteMinutage(doc) {
-    const ecoule = ecouleSecondes(doc);
-    const parts = [];
-    const dureeEcoulee = formaterDuree(ecoule);
-    if (dureeEcoulee && ecoule >= 1) parts.push(`⏱ ${dureeEcoulee} écoulées`);
-
-    const enMarche = doc.statut === "en_cours" || doc.statut === "en_attente";
-    if (enMarche) {
-      const total = doc.total_sections || 0;
-      const faites = doc.sections_completees || 0;
-      // ETA recalculé EN DIRECT sur le rythme observé, plutôt que l'estimation
-      // d'avant lancement : celle-ci vieillit mal (elle ignore la charge réelle
-      // de la machine et le cache chaud d'une reprise).
-      let restant = null;
-      if (faites > 0 && total > faites && ecoule > 0) {
-        restant = (ecoule / faites) * (total - faites);
-      } else if (doc.estimation_temps_total_secondes) {
-        restant = doc.estimation_temps_total_secondes - ecoule;
-      }
-      const dureeRestante = formaterDuree(restant);
-      if (dureeRestante) parts.push(`reste ≈ ${dureeRestante}`);
-    }
-    return parts.join("   ·   ");
-  }
 
   // Un seul minuteur pour toute la liste : il ne réécrit QUE le texte des
   // compteurs, jamais le DOM des lignes. Re-rendre la liste chaque seconde
