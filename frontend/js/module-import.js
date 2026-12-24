@@ -84,13 +84,16 @@
       : `Glossaire : ${g.nb} terme(s) propre(s) à ce document` + (g.attente ? `, ${g.attente} à valider` : "");
     ligne.appendChild(resume);
 
-    if (g && g.sources.length) {
+    // Toujours les deux : réutiliser un glossaire existant, ou créer celui du document (dans l'onglet Glossaire).
+    if (g) {
       const choix = document.createElement("select");
       choix.className = "ds-select";
-      choix.setAttribute("aria-label", `Reprendre un glossaire pour ${nomFichier(item.chemin)}`);
-      choix.add(new Option("Reprendre un glossaire…", ""));
+      choix.setAttribute("aria-label", `Réutiliser un glossaire pour ${nomFichier(item.chemin)}`);
+      choix.disabled = !g.sources.length;
+      choix.title = "Seuls les termes acceptés d'un glossaire se réutilisent";
+      choix.add(new Option(g.sources.length ? "Réutiliser un glossaire…" : "Aucun glossaire à réutiliser", ""));
       for (const s of g.sources) {
-        choix.add(new Option(`${s.genre === "modele" ? "Modèle" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id));
+        choix.add(new Option(`${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${s.nom} (${s.nb_termes})`, s.id));
       }
       choix.addEventListener("change", () => { if (choix.value) reprendreGlossaire(item, choix.value); });
       ligne.appendChild(choix);
@@ -99,7 +102,7 @@
     const modifier = document.createElement("button");
     modifier.type = "button";
     modifier.className = "ds-btn ds-btn--sm";
-    modifier.textContent = g && g.nb + g.attente > 0 ? "Modifier" : "Créer";
+    modifier.textContent = g && g.nb + g.attente > 0 ? "Modifier le glossaire" : "Créer un glossaire";
     modifier.addEventListener("click", () => document.dispatchEvent(new CustomEvent("ouvrir-glossaire", { detail: {
       chemin: item.chemin,
       langueSource: item.reglagesFiges?.langue_source || $("langue-source").value,

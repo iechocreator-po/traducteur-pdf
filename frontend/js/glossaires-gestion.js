@@ -55,7 +55,7 @@
 
   // ── Rendu ───────────────────────────────────────────────────────────────────
 
-  function ligneRail(id, nom, compte, titre) {
+  function ligneRail(id, nom, compte, titre, attente) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "gl-item";
@@ -63,11 +63,16 @@
     b.title = titre || nom;
     if (id === choisi) b.setAttribute("aria-current", "true");
     const texte = document.createElement("span");
+    texte.className = "gl-nom";
     texte.textContent = nom;
     const n = document.createElement("span");
     n.className = "gl-compte";
     n.textContent = compte;
     b.append(texte, n);
+    if (attente) {
+      b.appendChild(Object.assign(document.createElement("span"),
+        { className: "gl-attente", textContent: `+${attente}`, title: `${attente} à valider` }));
+    }
     return b;
   }
 
@@ -86,8 +91,7 @@
       ...listes.modeles.map((m) => ligneRail(m.id, m.nom, m.nb_termes)),
       nouveau,
       titre("Documents"),
-      ...docs.map((d) => ligneRail(d.chemin, nomFichier(d.chemin),
-        d.a_valider ? `${d.nb_termes} +${d.a_valider}` : d.nb_termes || "—", d.chemin)),
+      ...docs.map((d) => ligneRail(d.chemin, nomFichier(d.chemin), d.nb_termes || (d.a_valider ? "" : "—"), d.chemin, d.a_valider)),
     );
     if (!docs.length) {
       $("gl-rail").appendChild(Object.assign(document.createElement("p"),

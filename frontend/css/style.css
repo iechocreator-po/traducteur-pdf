@@ -1375,76 +1375,109 @@ details.reglages-lot > summary .aide { margin: 0; }
 .liste-traitements { margin: 0.4rem 0 0; padding-left: 1.1rem; list-style: none; }
 .liste-traitements li { margin: 0.15rem 0; }
 
-/* ── Onglet Glossaire (épopée E18) ─────────────────────────── */
-.gloss-corps { display: flex; flex-direction: column; gap: 0.6rem; }
+/* ── Onglet Glossaire (épopée E18) : présentation des listes de Castellana ─────
+   Un seul cadre, la liste à gauche et le glossaire choisi à droite. Les sélecteurs portent « button. » ou .gl-gestion
+   pour passer devant les règles globales « button » de ce fichier. */
+.gl-gestion { display: grid; grid-template-columns: 260px minmax(0, 1fr); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); overflow: clip;
+  background: linear-gradient(to right, var(--surface-2) 260px, var(--surface) 260px); }
+.gl-gestion button { margin: 0; }
+.gl-rail { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-right: 1px solid var(--border);
+  padding: 10px; max-height: 75vh; overflow: hidden auto;
+  position: sticky; top: var(--hauteur-barre, 0px); align-self: start; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.gl-rail h4 { margin: 12px 6px 4px; font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.gl-rail p { margin: 0 6px; }
+.gl-rail button.gl-item { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+  background: transparent; border: 0; border-radius: 6px; padding: 6px 8px; font-size: 13px; line-height: 1.35; color: var(--text); cursor: pointer; }
+.gl-nom { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.gl-rail button.gl-item:hover { background: var(--surface); }
+.gl-rail button.gl-item[aria-current="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.gl-rail button.gl-nouveau { color: var(--accent); }
+.gl-compte { flex: none; font: 400 12px var(--font-mono); color: var(--text-2); }
+.gl-attente { flex: none; font: 500 11px var(--font-mono); padding: 1px 6px; border-radius: 99px; background: var(--amber-bg); color: var(--amber); }
+
+.gl-detail { min-width: 0; }
+.gl-detail [hidden] { display: none !important; }
+.gl-gestion .gl-detail > .carte { border: 0; border-radius: 0; box-shadow: none; background: transparent; margin: 0; padding: 14px 16px; }
+.gl-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.gl-titre { min-width: 0; flex: 1 1 26rem; display: flex; flex-direction: column; gap: 6px; }
+.gl-tete h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere;
+  text-transform: none; letter-spacing: normal; color: var(--text); }
+.gl-tete h2 .ic { flex: none; margin: 0; }
+#gloss-titre { min-width: 0; }
+.gl-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gl-badges > * { font: 500 11px var(--font-mono); padding: 2px 8px; margin: 0; border-radius: 99px; background: var(--surface-2); color: var(--text-2); }
+.gl-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-actions--fin { justify-content: flex-end; margin-top: 0.6rem; }
+
+.gloss-corps { display: flex; flex-direction: column; gap: 12px; }
 .gloss-corps p { margin: 0; }
 .gloss-corps [hidden] { display: none !important; }
 .gloss-compteur:empty { display: none; }
-.gloss-saisie { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr) auto; gap: 0.5rem; align-items: end; }
-.gloss-saisie .ds-input { margin-bottom: 0; }
-.gloss-fleche { padding-bottom: 0.5rem; color: var(--text-2); }
+.gloss-saisie { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(120px, 1fr) auto; gap: 8px; align-items: end;
+  background: var(--surface-2); border-radius: 6px; padding: 10px; margin: 0; }
+.gloss-saisie label { margin: 0; font-size: 12px; color: var(--text-2); }
+.gl-gestion .gloss-saisie .ds-input { margin: 4px 0 0; }
+.gloss-fleche { padding-bottom: 0.45rem; color: var(--text-2); }
 .gloss-erreur:empty, #gloss-statut:empty { display: none; }
-.gloss-coller summary, .gloss-herites summary { cursor: pointer; }
-.gloss-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.gloss-coller summary, .gloss-herites summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.gloss-coller[open] { flex-basis: 100%; order: 1; }
+.gloss-coller textarea { font-family: var(--font-mono); font-size: 13px; margin: 6px 0; }
+.gloss-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .gloss-menu { position: relative; }
 .gloss-menu > summary { list-style: none; cursor: pointer; }
 .gloss-menu > summary::-webkit-details-marker { display: none; }
 .gloss-menu-liste { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; width: min(320px, 70vw); max-height: 320px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem; }
-.gloss-choix { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text); padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); font: inherit; cursor: pointer; }
-.gloss-choix:hover { background: var(--surface-2); }
+.gl-gestion button.gloss-choix { display: block; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text); padding: 0.4rem 0.5rem; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.gl-gestion button.gloss-choix:hover { background: var(--surface-2); }
 .gloss-choix small { display: block; color: var(--text-2); }
 .gloss-case { display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.8rem; padding: 0.3rem 0.5rem; }
 .gloss-progres { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .gloss-progres progress { flex: 1; max-width: 260px; accent-color: var(--accent); }
-.gloss-puces { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.gloss-puces button { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px; padding: 0.15rem 0.7rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
-.gloss-puces button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#gloss-attente { background: var(--amber-bg); border-radius: 6px; padding: 8px 10px; }
+#gloss-attente-texte { flex: 1 1 14rem; margin: 0; font-size: 13px; color: var(--text); }
+.gloss-puces { display: inline-flex; flex-wrap: wrap; align-self: flex-start; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.gl-gestion .gloss-puces button { border: 0; border-radius: 0; background: transparent; color: var(--text); padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.gl-gestion .gloss-puces button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .gloss-table-zone { overflow-x: auto; }
-.gloss-table { width: 100%; border-collapse: collapse; }
-.gloss-table th { text-align: left; font-size: 0.72rem; text-transform: uppercase; color: var(--text-2); padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
-.gloss-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
-.gloss-table tr.avalider td { background: var(--amber-bg); }
+.gloss-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 0; }
+.gloss-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.gloss-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.gloss-table tr:hover td { background: var(--surface-2); }
+.gloss-table tr.avalider td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
 .gloss-table td.gloss-terme { font-weight: 600; }
-.gloss-table .ds-input { margin: 0; min-width: 140px; }
-.gloss-table .gloss-boutons { display: flex; gap: 0.3rem; justify-content: flex-end; white-space: nowrap; }
-.gloss-contexte { background: var(--surface-2); border-radius: var(--radius-sm); padding: 0.6rem 0.8rem; font-size: 0.85rem; }
+.gl-gestion .gloss-table .ds-input { margin: 0; min-width: 130px; width: 100%; padding: 3px 6px; font-size: 13px;
+  background: transparent; border: 1px dashed var(--border); border-radius: 5px; }
+.gl-gestion .gloss-table .ds-input:hover, .gl-gestion .gloss-table .ds-input:focus { border-style: solid; background: var(--surface); }
+.gloss-table .ds-badge { font: 500 11px var(--font-mono); white-space: nowrap; }
+.gloss-table .gloss-boutons { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+.gl-gestion .gloss-table .ds-btn { padding: 2px 8px; font-size: 12px; }
+.gloss-contexte { background: var(--surface-2); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.85rem; }
 .gloss-contexte ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .gloss-contexte mark { background: var(--amber-bg); color: var(--text); }
+.gloss-corps.nomme #gloss-ia, .gloss-corps.nomme .gloss-herites, .gloss-corps.nomme .gloss-doc,
+.gloss-corps.nomme .gloss-vu, .gloss-corps.nomme td:nth-child(5),
+.gloss-corps:not(.nomme) .gloss-nomme { display: none; }
+.gloss-corps .gloss-doc, .gloss-corps .gloss-nomme { font-size: 12px; }
+#gl-general textarea { font-family: var(--font-mono); font-size: 13px; min-height: 260px; }
+
+.gl-dialogue { width: min(520px, 94vw); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+.gl-dialogue::backdrop { background: rgb(0 0 0 / 45%); }
+.gl-dialogue form { display: flex; flex-direction: column; gap: 12px; }
+.gl-dialogue h3 { margin: 0; }
+.gl-departs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; padding: 0; margin: 0; }
+.gl-departs label { display: flex; align-items: center; gap: 8px; margin: 0; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; cursor: pointer; }
+.gl-departs label:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+@media (max-width: 760px) {
+  .gl-gestion { grid-template-columns: minmax(0, 1fr); background: var(--surface); }
+  .gl-rail { position: static; align-self: stretch; max-height: 240px; border-right: 0; border-bottom: 1px solid var(--border); }
+}
 @media (max-width: 640px) {
   .gloss-saisie { grid-template-columns: 1fr; }
   .gloss-fleche { display: none; }
 }
 
-/* Onglet Glossaire : la liste des glossaires à gauche, le choisi à droite (js/glossaires-gestion.js). */
-.gl-gestion { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 1rem; align-items: start; }
-.gl-rail { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 0.6rem; max-height: 70vh; overflow: hidden auto; }
-.gl-rail h4 { margin: 0.7rem 0.4rem 0.2rem; font-size: 0.7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
-.gl-rail p { margin: 0 0.4rem; }
-.gl-item { box-sizing: border-box; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; text-align: left; background: transparent; border: 0; border-radius: var(--radius-sm); padding: 0.35rem 0.5rem; font: inherit; color: var(--text); cursor: pointer; }
-.gl-item span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.gl-item:hover { background: var(--surface); }
-.gl-item[aria-current="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
-.gl-nouveau { color: var(--accent); }
-.gl-compte { flex: none; font-size: 0.75rem; font-weight: 400; color: var(--text-2); }
-.gl-detail { min-width: 0; }
-.gl-detail [hidden] { display: none !important; }
-.gl-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-.gl-tete h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-#gloss-titre { text-transform: none; letter-spacing: normal; }
-.gl-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-left: auto; }
-.gl-actions--fin { justify-content: flex-end; margin-top: 0.6rem; }
-.gloss-corps.nomme #gloss-ia, .gloss-corps.nomme .gloss-herites, .gloss-corps.nomme .gloss-doc,
-.gloss-corps.nomme .gloss-vu, .gloss-corps.nomme td:nth-child(5),
-.gloss-corps:not(.nomme) .gloss-nomme { display: none; }
-.gl-dialogue { width: min(460px, 92vw); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.2rem; }
-.gl-dialogue::backdrop { background: rgb(0 0 0 / 45%); }
-.gl-dialogue form { display: flex; flex-direction: column; gap: 0.6rem; }
-.gl-dialogue h3 { margin: 0; }
-.gl-departs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-@media (max-width: 760px) {
-  .gl-gestion { grid-template-columns: minmax(0, 1fr); }
-  .gl-rail { max-height: 240px; }
-}
+#fx-gloss-choix { width: auto; max-width: 100%; margin: 0; }
 
 /* Lot de l'Accueil : glossaire du document, choisi avant la traduction (js/module-import.js). */
 .lot-glossaire { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

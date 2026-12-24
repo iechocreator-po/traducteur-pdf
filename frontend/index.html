@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=75">
+  <link rel="stylesheet" href="css/style.css?v=79">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -835,7 +835,7 @@
               </div>
               <div class="se-actions">
                 <span><span class="ic" id="fx-gloss-icone" data-ic="glossaire" data-etat="repos"></span>Glossaire : <span id="fx-gloss-resume">—</span></span>
-                <select class="ds-select" id="fx-gloss-choix" aria-label="Reprendre un glossaire" hidden></select>
+                <select class="ds-select" id="fx-gloss-choix" aria-label="Réutiliser un glossaire" title="Seuls les termes acceptés d'un glossaire se réutilisent" hidden></select>
                 <button type="button" class="ds-btn ds-btn--sm" id="fx-gloss-modifier">Modifier</button>
               </div>
               <p class="se-note" id="fx-gloss-etat" role="status"></p>
@@ -897,8 +897,10 @@
     <div class="gl-detail">
     <section class="ds-card carte" id="gloss-carte" hidden>
       <div class="gl-tete">
-        <h2><span class="ic ic-grande" id="gloss-icone" data-ic="glossaire" data-etat="repos"></span><span id="gloss-titre"></span></h2>
-        <span class="ds-badge" id="gl-genre"></span>
+        <div class="gl-titre">
+          <h2><span class="ic ic-grande" id="gloss-icone" data-ic="glossaire" data-etat="repos"></span><span id="gloss-titre"></span></h2>
+          <div class="gl-badges"><span id="gl-genre"></span><span class="gloss-compteur" id="gloss-compteur"></span></div>
+        </div>
         <div class="gl-actions">
           <button type="button" class="ds-btn ds-btn--sm" id="gl-renommer">Renommer</button>
           <button type="button" class="ds-btn ds-btn--sm" id="gl-dupliquer">Dupliquer</button>
@@ -907,10 +909,6 @@
         </div>
       </div>
       <div class="gloss-corps" id="gloss-corps" hidden>
-      <p class="aide gloss-compteur" id="gloss-compteur"></p>
-      <p class="aide">Les mots que la traduction doit <strong>garder tels quels</strong> (noms propres, sigles) ou
-        <strong>traduire toujours de la même façon</strong>.</p>
-
       <form class="gloss-saisie" id="gloss-ajout" autocomplete="off">
         <label>Terme du document
           <input class="ds-input" id="gloss-source" placeholder="ex. Alpha Complex" required maxlength="100">
@@ -922,14 +920,14 @@
         <button class="ds-btn ds-btn--primary" type="submit">Ajouter</button>
       </form>
       <p class="erreur gloss-erreur" id="gloss-erreur" role="alert"></p>
-      <details class="gloss-coller">
-        <summary>Coller une liste</summary>
-        <textarea class="ds-textarea" id="gloss-liste" rows="4" aria-label="Liste de termes, un par ligne"
-                  placeholder="Un terme par ligne&#10;Alpha Complex&#10;Troubleshooter => Dépanneur"></textarea>
-        <button class="ds-btn ds-btn--sm" type="button" id="gloss-coller">Ajouter ces lignes</button>
-      </details>
 
       <div class="gloss-actions">
+        <details class="gloss-coller">
+          <summary>Coller une liste</summary>
+          <textarea class="ds-textarea" id="gloss-liste" rows="4" aria-label="Liste de termes, un par ligne"
+                    placeholder="Un terme par ligne&#10;Alpha Complex&#10;Troubleshooter => Dépanneur"></textarea>
+          <button class="ds-btn ds-btn--sm" type="button" id="gloss-coller">Ajouter ces lignes</button>
+        </details>
         <button class="ds-btn ds-btn--sm" type="button" id="gloss-ia">✨ Proposer un glossaire depuis le document</button>
         <details class="gloss-menu" id="gloss-reutiliser">
           <summary class="ds-btn ds-btn--sm">📚 Réutiliser…</summary>
@@ -993,9 +991,9 @@
         </div>
       </div>
       <p class="aide">Un terme par ligne, appliqué automatiquement à chaque traduction dès l'enregistrement. Un terme seul n'est jamais traduit ; <code>terme =&gt; traduction</code> impose sa traduction (ex. <code>Labyrinth tile =&gt; tuile Labyrinthe</code>).</p>
-      <textarea class="ds-textarea" id="glossaire-termes" rows="4" placeholder="Un terme par ligne…&#10;Labyrinth tile => tuile Labyrinthe"></textarea>
+      <textarea class="ds-textarea" id="glossaire-termes" rows="12" placeholder="Un terme par ligne…&#10;Labyrinth tile => tuile Labyrinthe"></textarea>
       <div>
-        <button id="bouton-sauver-glossaire" class="ds-btn">Enregistrer</button>
+        <button id="bouton-sauver-glossaire" class="ds-btn ds-btn--sm ds-btn--primary">Enregistrer</button>
         <span id="glossaire-statut" class="aide"></span>
       </div>
     </section>
@@ -1571,7 +1569,7 @@
   </dialog>
 
   <script src="js/commun.js?v=20"></script>
-  <script src="js/module-import.js?v=29"></script>
+  <script src="js/module-import.js?v=30"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=2"></script>
   <script src="js/redressement.js?v=3"></script>
@@ -1579,9 +1577,9 @@
   <script src="js/bibliotheque-exports.js?v=16"></script>
   <script src="js/bibliotheque-vues.js?v=3"></script>
   <script src="js/glossaire-document.js?v=6"></script>
-  <script src="js/glossaires-gestion.js?v=1"></script>
+  <script src="js/glossaires-gestion.js?v=3"></script>
   <script src="js/editeur-pages.js?v=3"></script>
-  <script src="js/module-flux.js?v=6"></script>
+  <script src="js/module-flux.js?v=7"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=15"></script>
   <script src="js/module-chronique.js?v=2"></script>

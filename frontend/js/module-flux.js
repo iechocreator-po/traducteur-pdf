@@ -207,9 +207,13 @@
       $("fx-gloss-resume").textContent = `${g.termes.length - attente} terme(s) propre(s)`
         + (attente ? `, ${attente} à valider` : "") + ` · ${g.herites.length} du général`;
       const sources = r.sources.filter((s) => s.genre !== "general");
-      $("fx-gloss-choix").hidden = !sources.length;
-      $("fx-gloss-choix").innerHTML = '<option value="">Reprendre un glossaire…</option>' + sources.map((s) =>
-        `<option value="${esc(s.id)}">${s.genre === "modele" ? "Modèle" : "Document"} : ${esc(s.nom)} (${s.nb_termes})</option>`).join("");
+      // Toujours les deux : réutiliser un glossaire existant, ou créer celui du document (dans l'onglet Glossaire).
+      $("fx-gloss-choix").hidden = false;
+      $("fx-gloss-choix").disabled = !sources.length;
+      $("fx-gloss-choix").innerHTML = `<option value="">${sources.length ? "Réutiliser un glossaire…" : "Aucun glossaire à réutiliser"}</option>`
+        + sources.map((s) =>
+          `<option value="${esc(s.id)}">${s.genre === "modele" ? "Mon glossaire" : "Document"} : ${esc(s.nom)} (${s.nb_termes})</option>`).join("");
+      $("fx-gloss-modifier").textContent = g.termes.length ? "Modifier le glossaire" : "Créer un glossaire";
     } catch (e) {
       if (moi !== jeton) return;
       $("fx-gloss-resume").textContent = "—";
