@@ -321,3 +321,20 @@ def test_scan_sans_la_langue_tesseract_le_calque_est_refuse_avant_de_traduire(tm
         _lancer(_pdf(tmp_path, pages=1, scan=True))
     assert fausse_traduction == []
 
+
+
+def test_un_texte_incline_est_repose_avec_la_meme_inclinaison(tmp_path):
+    """Carte posée de biais : la traduction suit l'angle et le point de départ de la ligne d'origine."""
+    doc = fitz.open()
+    page = doc.new_page(width=300, height=400)
+    depart = fitz.Point(40, 200)
+    page.insert_text(depart, "HE IS GETTING TOO OLD", fontsize=10, fontname="helv", morph=(depart, fitz.Matrix(-2)))
+
+    unite, = calque.extraire_unites(page)
+    assert unite.angle == pytest.approx(2.0, abs=0.05)
+    unite.traduit = "IL DEVIENT TROP VIEUX"
+    assert calque.appliquer(page, [unite])[0].tient
+
+    ligne, = [ln for b in page.get_text("dict")["blocks"] for ln in b.get("lines", [])]
+    assert ligne["dir"] == pytest.approx((0.99939, 0.0349), abs=1e-3)
+    assert ligne["spans"][0]["origin"] == pytest.approx(tuple(depart), abs=3)

@@ -13,6 +13,9 @@ Pièges mesurés sur Truth or Dare (20/12/2026), à ne pas redécouvrir :
   - les rectangles de redaction du texte restent serrés : un rectangle large emporterait le texte voisin ;
   - les polices embarquées sont des sous-ensembles sans accents : le texte est reposé avec une police système proche
     (Impact, Arial Black, Courier New, Trebuchet) quand elle existe, sinon avec les polices de base du PDF ;
+  - une carte posée de biais (2° sur Truth or Dare) a un texte incliné : la mise en page se calcule dans le repère
+    REDRESSÉ de la ligne, puis la pose est retournée du même angle. La boîte droite d'une ligne inclinée est gonflée
+    (7 pt de trop sur 200 pt de large à 2°) : ni le regroupement ni la largeur ne doivent s'y fier ;
   - une ligne seule peut s'étendre vers la droite, jamais au-delà du prochain texte de la rangée ni du bord de
     l'aplat (carte, bandeau) qui la contient ; sinon la taille baisse, jusqu'à 50 % du corps d'origine.
 
@@ -22,6 +25,7 @@ voir `calque_scan.py`), la graisse et la couleur sont gardées mais pas la forme
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -33,6 +37,8 @@ TAILLE_MIN_RELATIVE = 0.5     # on ne descend pas sous la moitié du corps d'ori
 PAS_TAILLE_PT = 0.25
 MARGE_TEXTE = 0.8             # rectangle de redaction du texte (vers l'extérieur) : serré
 MARGE_TRACES = 3.0            # seconde passe, tracés des lettres dessinées : voir l'en-tête
+INCLINAISON_MIN = 0.2         # degrés : en dessous, le texte est tenu pour droit
+INCLINAISON_MAX = 30.0        # au-delà ce n'est plus une inclinaison (texte vertical) : non géré
 SEUIL_DECOR = 3               # une ligne identique répétée au moins ce nombre de fois sur la page est un décor
 _PUCES = ("•", "-", "–", "▪")
 FILIGRANE = re.compile(r"\(Order #\d+\)")
@@ -50,6 +56,12 @@ class Unite:
     couleur: int
     centre: bool = False
     traduit: str | None = None      # None : non traduit, le texte d'origine reste en place
+    angle: float = 0.0              # degrés, sens horaire à l'écran
+    droits: list[fitz.Rect] | None = None   # lignes dans le repère redressé ; None : texte droit
+
+    @property
+    def lignes_droites(self) -> list[fitz.Rect]:
+        return self.droits or self.rects_lignes
 
     @property
     def rect(self) -> fitz.Rect:
@@ -77,6 +89,13 @@ class _Ligne:
     rect: fitz.Rect
     span: dict
     bloc: int
+    quad: fitz.Quad
+    angle: float
+
+    @property
+    def droit(self) -> fitz.Rect:
+        """La ligne dans le repère où elle est horizontale."""
+        return _dans_le_repere(self.quad, self.angle) if self.angle else self.rect
 
 
 # ── Extraction ────────────────────────────────────────────────────────────────
@@ -84,6 +103,15 @@ class _Ligne:
 def _a_traduire(texte: str) -> bool:
     t = texte.strip()
     return bool(re.search(r"[A-Za-z]{3,}", t)) and not FILIGRANE.search(t)
+
+
+def _dans_le_repere(quad: fitz.Quad, angle: float) -> fitz.Rect:
+    return (quad * fitz.Matrix(-angle)).rect
+
+
+def _inclinaison(direction) -> float:
+    angle = math.degrees(math.atan2(direction[1], direction[0]))
+    return round(angle, 2) if INCLINAISON_MIN <= abs(angle) <= INCLINAISON_MAX else 0.0
 
 
 def _lignes(page: fitz.Page) -> list[_Ligne]:
@@ -98,7 +126,9 @@ def _lignes(page: fitz.Page) -> list[_Ligne]:
             r = fitz.Rect(spans[0]["bbox"])
             for s in spans[1:]:
                 r |= fitz.Rect(s["bbox"])
-            sortie.append(_Ligne(" ".join(s["text"].strip() for s in spans), r, spans[0], i))
+            angle = _inclinaison(ligne["dir"])
+            quad = fitz.recover_line_quad(ligne, spans) if angle else r.quad
+            sortie.append(_Ligne(" ".join(s["text"].strip() for s in spans), r, spans[0], i, quad, angle))
     return sortie
 
 
@@ -121,21 +151,22 @@ def _regrouper(lignes: list[_Ligne]) -> list[list[_Ligne]]:
             prev = cur[-1]
             sp, ps = ln.span, prev.span
             meme_style = (round(sp["size"], 1) == round(ps["size"], 1) and sp["font"] == ps["font"]
-                          and sp["color"] == ps["color"])
-            proche = -sp["size"] <= ln.rect.y0 - prev.rect.y1 < 0.5 * sp["size"] and ln.rect.y0 > prev.rect.y0 + 0.3 * sp["size"]
+                          and sp["color"] == ps["color"] and abs(ln.angle - prev.angle) < 0.5)
+            a, b = ln.droit, prev.droit
+            proche = -sp["size"] <= a.y0 - b.y1 < 0.5 * sp["size"] and a.y0 > b.y0 + 0.3 * sp["size"]
             meme_bloc = ln.bloc == prev.bloc
             fin_phrase = prev.texte.rstrip().endswith((".", "!", "?", ":", "»"))
             if meme_style and proche:
                 if meme_bloc:
-                    joint = not (fin_phrase and ln.texte[:1].isupper() and prev.rect.width < 0.8 * largeur_max)
+                    joint = not (fin_phrase and ln.texte[:1].isupper() and prev.droit.width < 0.8 * largeur_max)
                 else:
                     joint = sp["size"] <= 9.5 and not ln.texte.isupper() and not fin_phrase
         if joint:
             cur.append(ln)
-            largeur_max = max(largeur_max, ln.rect.width)
+            largeur_max = max(largeur_max, ln.droit.width)
         else:
             cur = [ln]
-            largeur_max = ln.rect.width
+            largeur_max = ln.droit.width
             groupes.append(cur)
         apres_puce = False
     return groupes
@@ -155,13 +186,15 @@ def extraire_unites(page: fitz.Page, indice_page: int | None = None) -> list[Uni
         texte = re.sub(r"(\w)- (\w)", r"\1\2", texte)       # césures de fin de ligne
         sp = groupe[0].span
         centre = False
+        angle = groupe[0].angle
+        droits = [_dans_le_repere(ln.quad, angle) for ln in groupe] if angle else None
         if len(groupe) > 1:
-            centres = [ln.rect.x0 + ln.rect.width / 2 for ln in groupe]
-            bords = [ln.rect.x0 for ln in groupe]
+            centres = [r.x0 + r.width / 2 for r in droits or [ln.rect for ln in groupe]]
+            bords = [r.x0 for r in droits or [ln.rect for ln in groupe]]
             centre = max(centres) - min(centres) < 3 and max(bords) - min(bords) > 3
         unites.append(Unite(page=page.number if indice_page is None else indice_page, texte=texte,
                             rects_lignes=[ln.rect for ln in groupe], police=sp["font"], taille=sp["size"],
-                            couleur=sp["color"], centre=centre))
+                            couleur=sp["color"], centre=centre, angle=angle, droits=droits))
     return unites
 
 
@@ -216,18 +249,30 @@ def _couleur(c: int) -> tuple[float, float, float]:
     return ((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255)
 
 
-def _boite(unite: Unite, page: fitz.Page, autres: list[fitz.Rect], conteneurs: list[fitz.Rect]) -> fitz.Rect:
-    """Rectangle où poser le texte : celui de l'original ; une ligne seule peut s'étendre à droite."""
-    rect = unite.rect
+def _boite(unite: Unite, page: fitz.Page, autres: list[fitz.Quad], conteneurs: list[fitz.Rect]) -> fitz.Rect:
+    """Rectangle où poser le texte, dans le repère redressé de l'unité : celui de l'original ; une ligne seule peut
+    s'étendre à droite."""
+    lignes = unite.lignes_droites
+    rect = fitz.Rect(lignes[0])
+    for r in lignes[1:]:
+        rect |= r
     boite = fitz.Rect(rect)
-    if len(unite.rects_lignes) == 1 and not unite.centre:
-        limite = page.rect.x1 - 10
-        for r2 in autres:
+    if len(lignes) == 1 and not unite.centre:
+        cos, sin = math.cos(math.radians(unite.angle)), math.sin(math.radians(unite.angle))
+        hauteur = (unite.rect.y0 + unite.rect.y1) / 2
+
+        def _borne(x: float) -> float:      # abscisse de la page → abscisse du repère, à la hauteur de la ligne
+            return x * cos + hauteur * sin
+
+        limite = _borne(page.rect.x1 - 10)
+        for quad in autres:
+            r2 = _dans_le_repere(quad, unite.angle)
             if r2.x0 >= rect.x1 - 1 and min(r2.y1, rect.y1) - max(r2.y0, rect.y0) > 0.4 * rect.height:
                 limite = min(limite, r2.x0 - 4)
         for c in conteneurs:
-            if c.contains(rect):
-                limite = min(limite, c.x1 - 6)
+            if c.contains(unite.rect):
+                # le bord d'une carte inclinée rentre d'autant que sa boîte droite est haute
+                limite = min(limite, _borne(c.x1 - 6 - c.height * abs(sin)))
                 break
         boite.x1 = max(rect.x1, limite)
     boite.y1 += 1.5
@@ -243,7 +288,7 @@ def appliquer(page: fitz.Page, unites: list[Unite]) -> list[Rapport]:
     if not a_poser:
         return []
     # Obstacles : TOUT le texte de la page (numéros de page compris), relevé avant que la redaction n'en retire une partie.
-    toutes_les_lignes = [ln.rect for ln in _lignes(page)]
+    toutes_les_lignes = _lignes(page)
     conteneurs = sorted((d["rect"] for d in page.get_drawings() if d.get("fill") and d["rect"].get_area() < 0.6 * page.rect.get_area()),
                         key=lambda r: r.get_area())
 
@@ -267,7 +312,9 @@ def appliquer(page: fitz.Page, unites: list[Unite]) -> list[Rapport]:
             nom = _BASE14.get(nom, "helv")
             texte = _simplifier_pour_base14(texte)
         options = {"fontname": nom} | ({"fontfile": fichier} if fichier else {})
-        boite = _boite(u, page, [r for r in toutes_les_lignes if r not in u.rects_lignes], conteneurs)
+        if u.angle:     # la boîte est calculée droite, puis retournée de l'angle d'origine
+            options["morph"] = (fitz.Point(0, 0), fitz.Matrix(-u.angle))
+        boite = _boite(u, page, [ln.quad for ln in toutes_les_lignes if ln.rect not in u.rects_lignes], conteneurs)
         align = fitz.TEXT_ALIGN_CENTER if u.centre else fitz.TEXT_ALIGN_LEFT
         taille, tient = u.taille, False
         while taille >= u.taille * TAILLE_MIN_RELATIVE:
