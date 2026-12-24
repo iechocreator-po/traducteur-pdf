@@ -290,20 +290,7 @@ function parcoursRendre() {
     b.setAttribute("aria-checked", String(actif));
   });
   const etat = parcoursCalculer();
-  const rail = document.getElementById("parcours-rail");
-  rail.replaceChildren();
-  etat.pas.forEach(([, lib, st], i) => {
-    const d = document.createElement("div");
-    d.className = "parcours-pas " + st;
-    const pt = document.createElement("div");
-    pt.className = "pt";
-    pt.textContent = st === "fait" ? "✓" : (st === "saute" ? "–" : String(i + 1));
-    const lb = document.createElement("div");
-    lb.className = "lb";
-    lb.textContent = lib;
-    d.append(pt, lb);
-    rail.appendChild(d);
-  });
+  dessinerFil(document.getElementById("parcours-rail"), etat.pas);
   document.getElementById("parcours-titre").textContent = etat.titre;
   document.getElementById("parcours-detail").textContent = etat.detail;
   const btn = document.getElementById("parcours-action");

@@ -16,8 +16,8 @@
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
-  <link rel="stylesheet" href="css/flux.css?v=2">
-  <link rel="stylesheet" href="css/icones.css?v=2">
+  <link rel="stylesheet" href="css/flux.css?v=3">
+  <link rel="stylesheet" href="css/icones.css?v=3">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -774,6 +774,12 @@
       <button type="button" class="ds-btn ds-btn--sm" data-fx-vue="documents" aria-pressed="false">Mes documents</button>
     </div>
     <div id="fx-nouveau">
+      <div class="parcours-rail" id="fx-fil" aria-label="Étapes du parcours"></div>
+      <div class="ds-card flux-traitement" id="fx-traitement" role="status" hidden>
+        <span id="fx-tr-icone"></span>
+        <div><strong id="fx-tr-titre"></strong><div class="aide" id="fx-tr-detail"></div>
+          <div class="barre-conteneur barre-fine" id="fx-tr-barre" hidden><div class="barre-progression" id="fx-tr-rempli"></div></div></div>
+      </div>
       <ol class="se-etapes">
         <li class="se-etape cours" id="fx-e1">
           <div class="se-rail"><span class="se-num">1</span><span class="se-trait"></span></div>
@@ -861,13 +867,13 @@
             <p class="se-resume"><span id="fx-r4"></span></p>
             <div class="se-bloc">
               <div class="flux-usages">
-                <button type="button" class="flux-usage" id="fx-lire">📖 Lire<small>Ouvre la Bibliothèque</small></button>
-                <button type="button" class="flux-usage" id="fx-etude">🎓 Résumé et quiz<small>Ouvre la Bibliothèque</small></button>
-                <button type="button" class="flux-usage" id="fx-audio">🎧 Écouter<small>Ouvre la Bibliothèque</small></button>
-                <button type="button" class="flux-usage" data-fx-export="pdf">⬇ PDF mis en page<small>Recomposé, avec signets</small></button>
+                <button type="button" class="flux-usage" id="fx-lire"><span class="ic" data-ic="texte" data-etat="repos"></span>Lire<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" id="fx-etude"><span class="ic" data-ic="quiz" data-etat="repos"></span>Résumé et quiz<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" id="fx-audio"><span class="ic" data-ic="audio" data-etat="repos"></span>Écouter<small>Ouvre la Bibliothèque</small></button>
+                <button type="button" class="flux-usage" data-fx-export="pdf"><span class="ic" data-ic="pdf" data-etat="repos"></span>PDF mis en page<small>Recomposé, avec signets</small></button>
                 <button type="button" class="flux-usage" id="fx-calque"><span class="ic" data-ic="calque" data-etat="repos"></span>PDF calque<small></small></button>
                 <button type="button" class="flux-usage" id="fx-calque-zones"><span class="ic" data-ic="zones" data-etat="repos"></span>Zones du calque<small>Corriger à la main, puis refaire</small></button>
-                <button type="button" class="flux-usage" data-fx-export="html">⬇ HTML interactif<small>Une page autonome</small></button>
+                <button type="button" class="flux-usage" data-fx-export="html"><span class="ic" data-ic="html" data-etat="repos"></span>HTML interactif<small>Une page autonome</small></button>
               </div>
               <p class="se-note" id="fx-export-etat" aria-live="polite"></p>
               <div class="se-actions"><button type="button" class="ds-btn" id="fx-autre">Traduire un autre document</button></div>
@@ -1568,10 +1574,10 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=20"></script>
+  <script src="js/commun.js?v=21"></script>
   <script src="js/module-import.js?v=30"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
-  <script src="js/icones.js?v=2"></script>
+  <script src="js/icones.js?v=3"></script>
   <script src="js/redressement.js?v=3"></script>
   <script src="js/calque-zones.js?v=4"></script>
   <script src="js/bibliotheque-exports.js?v=16"></script>
@@ -1579,7 +1585,7 @@
   <script src="js/glossaire-document.js?v=6"></script>
   <script src="js/glossaires-gestion.js?v=3"></script>
   <script src="js/editeur-pages.js?v=3"></script>
-  <script src="js/module-flux.js?v=7"></script>
+  <script src="js/module-flux.js?v=8"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=15"></script>
   <script src="js/module-chronique.js?v=2"></script>
@@ -1593,7 +1599,7 @@
   <script src="js/reglages-illustration.js?v=2"></script>
   <script src="js/reglages-styles.js?v=2"></script>
   <script src="js/commutateurs.js?v=2"></script>
-  <script src="js/parcours.js?v=13"></script>
+  <script src="js/parcours.js?v=14"></script>
   <script>initUiIds(); rendreListeCartesLab(); // en dernier : numérote les cartes déjà en place (js/ui-ids.js), puis affiche leurs repères dans la liste des Réglages</script>
 </body>
 </html>

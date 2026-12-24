@@ -63,4 +63,18 @@
 :is(button:hover, button:focus-visible) .ic[data-ic="calque"][data-etat="repos"] .fond { transform: translate(-5px, 6px); }
 :is(button:hover, button:focus-visible) .ic[data-ic="calque"][data-etat="repos"] .cadre { opacity: 1; }
 
+/* Traitement en cours (bandeau du Parcours) : les icônes de la barre d'outils s'animent sans survol. */
+.ic[data-etat="actif"] .trait { animation: ic-ecrire-trait 1.4s ease infinite both; }
+.ic[data-etat="actif"] .t2 { animation-delay: .2s; }
+.ic[data-etat="actif"] .t3 { animation-delay: .4s; }
+.ic[data-etat="actif"] .fleche { animation: ic-descendre .8s ease-in-out infinite; }
+.ic[data-etat="actif"] .bloc { animation: ic-glisser 1.1s ease-in-out infinite alternate; }
+@keyframes ic-glisser { to { transform: translate(17px, 0); } }
+.ic[data-etat="actif"] .chevron-g { animation: ic-ecarter-g .7s ease-in-out infinite alternate; }
+.ic[data-etat="actif"] .chevron-d { animation: ic-ecarter-d .7s ease-in-out infinite alternate; }
+@keyframes ic-ecarter-g { to { transform: translateX(-5px); } }
+@keyframes ic-ecarter-d { to { transform: translateX(5px); } }
+:is(button:hover, button:focus-visible) .ic .onde { animation: ic-pulser 1s ease-in-out infinite; }
+:is(button:hover, button:focus-visible) .ic .t2.onde { animation-delay: .15s; }
+
 @media (prefers-reduced-motion: reduce) { .ic svg * { animation: none !important; transition: none !important; } }

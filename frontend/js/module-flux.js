@@ -8,7 +8,7 @@
 (function () {
   const esc = (s) => echapperHtml(s);
   const vide = () => ({ chemin: null, origine: null, nom: "", analyse: null, chapitres: null, coches: null,
-    jobId: null, sortie: null, doc: null, pages: 0 });
+    jobId: null, sortie: null, doc: null, pages: 0, scan: false });
   let etat = vide();
   let jeton = 0;          // change à chaque nouveau document : les réponses en retard sont ignorées
   let minuteur = null;
@@ -21,6 +21,32 @@
       e.classList.toggle("cours", i + 1 === n);
     });
   }
+  // Fil d'étapes en tête : un scan ajoute la lecture du texte entre l'analyse et la vérification.
+  function fil(courante) {
+    const pas = [["importer", "Importer"], ["analyser", "Analyser"], ...(etat.scan ? [["scan", "Scan colonnes"]] : []),
+      ["verifier", "Vérifier"], ["traduire", "Traduire"], ["utiliser", "Utiliser"]];
+    const i = pas.findIndex(([cle]) => cle === courante);
+    dessinerFil($("fx-fil"), pas.map((p, j) => [...p, j < i ? "fait" : j === i ? "cours" : ""]));
+  }
+
+  // Bandeau « traitement en cours » : l'icône animée dit ce que toledo fait ; `part` (0 à 1) seulement si mesurée.
+  function traitement(nom, mode, titre, detail = "", part = null) {
+    const place = $("fx-tr-icone");
+    let image = place.firstElementChild;
+    if (image?.dataset.ic !== nom) {     // recréée seulement si elle change : sinon l'animation repartirait à chaque suivi
+      image = icone(nom);
+      image.classList.add("ic-grande");
+      place.replaceChildren(image);
+    }
+    image.dataset.etat = mode;
+    $("fx-tr-titre").textContent = titre;
+    $("fx-tr-detail").textContent = detail;
+    $("fx-tr-barre").hidden = part == null;
+    if (part != null) $("fx-tr-rempli").style.width = `${Math.round(part * 100)}%`;
+    $("fx-traitement").hidden = false;
+  }
+  const finTraitement = () => { $("fx-traitement").hidden = true; };
+
   const resume = (n, texte) => { $(`fx-r${n}`).textContent = texte; };
   const dire = (id, texte, erreur = false) => { $(id).textContent = texte || ""; $(id).classList.toggle("erreur", erreur); };
 
@@ -47,7 +73,9 @@
     $("fx-traduire").disabled = false;
     $("fx-redressement").replaceChildren();
     delete $("fx-redressement").dataset.chemin;
+    finTraitement();
     aller(1);
+    fil("importer");
   }
 
   // ── 1. Déposer ────────────────────────────────────────────────────────────
@@ -57,6 +85,7 @@
     recommencer();
     const moi = jeton;
     dire("fx-info", `⏳ Envoi de ${fichier.name}…`);
+    traitement("export", "actif", "Import du document", fichier.name);
     const form = new FormData();
     form.append("fichier", fichier);
     try {
@@ -65,7 +94,7 @@
       if (!rep.ok) throw new Error(data.detail || `Erreur HTTP ${rep.status}`);
       if (moi === jeton) verifier(data.chemin);
     } catch (e) {
-      if (moi === jeton) dire("fx-info", e.message, true);
+      if (moi === jeton) { finTraitement(); dire("fx-info", e.message, true); }
     }
   }
 
@@ -89,6 +118,8 @@
     copierMenus();
     resume(1, etat.nom);
     aller(2);
+    fil(etat.scan ? "verifier" : "analyser");
+    traitement("redressement", "mesure", "Analyse du document", etat.nom);
     $("fx-scan").hidden = true;
     $("fx-texte").hidden = true;
     dire("fx-verif-etat", "⏳ Lecture du document…");
@@ -118,17 +149,22 @@
           `${d.nb_chapitres} chapitre(s)`, ...d.avertissements];
       }
       dire("fx-verif-etat", "");
+      finTraitement();
+      fil("verifier");
       $("fx-faits").innerHTML = faits.map((f) => `<li>${esc(f)}</li>`).join("");
       $("fx-texte").hidden = false;
       $("fx-continuer").focus({ preventScroll: true });
     } catch (e) {
-      if (moi === jeton) dire("fx-verif-etat", e.message, true);
+      if (moi === jeton) { finTraitement(); dire("fx-verif-etat", e.message, true); }
     }
   }
 
   async function proposerOcr() {
     const moi = jeton;
     dire("fx-verif-etat", "");
+    finTraitement();
+    etat.scan = true;
+    fil("scan");
     $("fx-scan").hidden = false;
     $("fx-scan-message").textContent = "Ce PDF est un scan : ses pages sont des images. Il faut d'abord lire le texte (OCR).";
     $("fx-ocr-lancer").disabled = true;
@@ -150,12 +186,14 @@
   async function lancerOcr() {
     const moi = jeton;
     $("fx-ocr-lancer").disabled = true;
+    traitement("miseenpage", "actif", "Lecture du scan", "En attente dans la file…");
     try {
       await apiPost("/labo/scan-colonnes", { chemin_pdf: etat.chemin, langue_ocr: $("fx-ocr-langue").value || "eng",
         double_page: $("fx-ocr-double").value, page_debut: 1, page_fin: etat.pages }, API_TIMEOUT_LONG_MS);
       suivreOcr(moi);
     } catch (e) {
       $("fx-ocr-lancer").disabled = false;
+      finTraitement();
       dire("fx-ocr-etat", e.message, true);
     }
   }
@@ -169,12 +207,15 @@
       $("fx-ocr-barre").hidden = false;
       const pct = s && s.pages_total ? Math.round((s.pages_faites / s.pages_total) * 100) : 0;
       $("fx-ocr-rempli").style.width = `${pct}%`;
-      dire("fx-ocr-etat", s && s.statut === "en_cours" ? `Page ${s.pages_faites} sur ${s.pages_total}` : "En attente dans la file…");
+      const ou = s && s.statut === "en_cours" ? `Page ${s.pages_faites} sur ${s.pages_total}` : "En attente dans la file…";
+      dire("fx-ocr-etat", ou);
+      traitement("miseenpage", "actif", "Lecture du scan", ou, s && s.pages_total ? s.pages_faites / s.pages_total : null);
       minuteur = setTimeout(() => suivreOcr(moi), 2000);
       return;
     }
     if (s.statut !== "termine" || s.erreur || (s.pages_en_erreur || []).length) {
       $("fx-ocr-lancer").disabled = false;
+      finTraitement();
       dire("fx-ocr-etat", s.erreur || `Lecture incomplète (${(s.pages_en_erreur || []).length} page(s) en erreur) : relancez.`, true);
       return;
     }
@@ -192,6 +233,7 @@
     const sec = etat.analyse?.estimation_temps_secondes;
     $("fx-traduire").textContent = sec ? `Traduire (≈ ${formaterDuree(sec)})` : "Traduire";
     aller(3);
+    fil("traduire");
     chargerGlossaire();
   }
 
@@ -247,6 +289,7 @@
     $("fx-traduire").disabled = true;
     $("fx-reprendre").hidden = true;
     dire("fx-trad-etat", "⏳ Lancement…");
+    traitement("glossaire", "propose", "Traduction", "Lancement…");
     try {
       // Une reprise suit le DOCUMENT (langues, modèle), jamais les menus : sinon elle repart sur une autre sortie.
       const doc = reprise ? etat.doc : null;
@@ -266,6 +309,7 @@
       if (moi !== jeton) return;
       $("fx-traduire").disabled = false;
       $("fx-reprendre").hidden = !reprise;
+      finTraitement();
       dire("fx-trad-etat", e.message, true);
     }
   }
@@ -291,7 +335,13 @@
     dire("fx-trad-etat", doc.statut === "en_attente" ? "En attente dans la file…"
       : `${doc.statut.replace("_", " ")} · ${doc.sections_completees}/${doc.total_sections || "—"} morceaux`,
       doc.statut === "erreur");
-    if (actif) { minuteur = setTimeout(() => suivreTraduction(moi), 2000); return; }
+    if (actif) {
+      traitement("glossaire", doc.statut === "en_cours" ? "propose" : "repos", "Traduction", $("fx-trad-etat").textContent,
+        doc.total_sections ? doc.sections_completees / doc.total_sections : null);
+      minuteur = setTimeout(() => suivreTraduction(moi), 2000);
+      return;
+    }
+    finTraitement();
     if (doc.statut === "termine") versUtiliser(doc);
   }
 
@@ -319,7 +369,9 @@
     document.querySelectorAll("[data-fx-export]").forEach((b) => { b.hidden = featureFlags.reconstruction_scan !== true; });
     $("fx-etude").hidden = !document.documentElement.classList.contains("avance");   // fiches : mode avancé
     dire("fx-export-etat", "");
+    finTraitement();
     aller(4);
+    fil("utiliser");
   }
 
   function ouvrirBibliotheque(vueDocument) {
@@ -332,6 +384,7 @@
     const moi = jeton;
     bouton.disabled = true;
     dire("fx-export-etat", "⏳ Préparation…");
+    traitement(format, "actif", format === "pdf" ? "PDF mis en page" : "HTML interactif", "Préparation…");
     try {
       const titre = etat.nom.replace(/\.[^.]+$/, "");
       const r = await apiPost(`/reconstruction/${format}?chemin_sortie=${encodeURIComponent(sortie)}&titre=${encodeURIComponent(titre)}`,
@@ -342,6 +395,7 @@
       if (moi === jeton) dire("fx-export-etat", e.message, true);
     } finally {
       bouton.disabled = false;
+      if (moi === jeton) finTraitement();
     }
   }
 
@@ -353,11 +407,16 @@
     image.dataset.etat = "efface";
     try {
       dire("fx-export-etat", "⏳ Calque : analyse du PDF…");
+      traitement("calque", "efface", "PDF calque", "Analyse du PDF…");
       const r = await apiPost("/calque", { chemin_pdf: pdfOrigine(d), langue_source: d.langue_source,
         langue_cible: d.langue_cible, modele_ollama: d.modele }, 60000);
       const { alertes } = await suivreCalque(r.chemin_sortie, (s) => {
         image.dataset.etat = s.total_sections ? "pose" : "efface";
-        if (moi === jeton) dire("fx-export-etat", `⏳ Calque : paragraphe ${s.derniere_section_completee}/${s.total_sections || "—"}`);
+        if (moi !== jeton) return;
+        const ou = `Paragraphe ${s.derniere_section_completee}/${s.total_sections || "—"}`;
+        dire("fx-export-etat", `⏳ Calque : ${ou.toLowerCase()}`);
+        traitement("calque", image.dataset.etat, "PDF calque", ou,
+          s.total_sections ? s.derniere_section_completee / s.total_sections : null);
       });
       await telechargerFichier(r.chemin_sortie);
       if (moi === jeton) dire("fx-export-etat", `✅ ${[nomFichier(r.chemin_sortie), ...alertes].join(" · ")}`);
@@ -365,7 +424,7 @@
       if (moi === jeton) dire("fx-export-etat", e.message, true);
     } finally {
       image.dataset.etat = "repos";
-      if (moi === jeton) $("fx-calque").disabled = false;
+      if (moi === jeton) { $("fx-calque").disabled = false; finTraitement(); }
     }
   }
 
@@ -403,7 +462,7 @@
     if (!d) return;
     recommencer();
     etat = { ...vide(), chemin: d.chemin_source, origine: d.chemin_source, nom: d.nom || nomFichier(d.chemin_source),
-      sortie: d.chemin_sortie, doc: d, jobId: d.job_id };
+      sortie: d.chemin_sortie, doc: d, jobId: d.job_id, scan: /_scan_colonnes\.md$/i.test(d.chemin_source || "") };
     copierMenus();
     // Les réglages suivent le DOCUMENT, jamais les menus.
     for (const [id, v] of [["fx-langue-source", d.langue_source], ["fx-langue-cible", d.langue_cible], ["fx-modele", d.modele]]) {
@@ -415,11 +474,14 @@
     vue("nouveau");
     if (d.statut === "termine") { versUtiliser(d); return; }
     aller(3);
+    fil("traduire");
     chargerGlossaire();
     suivreTraduction(jeton);
   }
 
   // ── Écouteurs ─────────────────────────────────────────────────────────────
+
+  fil("importer");
 
   document.querySelectorAll("[data-fx-vue]").forEach((b) => b.addEventListener("click", () => vue(b.dataset.fxVue)));
   $("fx-parcourir").addEventListener("click", () => $("fx-fichier").click());

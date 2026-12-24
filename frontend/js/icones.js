@@ -23,6 +23,7 @@ const ICONES = {
   export: `<path d="M12 40v12h40V40"/><g class="fleche ac"><path d="M32 8v30M21 28l11 11 11-11"/></g>`,
   pdf: `<path d="M16 6h22l12 12v40H16z"/><path d="M38 6v12h12"/><g class="fleche ac"><path d="M33 26v20M25 39l8 8 8-8"/></g>`,
   html: `<path class="chevron-g" d="M22 18L8 32l14 14"/><path class="chevron-d" d="M42 18l14 14-14 14"/><path class="ac" d="M37 12L27 52"/>`,
+  audio: `<path d="M10 24h10l13-11v38L20 40H10z"/><path class="onde ac" d="M41 25c4 4 4 10 0 14"/><path class="onde t2 ac" d="M48 18c8 8 8 20 0 28"/>`,
   signer: `<path d="M8 54h48"/><g class="plume"><path d="M16 46l4-14 24-24 10 10-24 24z"/></g><path class="paraphe ac" d="M10 48c8-8 10 4 18-2s10 2 18-3"/>`,
 };
 

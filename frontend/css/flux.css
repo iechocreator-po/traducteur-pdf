@@ -3,6 +3,10 @@
 .flux { max-width: 860px; }
 .flux-vues { display: flex; gap: 6px; margin: 0 0 16px; }
 .flux-vues button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+.flux-traitement { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 16px; border-color: var(--accent); }
+.flux-traitement[hidden] { display: none; }
+.flux-traitement > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.flux-traitement .barre-conteneur { margin-top: 6px; }
 .flux-depot { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; }
 .flux-depot.is-survol { border-color: var(--accent); background: var(--accent-bg); }
 .flux-faits { margin: 0 0 4px; padding-left: 18px; }

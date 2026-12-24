@@ -509,3 +509,19 @@ async function suivreCalque(cheminSortie, surProgres) {
   }
   return { etat, alertes };
 }
+
+/** Fil d'étapes horizontal (Accueil et Parcours). `pas` : [[cle, libellé, "fait" | "cours" | "saute" | ""]]. */
+function dessinerFil(conteneur, pas) {
+  conteneur.replaceChildren(...pas.map(([, libelle, etat], i) => {
+    const d = document.createElement("div");
+    d.className = `parcours-pas ${etat}`;
+    const pt = document.createElement("div");
+    pt.className = "pt";
+    pt.textContent = etat === "fait" ? "✓" : (etat === "saute" ? "–" : String(i + 1));
+    const lb = document.createElement("div");
+    lb.className = "lb";
+    lb.textContent = libelle;
+    d.append(pt, lb);
+    return d;
+  }));
+}
