@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=71">
+  <link rel="stylesheet" href="css/style.css?v=75">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
@@ -437,6 +437,7 @@
             <button id="doc-signer" class="ds-btn ds-btn--sm" hidden title="Apposer une signature sur un PDF de ce document (copie _signe.pdf)"><span class="ic" data-ic="signer" data-etat="repos"></span><span class="bt-texte">Signer…</span></button>
           </div>
           <div class="outils-groupe">
+            <button type="button" id="doc-pages" class="ds-btn ds-btn--sm" hidden title="Retirer ou ajouter des pages, fusionner avec un autre PDF : un nouveau fichier est écrit"><span class="bt-texte">📄 Pages…</span></button>
             <button type="button" id="doc-chapitres" class="ds-btn ds-btn--sm" title="Traduire d'autres chapitres : ils s'ajoutent au document"><span class="bt-texte">➕ Chapitres</span></button>
             <button type="button" id="doc-supprimer" class="ds-btn ds-btn--sm ds-btn--danger" title="Retirer de la liste (les fichiers sur disque sont conservés)"><span class="bt-texte">🗑 Retirer</span></button>
           </div>
@@ -1467,6 +1468,31 @@
   <!-- ══ Signature électronique (Bibliothèque › ✍ Signer un PDF) ═══════════
        Signature VISUELLE apposée sur une copie <nom>_signe.pdf (services/signature.py).
        Logique : js/bibliotheque-exports.js. -->
+  <!-- Édition des pages d'un PDF : fusion, ajout, retrait (js/editeur-pages.js). -->
+  <dialog id="ep-dialogue" class="ep-dialogue" aria-labelledby="ep-titre">
+    <div class="ep-entete">
+      <h2 id="ep-titre">Modifier les pages</h2>
+      <button type="button" class="ds-btn ds-btn--sm" id="ep-fermer">Fermer</button>
+    </div>
+    <div class="ep-barre">
+      <button type="button" class="ds-btn ds-btn--sm" id="ep-ajouter">➕ Ajouter un PDF à la fin…</button>
+      <input type="file" id="ep-fichier" accept=".pdf" multiple hidden>
+      <span class="aide">Pour insérer au milieu, cliquez sur le « + » entre deux pages.</span>
+    </div>
+    <div class="ep-grille" id="ep-grille"></div>
+    <p class="aide" id="ep-statut" role="status"></p>
+    <div class="ep-resultat" id="ep-resultat" hidden>
+      <span id="ep-resultat-texte"></span>
+      <button type="button" class="ds-btn ds-btn--sm" id="ep-traduire">Traduire ce PDF</button>
+      <button type="button" class="ds-btn ds-btn--sm" id="ep-telecharger">⬇ Télécharger</button>
+    </div>
+    <div class="ep-pied">
+      <span class="aide" id="ep-resume"></span>
+      <label>Nom <input class="ds-input" id="ep-nom" maxlength="200" autocomplete="off"></label>
+      <button type="button" class="ds-btn ds-btn--primary" id="ep-enregistrer">Enregistrer le nouveau PDF</button>
+    </div>
+  </dialog>
+
   <dialog id="sig-dialog" class="sig-dialog" aria-labelledby="sig-titre">
     <form method="dialog" class="sig-form" id="sig-form">
       <div class="sig-entete">
@@ -1545,15 +1571,16 @@
   </dialog>
 
   <script src="js/commun.js?v=20"></script>
-  <script src="js/module-import.js?v=28"></script>
+  <script src="js/module-import.js?v=29"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=2"></script>
   <script src="js/redressement.js?v=3"></script>
   <script src="js/calque-zones.js?v=4"></script>
   <script src="js/bibliotheque-exports.js?v=16"></script>
-  <script src="js/bibliotheque-vues.js?v=2"></script>
+  <script src="js/bibliotheque-vues.js?v=3"></script>
   <script src="js/glossaire-document.js?v=6"></script>
   <script src="js/glossaires-gestion.js?v=1"></script>
+  <script src="js/editeur-pages.js?v=3"></script>
   <script src="js/module-flux.js?v=6"></script>
   <script src="js/module-illustrations.js?v=1"></script>
   <script src="js/module-laboratoire.js?v=15"></script>

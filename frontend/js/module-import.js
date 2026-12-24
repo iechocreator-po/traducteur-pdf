@@ -568,6 +568,15 @@
       entete.append(badge, nom, pill);
 
       if (item.stage !== "lance") {
+        if (item.type === "PDF") {
+          const modifier = document.createElement("button");
+          modifier.type = "button";
+          modifier.className = "ds-btn ds-btn--sm";
+          modifier.textContent = "📄 Pages…";
+          modifier.title = "Retirer ou ajouter des pages, fusionner avec un autre PDF : un nouveau fichier est écrit";
+          modifier.addEventListener("click", () => document.dispatchEvent(new CustomEvent("modifier-pages", { detail: item.chemin })));
+          entete.appendChild(modifier);
+        }
         const retirer = document.createElement("button");
         retirer.className = "lot-retirer";
         retirer.textContent = "✕";

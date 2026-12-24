@@ -1618,6 +1618,52 @@ def choisir_redressement(req: ChoixRedressementRequest) -> dict:
     return {"pages": redressement.choisir(chemin, req.page, req.redresser)}
 
 
+# ── Édition des pages : fusionner, ajouter, retirer (services/edition_pages.py) ──
+
+class PageSource(BaseModel):
+    chemin: str
+    page: int = Field(ge=1)
+
+
+class EditionPdfRequest(BaseModel):
+    pages: list[PageSource] = Field(max_length=5000)
+    nom: str = Field(default="", max_length=200)
+
+
+@router.get("/edition-pdf/info")
+def infos_edition_pdf(chemin_pdf: str) -> dict:
+    from app.services import edition_pages
+    chemin = valider_chemin_source(chemin_pdf, extensions=(".pdf",), label="PDF")
+    try:
+        return edition_pages.infos(chemin)
+    except edition_pages.EditionInvalide as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.get("/edition-pdf/vignette")
+def vignette_edition_pdf(chemin_pdf: str, page: int = 1):
+    from fastapi.responses import Response
+
+    from app.services import edition_pages
+    chemin = valider_chemin_source(chemin_pdf, extensions=(".pdf",), label="PDF")
+    try:
+        return Response(edition_pages.vignette(chemin, page), media_type="image/png")
+    except edition_pages.EditionInvalide as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.post("/edition-pdf")
+def composer_pdf(req: EditionPdfRequest) -> dict:
+    """Écrit un nouveau PDF à côté de la première source ; aucun fichier existant n'est modifié."""
+    from app.services import edition_pages
+    sources = {p.chemin for p in req.pages}
+    valides = {c: valider_chemin_source(c, extensions=(".pdf",), label="PDF") for c in sources}
+    try:
+        return edition_pages.composer([(valides[p.chemin], p.page) for p in req.pages], req.nom)
+    except edition_pages.EditionInvalide as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 @router.get("/calque/apercu")
 def apercu_page_calque(chemin_pdf: str, page: int = 1, redresser: bool | None = None):
     """La page en PNG, fond de l'éditeur de zones. `redresser` absent : le choix enregistré pour cette page."""

@@ -1489,3 +1489,29 @@ details.reglages-lot > summary .aide { margin: 0; }
 .biblio-sidebar .sidebar-section { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .biblio-sidebar .sidebar-section:first-child { flex: 3 1 0; }
 .biblio-sidebar .sidebar-section:last-child { flex: 2 1 0; }
+
+/* ── Édition des pages d'un PDF (js/editeur-pages.js) ── */
+.ep-dialogue { width: min(1000px, 94vw); height: min(760px, 90vh); padding: 1rem; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); color: var(--text); }
+.ep-dialogue[open] { display: flex; flex-direction: column; gap: .6rem; }
+.ep-dialogue::backdrop { background: rgba(0, 0, 0, .45); }
+.ep-entete, .ep-barre, .ep-pied, .ep-resultat { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.ep-entete { justify-content: space-between; }
+.ep-entete h2 { margin: 0; }
+.ep-grille { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: .8rem;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); padding: .2rem; }
+.ep-page { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 0; }
+.ep-vignette { width: 100%; aspect-ratio: 3 / 4; padding: 0; border: 2px solid var(--border); border-radius: 8px;
+  background: var(--surface); overflow: hidden; }
+.ep-vignette img { width: 100%; height: 100%; object-fit: contain; }
+.ep-emplacement { display: flex; align-items: stretch; gap: .3rem; min-width: 0; }
+.ep-emplacement .ep-page { flex: 1; }
+button.ep-inserer { flex: none; width: 1.8rem; margin: 0; padding: 0; border: 2px dashed var(--accent); border-radius: 8px; background: transparent;
+  color: var(--accent); font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.ep-inserer:hover, .ep-inserer:focus-visible { background: var(--accent); color: var(--surface); }
+.ep-grille > .ep-inserer { justify-self: start; }
+.ep-page.retiree .ep-vignette { opacity: .3; border-style: dashed; }
+.ep-page figcaption { font-size: .75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-pied { justify-content: flex-end; }
+.ep-pied #ep-resume { margin-right: auto; }
+.ep-pied .ds-input { width: 18rem; max-width: 60vw; }

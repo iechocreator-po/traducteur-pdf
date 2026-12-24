@@ -36,6 +36,7 @@
   }
 
   // Actions portées par l'Accueil (js/module-import.js) : ses documents terminés n'y sont plus listés.
+  $("doc-pages").addEventListener("click", () => document.dispatchEvent(new CustomEvent("modifier-pages", { detail: doc.chemin_source })));
   $("doc-chapitres").addEventListener("click", () => document.dispatchEvent(new CustomEvent("completer-chapitres", { detail: doc })));
   $("doc-supprimer").addEventListener("click", () => document.dispatchEvent(new CustomEvent("supprimer-document", { detail: doc })));
   $("vue-texte").addEventListener("click", () => {
@@ -52,6 +53,7 @@
   document.addEventListener("doc-actif", (e) => {
     doc = e.detail;
     $("biblio-outils").hidden = !doc;
+    $("doc-pages").hidden = !doc || estMarkdown(doc.chemin_source);
     if (!doc) {                         // document supprimé : retour à l'écran vide
       for (const id of ["lecture-bandeau", "lecture-infos", "lecture-echec", "barre-audio"]) $(id).hidden = true;
       $("lecture-vide").hidden = false;
