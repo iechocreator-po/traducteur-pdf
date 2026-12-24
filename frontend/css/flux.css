@@ -11,8 +11,9 @@
 .flux-volet > summary::-webkit-details-marker { display: none; }
 .flux-volet > summary::after { content: "▸"; margin-left: 4px; }
 .flux-volet[open] > summary::after { content: "▾"; }
-.flux-retour { margin: 0 0 12px; }
-.flux-retour[hidden] { display: none; }
+.se-etape .cliquable { cursor: pointer; }
+.se-etape .se-num.cliquable:hover, .se-etape .se-num.cliquable:focus-visible { box-shadow: 0 0 0 4px var(--accent-bg); }
+.se-etape h3.cliquable:hover { color: var(--accent); }
 .parcours-pas.cliquable { cursor: pointer; }
 .parcours-pas.cliquable:hover .lb, .parcours-pas.cliquable:focus-visible .lb { text-decoration: underline; color: var(--accent); }
 .flux-depot { border: 1px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; }

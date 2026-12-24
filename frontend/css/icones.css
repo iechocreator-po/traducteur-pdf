@@ -96,4 +96,8 @@
 :is(summary:hover, summary:focus-visible, [open] > summary) .ic .copie { transform: translate(-7px, 7px); }
 :is(summary:hover, summary:focus-visible) .ic .fleche { animation: ic-descendre .8s ease-in-out infinite; }
 
-@media (prefers-reduced-motion: reduce) { .ic svg * { animation: none !important; transition: none !important; } }
+.ic[data-ic="sablier"] { width: 18px; height: 18px; }
+.ic[data-ic="sablier"] svg { animation: ic-retourner 1.8s ease-in-out infinite; }
+@keyframes ic-retourner { 0%, 45% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+
+@media (prefers-reduced-motion: reduce) { .ic svg, .ic svg * { animation: none !important; transition: none !important; } }

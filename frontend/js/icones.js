@@ -31,6 +31,7 @@ const ICONES = {
     <path class="trait ac" d="M22 30h20"/><path class="trait t2 ac" d="M22 39h20"/><path class="trait t3 ac" d="M22 48h12"/>`,
   proposer: `<path class="etincelle ac" d="M27 12l5 15 15 5-15 5-5 15-5-15-15-5 15-5z"/><path class="etincelle t2" d="M49 40l2.500 7 7 2.500-7 2.500-2.500 7-2.500-7-7-2.500 7-2.500z"/>`,
   reutiliser: `<rect x="9" y="19" width="31" height="37" rx="4"/><rect class="copie ac" x="24" y="8" width="31" height="37" rx="4"/>`,
+  sablier: `<path d="M18 8h28M18 56h28M20 8c0 14 12 16 12 24s-12 10-12 24M44 8c0 14-12 16-12 24s12 10 12 24"/><path class="ac" d="M26 18h12M32 32v8M25 50h14"/>`,
   signer: `<path d="M8 54h48"/><g class="plume"><path d="M16 46l4-14 24-24 10 10-24 24z"/></g><path class="paraphe ac" d="M10 48c8-8 10 4 18-2s10 2 18-3"/>`,
 };
 
@@ -52,3 +53,24 @@ function icone(nom, etat = "repos") {
 const etatGlossaire = (nb, attente) => (attente ? "valider" : nb ? "pret" : "repos");
 
 document.querySelectorAll(".ic[data-ic]").forEach(dessinerIcone);
+
+// Un message d'attente s'écrit « ⏳ … » partout : l'emoji est remplacé ici par le sablier de l'application.
+function habillerAttente(noeud) {
+  const parent = noeud.parentNode;
+  if (!parent || parent.nodeName === "OPTION" || !noeud.nodeValue.startsWith("⏳")) return;
+  noeud.nodeValue = noeud.nodeValue.replace(/^⏳\s*/, "");
+  parent.insertBefore(icone("sablier"), noeud);
+}
+function habillerAttentes(racine) {
+  if (racine.nodeType === Node.TEXT_NODE) return habillerAttente(racine);
+  const textes = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT);
+  const liste = [];
+  while (textes.nextNode()) liste.push(textes.currentNode);
+  liste.forEach(habillerAttente);
+}
+new MutationObserver((mutations) => {
+  for (const m of mutations) {
+    if (m.type === "characterData") habillerAttente(m.target);
+    else m.addedNodes.forEach(habillerAttentes);
+  }
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true });

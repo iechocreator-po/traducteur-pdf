@@ -1265,16 +1265,20 @@ def durees_de_traduction(chemin_source: str) -> dict:
     traductions mesurées pour un modèle : « insuffisant »."""
     chemin = valider_chemin_source(chemin_source, extensions=(".pdf", ".md"), label="Document")
 
+    import fitz
+
     from app.config.settings import MODELES_RECOMMANDES
     from app.services import stats
     from app.services.ollama_client import lister_modeles
-    from app.services.pdf_extractor import extraire_texte
 
     if chemin.lower().endswith(".md"):
         with open(chemin, encoding="utf-8", errors="replace") as f:
             texte = f.read()
     else:
-        texte = extraire_texte(chemin)
+        # Seul le nombre de caractères compte : la lecture brute suffit (0,1 s), contre 27 s pour 10 pages avec
+        # l'extraction Markdown complète, à quelques pour cent près.
+        with fitz.open(chemin) as pdf:
+            texte = "".join(page.get_text() for page in pdf)
     installes = {m["nom"] for m in lister_modeles()}
     modeles = [m for m in MODELES_RECOMMANDES if m["nom"] in installes]
     caracteres = len(texte.strip())

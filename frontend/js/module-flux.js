@@ -35,9 +35,19 @@
       .filter((cle) => cle !== courante && (cle !== "scan" || !estMarkdown(etat.origine || "")));
     dessinerFil($("fx-fil"), pas.map((p, j) => [...p, j < i ? "fait" : j === i ? "cours" : ""]),
       { accessibles, surClic: allerA });
-    const avant = pas.slice(0, i).map(([cle]) => cle).filter((cle) => accessibles.includes(cle)).pop();
-    $("fx-retour").hidden = !avant;
-    $("fx-retour").onclick = () => allerA(avant);
+    // Axe vertical : mêmes étapes accessibles, au numéro ou au titre.
+    [["importer"], ["verifier", "scan"], ["traduire"], ["utiliser"]].forEach((cles, n) => {
+      const cible = cles.find((cle) => accessibles.includes(cle));
+      for (const el of etapes[n].querySelectorAll(".se-num, h3")) {
+        el.classList.toggle("cliquable", !!cible);
+        el.onclick = cible ? () => allerA(cible) : null;
+        el.onkeydown = cible ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); allerA(cible); } } : null;
+        if (el.matches(".se-num")) {
+          if (cible) { el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", `Étape ${n + 1}`); }
+          else { el.removeAttribute("tabindex"); el.removeAttribute("role"); el.removeAttribute("aria-label"); }
+        }
+      }
+    });
   }
 
   // Revenir (ou retourner) à une étape déjà atteinte : on n'efface rien et on ne relance rien tout seul.
@@ -159,6 +169,10 @@
     copierMenus();
     resume(1, etat.nom);
     aller(2);
+    etat.atteint = "importer";   // nouvelle lecture : les étapes suivantes sont à refaire
+    etat.estime = false;
+    $("fx-continuer").disabled = true;
+    $("fx-durees").replaceChildren();
     fil("verifier");
     traitement("redressement", "mesure", "Analyse du document", etat.nom);
     $("fx-scan").hidden = true;
@@ -193,7 +207,6 @@
       finTraitement();
       $("fx-faits").innerHTML = faits.map((f) => `<li>${esc(f)}</li>`).join("");
       $("fx-texte").hidden = false;
-      $("fx-continuer").focus({ preventScroll: true });
       chargerDurees(chemin);
     } catch (e) {
       if (moi === jeton) { finTraitement(); dire("fx-verif-etat", e.message, true); }
@@ -204,12 +217,17 @@
   async function chargerDurees(chemin) {
     const moi = jeton;
     etat.durees = null;
-    $("fx-durees").replaceChildren();
+    etat.estime = false;
+    $("fx-continuer").disabled = true;
+    $("fx-durees").innerHTML = '<p class="se-note">⏳ Estimation du temps de traduction…</p>';
     try {
       const r = await apiGet(`/stats/durees?${new URLSearchParams({ chemin_source: chemin })}`, API_TIMEOUT_LONG_MS);
       if (moi !== jeton) return;
       etat.durees = r.durees;
-    } catch { return; /* inconnu : rien d'affiché */ }
+    } catch { if (moi !== jeton) return; /* inconnu : annoncé « indisponible » */ }
+    etat.estime = true;
+    $("fx-continuer").disabled = false;
+    $("fx-continuer").focus({ preventScroll: true });
     majDurees();
   }
 
@@ -220,6 +238,9 @@
     }));
     const sec = dureeDuModele(etat.durees, $("fx-modele").value) ?? etat.analyse?.estimation_temps_secondes;
     $("fx-traduire").textContent = sec ? `Traduire (≈ ${formaterEstimation(sec)})` : "Traduire";
+    if (etat.estime && !etat.durees?.length) {
+      $("fx-durees").innerHTML = `<p class="se-note">Temps de traduction estimé : ${sec ? `≈ ${formaterEstimation(sec)}` : "indisponible"}</p>`;
+    }
   }
 
   async function proposerOcr() {
