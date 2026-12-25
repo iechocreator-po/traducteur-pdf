@@ -102,6 +102,9 @@ masqués (`⟦IMGk⟧`) avant Ollama et restaurés ; affichage via `GET /api/ima
 - **Styles visuels** (⚙ Réglages → « Style de l'interface », 7 styles) : web `<html data-style>` + `css/styles-visuels.css`
   (chargé après `theme-toledo.css`), grille `js/reglages-styles.js` ; macOS `StylesVisuels.swift`. Ajouter un style = tokens ×3,
   `.apercu-<id>`, id dans `STYLES_IDS` et `STYLES_VISUELS`, `case` Swift. Polices système seulement (jamais de CDN).
+- **Habillage « planche »** (flag `interface_planche`, off) : `css/planche/` + `js/planche.js`, tout sous `html.planche` ;
+  remplace les styles visuels tant qu'il est actif. Seule exception, avec `styles-visuels.css`, aux règles « pas de hex » et
+  « polices système seulement » (trois polices OFL servies en local). Plan : `docs/plan-transformation-pdf-os.md`.
 - **Repères d'interface** : lettre par module, lettre+numéro par carte, dérivés du DOM, OFF par défaut ; sur macOS le numéro
   d'une carte est écrit à la main (seul identifiant en dur du portfolio).
 

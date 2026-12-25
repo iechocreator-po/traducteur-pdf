@@ -66,6 +66,10 @@ FLAGS_PAR_DEFAUT = {
     # endroit, fond et images intacts (services/calque*.py). Écrit `_calque.pdf` à côté de la traduction, ne modifie jamais
     # la source. Couvre aussi les scans (texte effacé dans l'image, services/calque_scan.py) → « on » partout (JP, 22/12/2026).
     "export_calque": True,
+    # Habillage « planche » (docs/plan-transformation-pdf-os.md, lot 1) : rail des modules à gauche, planche quadrillée
+    # verte, plateaux blancs, polices embarquées. Remplace les styles visuels tant qu'il est actif. Frontend seulement
+    # (js/planche.js, css/planche/) → « off » par défaut jusqu'à la parité.
+    "interface_planche": False,
 }
 
 EXTRACTEURS_PDF = [

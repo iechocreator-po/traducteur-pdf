@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
+  <link rel="stylesheet" href="css/planche/planche.css?v=1">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -29,6 +30,11 @@
       // Format des commutateurs ON/OFF (absent = « rond », le bouton d'origine).
       var cm = localStorage.getItem("toledo-commutateur");
       if (cm && cm !== "rond") document.documentElement.setAttribute("data-commutateur", cm);
+      // Habillage « planche » (flag interface_planche) : dernier état connu, confirmé ensuite par js/planche.js.
+      if (localStorage.getItem("toledo-planche") === "1") {
+        document.documentElement.classList.add("planche");
+        document.documentElement.removeAttribute("data-style");
+      }
     })();
   </script>
 </head>
@@ -63,6 +69,9 @@
     </div>
     <button type="button" id="bouton-reglages" class="icon-btn" aria-label="Réglages" title="Réglages">⚙</button>
   </header>
+
+  <!-- Habillage « planche » seulement : sections du module affiché (js/planche.js). -->
+  <div id="planche-outils" class="planche-outils" role="toolbar" aria-label="Sections de la page" hidden></div>
 
   <!-- ── Réglages (⚙) : panneau plein écran ──────────────────────────────── -->
   <div id="reglages-overlay" class="reglages-overlay" role="dialog" aria-modal="true" aria-label="Réglages" hidden>
@@ -1563,6 +1572,7 @@
   </dialog>
 
   <script src="js/commun.js?v=26"></script>
+  <script src="js/planche.js?v=1"></script>
   <script src="js/module-import.js?v=34"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=6"></script>
