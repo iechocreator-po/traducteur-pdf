@@ -6,7 +6,7 @@ métier — elle valide les entrées et délègue aux services/agents.
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
@@ -1667,13 +1667,13 @@ def infos_edition_pdf(chemin_pdf: str) -> dict:
 
 
 @router.get("/edition-pdf/vignette")
-def vignette_edition_pdf(chemin_pdf: str, page: int = 1):
+def vignette_edition_pdf(chemin_pdf: str, page: int = 1, largeur: int = Query(180, ge=80, le=2400)):
     from fastapi.responses import Response
 
     from app.services import edition_pages
     chemin = valider_chemin_source(chemin_pdf, extensions=(".pdf",), label="PDF")
     try:
-        return Response(edition_pages.vignette(chemin, page), media_type="image/png")
+        return Response(edition_pages.vignette(chemin, page, largeur), media_type="image/png")
     except edition_pages.EditionInvalide as e:
         raise HTTPException(status_code=422, detail=str(e))
 

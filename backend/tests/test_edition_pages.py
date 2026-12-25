@@ -81,3 +81,26 @@ def test_routes(tmp_path):
     r = client.post("/api/edition-pdf", json={"pages": [{"chemin": a, "page": 2}], "nom": "court"})
     assert r.status_code == 200 and _textes(r.json()["chemin"]) == ["a-2"]
     assert client.post("/api/edition-pdf", json={"pages": [{"chemin": str(tmp_path / "x.pdf"), "page": 1}]}).status_code == 404
+
+
+def test_infos_donne_la_taille_de_chaque_page(tmp_path):
+    chemin = str(tmp_path / "formats.pdf")
+    doc = pymupdf.open()
+    doc.new_page(width=200, height=300)
+    doc.new_page(width=400, height=100)
+    doc.save(chemin)
+    doc.close()
+    assert ep.infos(chemin)["tailles"] == [[200.0, 300.0], [400.0, 100.0]]
+
+
+def test_image_de_page_a_la_largeur_demandee_et_bornee(tmp_path, monkeypatch):
+    a = _pdf(tmp_path, "a", 1)
+    client = TestClient(app)
+    params = {"chemin_pdf": a, "page": 1, "largeur": 800}
+    reponse = client.get("/api/edition-pdf/vignette", params=params)
+    assert reponse.status_code == 200
+    assert pymupdf.Pixmap(reponse.content).width == 800
+    assert client.get("/api/edition-pdf/vignette", params={**params, "largeur": 5000}).status_code == 422
+    monkeypatch.setattr(ep, "PIXELS_MAX", 10_000)
+    image = pymupdf.Pixmap(ep.vignette(a, 1, 2400))
+    assert image.width * image.height <= 10_500

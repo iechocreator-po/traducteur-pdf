@@ -104,6 +104,17 @@ décrire : panneau de détails, onglet du document, pied avec pagination et éta
 
 Pour l'activer : `"interface_planche": true` dans `backend/app/config/feature_flags.json` (local), ou la Console de bilbao.
 
+### État du lot 2 (25/12/2026)
+
+Livré derrière le même flag : onglet « Document », écran de départ (dépôt, quatre travaux, documents déjà traduits),
+vignettes, feuille avec règles en centimètres, zoom, navigation (boutons et flèches), panneau de détails et pastille du
+document dans la barre du haut. Le document ouvert suit vers Parcours, Bibliothèque, Glossaire et Illustrations
+(`js/planche-document.js`). Un Markdown s'affiche en texte, sans pages. Le rendu des pages réutilise
+`/api/edition-pdf/info` et `/vignette` (tailles des pages et largeur demandée ajoutées).
+
+**Reporté au lot 3** : transmettre le document à Accueil, Laboratoire (Pages, Scan), Signer et Convertir ; onglet
+Document comme vue d'ouverture par défaut. Sur écran étroit, la pastille est masquée.
+
 ## 5. Couverture des grandes fonctions de PDF-OS
 
 | Fonction | Toledo aujourd'hui | Moyen | Lot |

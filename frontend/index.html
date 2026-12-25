@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
   <link rel="stylesheet" href="css/planche/planche.css?v=2">
+  <link rel="stylesheet" href="css/planche/document.css?v=1">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -237,6 +238,54 @@
   </div>
 
   <!-- ══ Module A : Nouveau document ═══════════════════════════════════════ -->
+  <!-- ── Document ouvert (habillage « planche » seulement, js/planche-document.js) ── -->
+  <main id="module-document" class="module module-document" hidden>
+    <p id="doc-message" class="doc-message" role="status"></p>
+    <div id="doc-depart" class="doc-depart">
+      <h1>Ouvrir un document</h1>
+      <div id="doc-depot" class="doc-depot">
+        <p>Glissez un PDF ou un Markdown ici.</p>
+        <button type="button" id="doc-parcourir" class="ds-btn ds-btn--primary">Parcourir…</button>
+        <input type="file" id="doc-fichier" accept=".pdf,.md" hidden>
+      </div>
+      <div class="doc-travaux">
+        <button type="button" data-doc-travail="flux"><strong>Traduire</strong><span>Déposer, vérifier, traduire</span></button>
+        <button type="button" data-doc-travail="bibliotheque"><strong>Lire</strong><span>Mes traductions, audio, fiches</span></button>
+        <button type="button" data-doc-travail="glossaire"><strong>Glossaire</strong><span>Fixer le vocabulaire</span></button>
+        <button type="button" data-doc-travail="nettoyer"><strong>Nettoyer</strong><span>Scan, colonnes, gros bloc</span></button>
+      </div>
+      <h2 id="doc-recents-titre" class="doc-message" hidden>Déjà traduits</h2>
+      <div id="doc-recents" class="doc-recents"></div>
+    </div>
+    <div id="doc-ouvert" class="doc-ouvert" hidden>
+      <nav id="doc-vignettes" class="doc-vignettes" aria-label="Pages"></nav>
+      <div id="doc-scene" class="doc-scene">
+        <figure id="doc-feuille" class="doc-feuille">
+          <img id="doc-image" alt="">
+          <figcaption id="doc-legende" class="doc-legende"></figcaption>
+        </figure>
+        <div id="doc-texte" class="doc-texte" hidden></div>
+        <div id="doc-pied" class="doc-pied">
+          <button type="button" id="doc-precedente" aria-label="Page précédente">‹</button>
+          <span id="doc-position"></span>
+          <button type="button" id="doc-suivante" aria-label="Page suivante">›</button>
+          <button type="button" id="doc-moins" aria-label="Réduire">−</button>
+          <button type="button" id="doc-zoom" title="Ajuster à la largeur"></button>
+          <button type="button" id="doc-plus" aria-label="Agrandir">+</button>
+        </div>
+      </div>
+      <aside class="doc-details" aria-label="Détails du document">
+        <h2 id="doc-nom"></h2>
+        <dl><dt>Pages</dt><dd id="doc-pages"></dd><dt>État</dt><dd id="doc-etat"></dd></dl>
+        <p id="doc-chemin" class="doc-chemin"></p>
+        <button type="button" id="doc-traduire" class="ds-btn ds-btn--sm ds-btn--primary">Traduire</button>
+        <button type="button" id="doc-lire" class="ds-btn ds-btn--sm">Lire la traduction</button>
+        <button type="button" id="doc-glossaire-ouvrir" class="ds-btn ds-btn--sm">Glossaire</button>
+        <button type="button" id="doc-illustrer" class="ds-btn ds-btn--sm">Illustrer</button>
+      </aside>
+    </div>
+  </main>
+
   <main id="module-import" class="module module-centre">
 
     <!-- Parcours par objectif (maquette 2, 11/10/2026) : on choisit ce qu'on veut faire, l'app montre
@@ -1573,8 +1622,8 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=26"></script>
-  <script src="js/planche.js?v=2"></script>
+  <script src="js/commun.js?v=27"></script>
+  <script src="js/planche.js?v=3"></script>
   <script src="js/module-import.js?v=34"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=6"></script>
@@ -1585,8 +1634,8 @@
   <script src="js/glossaire-document.js?v=7"></script>
   <script src="js/glossaires-gestion.js?v=4"></script>
   <script src="js/editeur-pages.js?v=3"></script>
-  <script src="js/module-flux.js?v=14"></script>
-  <script src="js/module-illustrations.js?v=1"></script>
+  <script src="js/module-flux.js?v=15"></script>
+  <script src="js/module-illustrations.js?v=2"></script>
   <script src="js/module-laboratoire.js?v=16"></script>
   <script src="js/module-chronique.js?v=2"></script>
   <script src="vendor/anticipation/anticipation-ui.js"></script>
@@ -1601,5 +1650,6 @@
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=14"></script>
   <script>initUiIds(); rendreListeCartesLab(); // en dernier : numérote les cartes déjà en place (js/ui-ids.js), puis affiche leurs repères dans la liste des Réglages</script>
+  <script src="js/planche-document.js?v=1"></script>
 </body>
 </html>

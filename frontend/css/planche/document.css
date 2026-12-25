@@ -1,0 +1,73 @@
+/* Vue « Document » (habillage planche, lot 2). Le module n'est atteignable qu'avec l'onglet créé par
+   js/planche-document.js ; hors planche, rien n'est affiché. */
+.module-document { display: none; }
+html.planche .module-document:not([hidden]) { display: block; padding: 8px 12px 16px 4px; }
+html.planche .onglet-document { order: -1; --picto: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>'); }
+
+/* Pastille du document ouvert, dans la barre du haut. */
+.doc-pastille { display: none; }
+html.planche .doc-pastille:not([hidden]) { display: flex; align-items: center; min-width: 0; max-width: 340px; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--plateau); }
+.doc-pastille button { border: 0; background: transparent; color: var(--text); font: 500 0.82rem var(--font-sans); padding: 8px 10px; cursor: pointer; }
+.doc-pastille button:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.doc-message { margin: 0; font-size: 0.85rem; color: var(--text); }
+.doc-message.est-erreur { color: var(--red); }
+.doc-message:empty { display: none; }
+
+/* Écran de départ. */
+.doc-depart { max-width: 720px; margin: 24px auto; display: flex; flex-direction: column; gap: 16px; }
+.doc-depot { border: 2px dashed var(--text-3); border-radius: var(--radius-lg); padding: 28px 16px; text-align: center; }
+.doc-depot.is-survol { border-color: var(--accent); background: var(--accent-bg); }
+.doc-travaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.doc-travaux button { text-align: left; border: 0; cursor: pointer; font: inherit; color: var(--text); padding: 14px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--plateau); }
+.doc-travaux button:hover { background: var(--accent-bg); }
+.doc-travaux strong { display: block; margin-bottom: 4px; }
+.doc-travaux span { font-size: 0.8rem; color: var(--text-2); }
+.doc-recents { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Document ouvert : vignettes | scène | détails. */
+.doc-ouvert { display: grid; grid-template-columns: 112px minmax(0, 1fr) 250px; gap: 12px; align-items: start; }
+.doc-ouvert[hidden], .doc-depart[hidden] { display: none; }
+.doc-vignettes, .doc-details { scrollbar-width: none; position: sticky; top: calc(var(--hauteur-barre) + 8px); max-height: calc(100vh - var(--hauteur-barre) - 24px); overflow-y: auto; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--plateau); }
+.doc-vignettes { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.doc-vignettes[hidden] { display: none; }
+.doc-vignettes button { border: 2px solid transparent; border-radius: 6px; background: transparent; padding: 2px; cursor: pointer; font: 500 0.7rem var(--font-mono); color: var(--text-3); }
+.doc-vignettes button[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
+.doc-vignettes img { display: block; width: 100%; height: auto; background: white; }
+.doc-details { padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; }
+.doc-details h2 { margin: 0; font: 450 1.2rem/1.25 var(--planche-serif); overflow-wrap: anywhere; }
+.doc-details dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
+.doc-details dt { color: var(--text-3); }
+.doc-details dd { margin: 0; }
+.doc-details .doc-chemin { margin: 0; font: 0.7rem/1.4 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
+
+.doc-scene { min-width: 0; overflow-x: auto; padding: 8px 0; }
+/* La feuille : règles graduées en centimètres en haut et à gauche, ombre portée, légende en capitales. */
+.doc-feuille { position: relative; margin: 30px auto 0; --trait: color-mix(in srgb, var(--text) 45%, transparent); }
+.doc-feuille[hidden] { display: none; }
+.doc-feuille::before, .doc-feuille::after { content: ""; position: absolute; pointer-events: none; }
+.doc-feuille::before { left: 0; right: 0; top: -16px; height: 10px; background: repeating-linear-gradient(90deg, var(--trait) 0 1px, transparent 1px var(--cm)); }
+.doc-feuille::after { top: 0; bottom: 0; left: -16px; width: 10px; background: repeating-linear-gradient(var(--trait) 0 1px, transparent 1px var(--cm)); }
+.doc-feuille img { display: block; width: 100%; height: auto; background: white; box-shadow: var(--plateau); }
+.doc-legende { margin: 10px 0 0; text-align: center; font: 500 0.68rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); overflow-wrap: anywhere; }
+.doc-texte { margin: 0 auto; max-width: 720px; padding: 32px; white-space: pre-wrap; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--plateau); font: 1rem/1.6 var(--planche-serif); }
+.doc-texte[hidden] { display: none; }
+.doc-pied { position: sticky; bottom: 10px; z-index: 5; display: flex; align-items: center; gap: 4px; width: fit-content; margin: 12px auto 0; padding: 5px; background: var(--surface); border-radius: 12px; box-shadow: var(--plateau); font: 500 0.8rem var(--font-mono); }
+.doc-pied[hidden] { display: none; }
+.doc-pied button { border: 0; border-radius: 8px; background: transparent; color: var(--text); min-width: 32px; height: 32px; padding: 0 8px; cursor: pointer; font: inherit; }
+.doc-pied button:hover:not(:disabled) { background: var(--accent-bg); color: var(--accent); }
+.doc-pied button:disabled { opacity: 0.35; cursor: default; }
+
+@media (max-width: 1100px) {
+  .doc-ouvert { grid-template-columns: 96px minmax(0, 1fr); }
+  .doc-details { grid-column: 1 / -1; position: static; max-height: none; order: -1; }
+}
+@media (max-width: 760px) {
+  html.planche .module-document:not([hidden]) { padding: 8px; }
+  .doc-ouvert { grid-template-columns: minmax(0, 1fr); }
+  .doc-vignettes { position: static; flex-direction: row; overflow-x: auto; }
+  .doc-vignettes button { flex: 0 0 64px; }
+  .doc-pied { bottom: 74px; }
+  /* Pas la place dans la barre : le nom est dans le panneau, l'onglet Document y mène. */
+  html.planche .doc-pastille:not([hidden]) { display: none; }
+}

@@ -536,6 +536,8 @@
     enregistrerFiche();
   });
   document.addEventListener("doc-actif", (e) => { docBibliotheque = e.detail?.chemin_sortie || null; });
+  // Vue Document (habillage « planche ») : le module est déjà affiché quand elle transmet son document.
+  document.addEventListener("planche-illustrer", (e) => { docBibliotheque = e.detail.chemin_sortie; afficher(); });
   document.addEventListener("module-affiche", (e) => { if (e.detail === "illustrations") afficher(); });
   document.addEventListener("flags-charges", async () => {
     document.querySelector('.onglet-module[data-module="illustrations"]').hidden = !actif();

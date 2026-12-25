@@ -165,6 +165,7 @@
     const moi = jeton;
     etat.chemin = chemin;
     etat.origine = etat.origine || chemin;
+    document.dispatchEvent(new CustomEvent("document-choisi", { detail: { chemin: etat.origine } }));
     etat.nom = nomFichier(etat.origine);
     copierMenus();
     resume(1, etat.nom);
@@ -565,6 +566,19 @@
     chargerGlossaire();
     suivreTraduction(jeton);
   }
+
+  // Document ouvert dans l'habillage « planche » (js/planche-document.js). Un travail déjà sur ce document n'est pas repris.
+  document.addEventListener("planche-traduire", async (e) => {
+    const { chemin, sortie } = e.detail;
+    if (etat.origine === chemin) return;
+    if (sortie) {
+      await chargerDocuments();
+      if (documents.some((d) => d.chemin_sortie === sortie)) return ouvrirDocument(sortie);
+    }
+    recommencer();
+    vue("nouveau");
+    verifier(chemin);
+  });
 
   // ── Écouteurs ─────────────────────────────────────────────────────────────
 

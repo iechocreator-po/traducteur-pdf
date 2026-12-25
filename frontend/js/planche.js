@@ -10,8 +10,8 @@
   "use strict";
   const racine = document.documentElement;
   const outils = document.getElementById("planche-outils");
-  // La Bibliothèque est en pleine hauteur et a ses propres barres : pas d'outils au-dessus.
-  const SANS_OUTILS = ["module-bibliotheque"];
+  // La Bibliothèque et la vue Document ont leurs propres barres : pas d'outils au-dessus.
+  const SANS_OUTILS = ["module-bibliotheque", "module-document"];
   // Position du halo selon le module : la lumière de la planche suit la tâche.
   const LUMIERE = { import: "62%", flux: "74%", bibliotheque: "40%", glossaire: "50%", illustrations: "82%", laboratoire: "90%", chronique: "24%", anticipation: "12%" };
   let minuterie = null;

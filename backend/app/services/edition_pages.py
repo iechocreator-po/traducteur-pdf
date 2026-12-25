@@ -19,6 +19,8 @@ from app.services.uploads import assainir_nom
 
 PAGES_MAX = 5000
 LARGEUR_VIGNETTE = 180
+LARGEUR_PAGE_MAX = 2400
+PIXELS_MAX = 12_000_000          # page très allongée ou très grande : l'image reste bornée
 
 
 class EditionInvalide(Exception):
@@ -38,17 +40,22 @@ def _ouvrir(chemin_pdf: str):
 
 
 def infos(chemin_pdf: str) -> dict:
+    """`tailles` : [largeur, hauteur] de chaque page en points, pour les règles et le zoom de la vue Document."""
     with _ouvrir(chemin_pdf) as doc:
-        return {"chemin": chemin_pdf, "nom": os.path.basename(chemin_pdf), "nb_pages": doc.page_count}
+        tailles = [[round(p.rect.width, 1), round(p.rect.height, 1)] for p in doc]
+        return {"chemin": chemin_pdf, "nom": os.path.basename(chemin_pdf), "nb_pages": doc.page_count,
+                "tailles": tailles}
 
 
-def vignette(chemin_pdf: str, page: int) -> bytes:
+def vignette(chemin_pdf: str, page: int, largeur: int = LARGEUR_VIGNETTE) -> bytes:
+    """La page en PNG, `largeur` pixels de large au plus (vignette par défaut)."""
     import pymupdf
     with _ouvrir(chemin_pdf) as doc:
         if not 1 <= page <= doc.page_count:
             raise EditionInvalide(f"Page {page} absente (le document en a {doc.page_count}).")
         p = doc[page - 1]
-        zoom = LARGEUR_VIGNETTE / max(p.rect.width, 1)
+        surface = max(p.rect.width * p.rect.height, 1)
+        zoom = min(largeur / max(p.rect.width, 1), (PIXELS_MAX / surface) ** 0.5)
         return p.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png")
 
 
