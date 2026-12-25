@@ -49,15 +49,27 @@
     if (racine.classList.contains("planche")) racine.removeAttribute("data-style");
   }
 
+  // localStorage peut être refusé (navigation privée, quota) : l'habillage s'applique quand même, seule la mémoire
+  // d'un chargement à l'autre est perdue (PC-12).
+  function memoriser(cle, valeur) {
+    try { localStorage.setItem(cle, valeur); } catch (e) { console.warn("planche : préférence non mémorisée", e); }
+  }
+
+  function lire(cle) {
+    try { return localStorage.getItem(cle); } catch { return null; }
+  }
+
   function appliquer(actif) {
     racine.classList.toggle("planche", actif);
-    localStorage.setItem("toledo-planche", actif ? "1" : "0");
+    memoriser("toledo-planche", actif ? "1" : "0");
     if (actif) {
       retirerStyle();
       planifier();
     } else {
       outils.hidden = true;
-      const style = localStorage.getItem("style");
+      // Sans cet oubli, réactiver l'habillage sans recharger laisserait la barre cachée (mêmes sections = pas de redessin).
+      delete outils.dataset.signature;
+      const style = lire("style");
       if (style && style !== "classique") racine.setAttribute("data-style", style);
     }
   }

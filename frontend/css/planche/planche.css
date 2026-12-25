@@ -64,6 +64,8 @@ html.planche .barre-app { margin-left: calc(-1 * var(--rail)); padding: 0 16px 0
 html.planche .barre-app::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--planche-haut) 92%, transparent); }
 html.planche .barre-app .logo { font: 400 1.6rem/1 var(--planche-serif); }
 html.planche .logo-pastille { width: 30px; height: 30px; border-radius: 8px; }
+/* style.css masque l'espaceur sous 1100 px, où les onglets remplissent la barre ; ici ils sont dans le rail. */
+html.planche .barre-app .barre-espace { display: block; }
 html.planche .barre-app .theme-switch,
 html.planche .barre-app #bouton-reglages { background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--plateau); }
 

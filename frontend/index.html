@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
-  <link rel="stylesheet" href="css/planche/planche.css?v=1">
+  <link rel="stylesheet" href="css/planche/planche.css?v=2">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -31,10 +31,12 @@
       var cm = localStorage.getItem("toledo-commutateur");
       if (cm && cm !== "rond") document.documentElement.setAttribute("data-commutateur", cm);
       // Habillage « planche » (flag interface_planche) : dernier état connu, confirmé ensuite par js/planche.js.
-      if (localStorage.getItem("toledo-planche") === "1") {
-        document.documentElement.classList.add("planche");
-        document.documentElement.removeAttribute("data-style");
-      }
+      try {
+        if (localStorage.getItem("toledo-planche") === "1") {
+          document.documentElement.classList.add("planche");
+          document.documentElement.removeAttribute("data-style");
+        }
+      } catch (e) { /* stockage refusé : js/planche.js habillera la page après les flags */ }
     })();
   </script>
 </head>
@@ -1572,7 +1574,7 @@
   </dialog>
 
   <script src="js/commun.js?v=26"></script>
-  <script src="js/planche.js?v=1"></script>
+  <script src="js/planche.js?v=2"></script>
   <script src="js/module-import.js?v=34"></script>
   <script src="js/module-bibliotheque.js?v=30"></script>
   <script src="js/icones.js?v=6"></script>

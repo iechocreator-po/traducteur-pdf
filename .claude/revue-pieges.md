@@ -71,6 +71,8 @@ Dossier de travail : `traducteur-pdf/backend/`. Un échec est un constat à 100.
 14. **Un 0 qui ment.** Mesure absente = `NULL` / « — », jamais 0 (Chronique, estimations, progression).
 15. **Design system.** Pas de modification de `tokens.css` (surcharge dans `theme-toledo.css`) ; pas de hex en dur ; nouveau
     bouton, carte ou champ créé en JS avec les classes `.ds-*` ; polices en piles système (jamais de CDN : app 100 % locale).
+    Exception voulue : `frontend/css/planche/` (habillage derrière `interface_planche`) porte sa palette en hex et trois
+    polices OFL servies en local.
 16. **`.gitignore`.** Un motif de dossier sans `/` de tête attrape aussi les dossiers enfants ; vérifier par
     `git check-ignore -v`.
 17. **Données et secrets.** Rien de `uploads/`, `toledo.db`, `.state.json`, voix clonées, corpus `test_integre/` dans le code ou
