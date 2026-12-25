@@ -15,6 +15,7 @@
   let zoom = null;           // null = ajusté à la place disponible
   let recu = {};             // module -> chemin déjà transmis : on ne recharge pas un travail en cours
   let demande = 0;           // ouverture la plus récente, les réponses plus anciennes sont ignorées
+  let parBouton = null;      // module demandé par un bouton du panneau, le seul cas où l'on remplace un travail
   let onglet = null;
   let pastille = null;
 
@@ -204,7 +205,7 @@
     try {
       const { documents } = await apiGet("/bibliotheque");
       const vus = new Set();
-      const recents = documents.filter((d) => !vus.has(d.chemin_source) && vus.add(d.chemin_source)).slice(-6).reverse();
+      const recents = documents.filter((d) => !vus.has(d.chemin_source) && vus.add(d.chemin_source)).slice(0, 6);   // l'API rend le plus récent en premier
       zone.replaceChildren(...recents.map((d) => {
         const bouton = document.createElement("button");
         bouton.type = "button";
@@ -239,7 +240,9 @@
     const envoyer = (nom, detail) => document.dispatchEvent(new CustomEvent(nom, { detail }));
     // Noté AVANT d'envoyer : certains modules se réaffichent en recevant le document.
     recu[module] = courant.chemin;
-    if (module === "flux") envoyer("planche-traduire", { chemin: courant.chemin, sortie: d && d.chemin_sortie });
+    if (module === "flux") {
+      envoyer("planche-traduire", { chemin: courant.chemin, sortie: d && d.chemin_sortie, remplacer: parBouton === module });
+    }
     // La Bibliothèque refuse (avec une alerte) une traduction en cours : on ne la lui envoie pas.
     else if (module === "bibliotheque" && d && ["termine", "erreur", "annule"].includes(d.statut)) envoyer("ouvrir-document", { chemin_sortie: d.chemin_sortie });
     else if (module === "illustrations" && d) envoyer("planche-illustrer", { chemin_sortie: d.chemin_sortie });
@@ -253,7 +256,9 @@
 
   function tache(module) {
     recu[module] = null;            // demandé par un bouton : toujours transmis
+    parBouton = module;
     activerModule(module);
+    parBouton = null;
   }
 
   // ── Mise en place ─────────────────────────────────────────────────────────

@@ -567,10 +567,11 @@
     suivreTraduction(jeton);
   }
 
-  // Document ouvert dans l'habillage « planche » (js/planche-document.js). Un travail déjà sur ce document n'est pas repris.
+  // Document ouvert dans l'habillage « planche » (js/planche-document.js). Un travail déjà sur ce document n'est pas repris,
+  // et consulter un autre document ailleurs ne remplace pas le travail en cours : seul le bouton « Traduire » le fait.
   document.addEventListener("planche-traduire", async (e) => {
-    const { chemin, sortie } = e.detail;
-    if (etat.origine === chemin) return;
+    const { chemin, sortie, remplacer } = e.detail;
+    if (etat.origine === chemin || (etat.origine && !remplacer)) return;
     if (sortie) {
       await chargerDocuments();
       if (documents.some((d) => d.chemin_sortie === sortie)) return ouvrirDocument(sortie);
