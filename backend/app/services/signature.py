@@ -58,7 +58,7 @@ def chemin_signe(chemin_pdf: str) -> str:
     return chemin_pdf if base.endswith("_signe") else f"{base}_signe.pdf"
 
 
-def pdfs_signables(chemin_traduit: str, chemin_source: str | None) -> list[dict]:
+def pdfs_signables(chemin_traduit: str | None, chemin_source: str | None) -> list[dict]:
     """
     PDF proposés pour un document de la Bibliothèque : le PDF d'origine, la mise en page traduite
     (si générée) et leurs versions déjà signées. Seuls les fichiers existants sont listés.
@@ -68,12 +68,13 @@ def pdfs_signables(chemin_traduit: str, chemin_source: str | None) -> list[dict]
     candidats: list[tuple[str, str]] = []
     if chemin_source and chemin_source.lower().endswith(".pdf"):
         candidats.append(("PDF d'origine", chemin_source))
-    try:
-        loc = reconstruction.localiser(chemin_traduit)
-        candidats.append(("PDF d'origine (scan)", loc["pdf"]))
-        candidats.append(("PDF traduit — mise en page d'origine", loc["sortie_pdf"]))
-    except reconstruction.ReconstructionImpossible:
-        pass
+    if chemin_traduit:
+        try:
+            loc = reconstruction.localiser(chemin_traduit)
+            candidats.append(("PDF d'origine (scan)", loc["pdf"]))
+            candidats.append(("PDF traduit — mise en page d'origine", loc["sortie_pdf"]))
+        except reconstruction.ReconstructionImpossible:
+            pass
     vus, liste = set(), []
     for libelle, chemin in candidats:
         for c, lib in ((chemin, libelle), (chemin_signe(chemin), f"{libelle} — signé")):

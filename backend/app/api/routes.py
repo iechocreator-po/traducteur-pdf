@@ -1514,15 +1514,18 @@ def generer_reconstruction(format_sortie: str, chemin_sortie: str, titre: str | 
     """
     Écrit à côté de la traduction `_mise_en_page.pdf` (format=pdf) ou `_interactif.html` (format=html), pour un scan
     (reconstruction) comme pour un document natif (export recomposé). Synchrone : quelques secondes pour un scan de
-    3 pages ; de l'ordre de la minute pour un livre entier en PDF.
+    3 pages ; de l'ordre de la minute pour un livre entier en PDF. format=docx : `_mise_en_page.docx`, texte recomposé
+    pour tous les documents, scans compris (services/export_word.py).
     """
     _exiger_flag("reconstruction_scan")
-    if format_sortie not in ("pdf", "html"):
-        raise HTTPException(status_code=404, detail="Format inconnu (pdf ou html).")
+    if format_sortie not in ("pdf", "html", "docx"):
+        raise HTTPException(status_code=404, detail="Format inconnu (pdf, html ou docx).")
     chemin = valider_chemin_source(chemin_sortie, extensions=(".md",), label="Traduction")
-    from app.services import export_document, reconstruction
+    from app.services import export_document, export_word, reconstruction
 
     try:
+        if format_sortie == "docx":
+            return export_word.generer_docx(chemin, titre=titre)
         try:
             if format_sortie == "pdf":
                 return reconstruction.generer_pdf(chemin)
@@ -1743,13 +1746,15 @@ def annuler_calque(chemin_sortie: str) -> dict:
 @router.get("/telecharger")
 def telecharger_fichier(chemin: str):
     """
-    Sert un PDF (d'origine, mis en page, signé) ou un HTML interactif produit par l'app, en pièce
-    jointe. Même garde que /image ; le HTML est limité aux fichiers `_interactif.html` générés ici.
+    Sert un PDF (d'origine, mis en page, signé), un HTML interactif ou un document Word produit par l'app, en pièce
+    jointe. Même garde que /image ; HTML et Word sont limités aux fichiers générés ici.
     """
     from fastapi.responses import FileResponse
-    chemin = valider_chemin_source(chemin, extensions=(".pdf", ".html"), label="Fichier")
-    if chemin.endswith(".html") and not chemin.endswith("_interactif.html"):
+    chemin = valider_chemin_source(chemin, extensions=(".pdf", ".html", ".docx"), label="Fichier")
+    if chemin.lower().endswith(".html") and not chemin.endswith("_interactif.html"):
         raise HTTPException(status_code=422, detail="Seul un HTML interactif généré par l'app peut être téléchargé.")
+    if chemin.lower().endswith(".docx") and not chemin.endswith("_mise_en_page.docx"):
+        raise HTTPException(status_code=422, detail="Seul un document Word généré par l'app peut être téléchargé.")
     return FileResponse(chemin, filename=os.path.basename(chemin))
 
 
@@ -1779,9 +1784,18 @@ class SignatureRequest(BaseModel):
 
 
 @router.get("/signature/pdfs")
-def lister_pdfs_signables(chemin_sortie: str, chemin_source: str | None = None) -> dict:
+def lister_pdfs_signables(chemin_sortie: str | None = None, chemin_source: str | None = None) -> dict:
     _exiger_flag("signature_pdf")
-    chemin = valider_chemin_source(chemin_sortie, extensions=(".md",), label="Traduction")
+    chemin = None
+    if chemin_sortie:
+        try:
+            chemin = valider_chemin_source(chemin_sortie, extensions=(".md",), label="Traduction")
+        except HTTPException as e:
+            # Traduction pas encore écrite (en attente, échec total) : l'original reste signable.
+            if e.status_code != 404 or not chemin_source:
+                raise
+    if chemin is None:
+        chemin_source = valider_chemin_source(chemin_source, extensions=(".pdf",), label="PDF")
     from app.services.signature import pdfs_signables
     return {"pdfs": pdfs_signables(chemin, chemin_source)}
 

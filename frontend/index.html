@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
   <link rel="stylesheet" href="css/planche/planche.css?v=2">
-  <link rel="stylesheet" href="css/planche/document.css?v=1">
+  <link rel="stylesheet" href="css/planche/document.css?v=4">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -61,6 +61,7 @@
     <button type="button" id="badge-cloud" class="badge-cloud" hidden
             title="Modèles cloud autorisés : avec un modèle ☁, le texte quitte ce poste. Cliquer pour gérer."
             aria-label="Modèles cloud autorisés, le texte peut quitter ce poste. Ouvrir le réglage.">☁<span class="badge-cloud-texte"> Cloud autorisé</span></button>
+    <button type="button" id="cmd-bouton" class="cmd-bouton" aria-label="Chercher un outil"><span>Chercher un outil</span><kbd>⌘K</kbd></button>
     <div class="statuts-mini">
       <span id="dot-api" class="dot" title="Backend FastAPI"></span>
       <span id="dot-ollama" class="dot" title="Ollama"></span>
@@ -264,6 +265,15 @@
           <img id="doc-image" alt="">
           <figcaption id="doc-legende" class="doc-legende"></figcaption>
         </figure>
+        <figure id="doc-feuille-trad" class="doc-feuille doc-feuille-trad" hidden>
+          <img id="doc-image-trad" alt="">
+          <figcaption id="doc-legende-trad" class="doc-legende"></figcaption>
+        </figure>
+        <div id="doc-comparer-vide" class="doc-comparer-vide" hidden>
+          <p>Aucun PDF calque pour cette traduction : la comparaison page en face de page en a besoin.</p>
+          <button type="button" id="doc-calque-creer" class="ds-btn ds-btn--sm ds-btn--primary">Créer le PDF calque</button>
+          <button type="button" id="doc-par-chapitre" class="ds-btn ds-btn--sm">Comparer le texte par chapitre</button>
+        </div>
         <div id="doc-texte" class="doc-texte" hidden></div>
         <div id="doc-pied" class="doc-pied">
           <button type="button" id="doc-precedente" aria-label="Page précédente">‹</button>
@@ -272,16 +282,15 @@
           <button type="button" id="doc-moins" aria-label="Réduire">−</button>
           <button type="button" id="doc-zoom" title="Ajuster à la largeur"></button>
           <button type="button" id="doc-plus" aria-label="Agrandir">+</button>
+          <button type="button" id="doc-superposer" aria-pressed="false" hidden>Superposer</button>
+          <input type="range" id="doc-opacite" min="0" max="100" value="50" aria-label="Opacité de la traduction" hidden>
         </div>
       </div>
       <aside class="doc-details" aria-label="Détails du document">
         <h2 id="doc-nom"></h2>
-        <dl><dt>Pages</dt><dd id="doc-pages"></dd><dt>État</dt><dd id="doc-etat"></dd></dl>
+        <dl><dt>Pages</dt><dd id="doc-nb-pages"></dd><dt>État</dt><dd id="doc-etat"></dd></dl>
         <p id="doc-chemin" class="doc-chemin"></p>
-        <button type="button" id="doc-traduire" class="ds-btn ds-btn--sm ds-btn--primary">Traduire</button>
-        <button type="button" id="doc-lire" class="ds-btn ds-btn--sm">Lire la traduction</button>
-        <button type="button" id="doc-glossaire-ouvrir" class="ds-btn ds-btn--sm">Glossaire</button>
-        <button type="button" id="doc-illustrer" class="ds-btn ds-btn--sm">Illustrer</button>
+        <div id="doc-actions" class="doc-actions"></div>
       </aside>
     </div>
   </main>
@@ -1521,6 +1530,11 @@
        Signature VISUELLE apposée sur une copie <nom>_signe.pdf (services/signature.py).
        Logique : js/bibliotheque-exports.js. -->
   <!-- Édition des pages d'un PDF : fusion, ajout, retrait (js/editeur-pages.js). -->
+  <dialog id="cmd-dialogue" class="cmd-dialogue" aria-label="Chercher un outil">
+    <input type="text" id="cmd-saisie" placeholder="Chercher un outil…" aria-label="Chercher un outil" role="combobox" aria-expanded="true" aria-controls="cmd-liste" autocomplete="off">
+    <ul id="cmd-liste" class="cmd-liste" role="listbox" aria-label="Outils"></ul>
+  </dialog>
+
   <dialog id="ep-dialogue" class="ep-dialogue" aria-labelledby="ep-titre">
     <div class="ep-entete">
       <h2 id="ep-titre">Modifier les pages</h2>
@@ -1625,11 +1639,11 @@
   <script src="js/commun.js?v=27"></script>
   <script src="js/planche.js?v=3"></script>
   <script src="js/module-import.js?v=34"></script>
-  <script src="js/module-bibliotheque.js?v=30"></script>
+  <script src="js/module-bibliotheque.js?v=31"></script>
   <script src="js/icones.js?v=6"></script>
   <script src="js/redressement.js?v=3"></script>
   <script src="js/calque-zones.js?v=4"></script>
-  <script src="js/bibliotheque-exports.js?v=16"></script>
+  <script src="js/bibliotheque-exports.js?v=17"></script>
   <script src="js/bibliotheque-vues.js?v=3"></script>
   <script src="js/glossaire-document.js?v=7"></script>
   <script src="js/glossaires-gestion.js?v=4"></script>
@@ -1641,7 +1655,7 @@
   <script src="vendor/anticipation/anticipation-ui.js"></script>
   <script src="js/module-anticipation.js?v=5"></script>
   <script src="js/labo-scan-colonnes.js?v=16"></script>
-  <script src="js/labo-scan-etapes.js?v=8"></script>
+  <script src="js/labo-scan-etapes.js?v=9"></script>
   <script src="js/labo-decoupe.js?v=3"></script>
   <script src="js/ui-ids.js?v=2"></script>
   <script src="js/reglages.js?v=6"></script>
@@ -1650,6 +1664,7 @@
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=14"></script>
   <script>initUiIds(); rendreListeCartesLab(); // en dernier : numérote les cartes déjà en place (js/ui-ids.js), puis affiche leurs repères dans la liste des Réglages</script>
-  <script src="js/planche-document.js?v=2"></script>
+  <script src="js/planche-document.js?v=4"></script>
+  <script src="js/planche-recherche.js?v=1"></script>
 </body>
 </html>

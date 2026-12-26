@@ -104,7 +104,7 @@ masqués (`⟦IMGk⟧`) avant Ollama et restaurés ; affichage via `GET /api/ima
   `.apercu-<id>`, id dans `STYLES_IDS` et `STYLES_VISUELS`, `case` Swift. Polices système seulement (jamais de CDN).
 - **Habillage « planche »** (flag `interface_planche`, off) : `css/planche/` + `js/planche.js`, tout sous `html.planche` ;
   remplace les styles visuels tant qu'il est actif. La vue « Document » (`js/planche-document.js`) passe le document
-  ouvert aux modules par évènements. Seule exception, avec `styles-visuels.css`, aux règles « pas de hex » et
+  ouvert aux modules par évènements ; ses actions sont aussi celles de la recherche ⌘K (`js/planche-recherche.js`). Seule exception, avec `styles-visuels.css`, aux règles « pas de hex » et
   « polices système seulement » (trois polices OFL servies en local). Plan : `docs/plan-transformation-pdf-os.md`.
 - **Repères d'interface** : lettre par module, lettre+numéro par carte, dérivés du DOM, OFF par défaut ; sur macOS le numéro
   d'une carte est écrit à la main (seul identifiant en dur du portfolio).

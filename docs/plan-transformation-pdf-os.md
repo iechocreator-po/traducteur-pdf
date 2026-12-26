@@ -1,6 +1,6 @@
 # Plan de transformation — Toledo « atelier » (inspiré de PDF-OS)
 
-Rédigé le 24/12/2026. Proposition : rien n'est codé, aucune épopée ni feature n'est créée dans bilbao.
+Rédigé le 24/12/2026 ; lots 0 à 4 codés le 25/12/2026 (état plus bas). Aucune épopée ni feature n'est créée dans bilbao.
 
 Référence observée : PDF-OS (@nebhron), https://claude.ai/artifact/G59RbKzZ7PgxdMpYQonYPu. Analyse faite à partir de son
 code compilé, de sa feuille de style et de sa vignette ; **l'éditeur n'a pas été exécuté**.
@@ -114,6 +114,22 @@ document dans la barre du haut. Le document ouvert suit vers Parcours, Biblioth�
 
 **Reporté au lot 3** : transmettre le document à Accueil, Laboratoire (Pages, Scan), Signer et Convertir ; onglet
 Document comme vue d'ouverture par défaut. Sur écran étroit, la pastille est masquée.
+
+### État des lots 3 et 4 (25/12/2026)
+
+**Lot 3.** La vue Document propose ses actions par groupe : Travailler (Traduire, Lire, Comparer, Ajouter au lot,
+Glossaire, Illustrer), Document (Pages, Découper, Nettoyer un scan, Signer) et Exporter. Signer marche aussi sur un
+document non traduit. Recherche d'outil ⌘K (`js/planche-recherche.js`, commandes fournies par l'événement
+« planche-commandes »). Document est la vue d'ouverture à la première utilisation. L'Accueil ne reçoit le document
+que sur demande (« Ajouter au lot »), pour ne pas lancer d'analyse à chaque passage.
+
+**Lot 4.** « Comparer les pages » met l'original et le PDF calque côte à côte ou superposés ; sans calque, l'écran
+propose de le créer ou de comparer le texte par chapitre (Bibliothèque). Export Word
+(`services/export_word.py`, `/reconstruction/docx`), écrit avec la bibliothèque standard à la place de `python-docx` :
+aucune dépendance ajoutée.
+
+**Reste** : décider de passer le flag à on ; quand le serveur est éteint au chargement, l'onglet Document n'apparaît
+qu'à la reconnexion.
 
 ## 5. Couverture des grandes fonctions de PDF-OS
 

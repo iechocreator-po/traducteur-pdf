@@ -654,7 +654,10 @@ def _client():
 def test_routes_reconstruction(scan_traduit, tmp_path, monkeypatch):
     client = _client()
     assert client.get("/api/reconstruction/info", params={"chemin_sortie": scan_traduit}).json()["disponible"] is True
-    assert client.post("/api/reconstruction/docx", params={"chemin_sortie": scan_traduit}).status_code == 404
+    assert client.post("/api/reconstruction/odt", params={"chemin_sortie": scan_traduit}).status_code == 404
+    # Word : texte recomposé, scans compris (services/export_word.py).
+    r = client.post("/api/reconstruction/docx", params={"chemin_sortie": scan_traduit})
+    assert r.status_code == 200 and r.json()["chemin"].endswith("_mise_en_page.docx")
     r = client.post("/api/reconstruction/pdf", params={"chemin_sortie": scan_traduit})
     assert r.status_code == 200 and r.json()["chemin"].endswith("_mise_en_page.pdf")
 
@@ -849,3 +852,16 @@ def test_pieds_de_page_traduits_hors_du_fil_et_apparies_par_page(tmp_path):
                                                                          2: ["Le sort du peuple 39"]}
     # un pied perdu à la traduction : aucun n'est apparié (l'image de l'original sera recopiée)
     assert reconstruction.pieds_traduits(str(tmp_path), [1, 2], md.split("<!-- pied -->\nLe sort")[0]) == {}
+
+
+def test_pdfs_signables_sans_traduction(tmp_path, monkeypatch):
+    """PDF non traduit, ou traduction pas encore écrite : l'original et sa copie signée restent proposés."""
+    monkeypatch.setenv("FEATURE_SIGNATURE_PDF", "true")
+    client = _client()
+    (tmp_path / "doc.pdf").write_bytes(b"%PDF-1.4")
+    (tmp_path / "doc_signe.pdf").write_bytes(b"%PDF-1.4")
+    for params in ({}, {"chemin_sortie": str(tmp_path / "pas_encore.md")}):
+        r = client.get("/api/signature/pdfs", params={"chemin_source": str(tmp_path / "doc.pdf"), **params})
+        assert r.status_code == 200
+        assert [p["nom"] for p in r.json()["pdfs"]] == ["doc.pdf", "doc_signe.pdf"]
+    assert client.get("/api/signature/pdfs").status_code == 422

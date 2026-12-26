@@ -1603,6 +1603,9 @@
     if (!cible) return;
     selectionnerDoc(cible);
     if (e.detail.vue === "fiche") $("vue-fiche").click();
+    // Demandé par la vue Document (habillage planche) ; « doc-actif » vient d'afficher les boutons du bandeau.
+    if (e.detail.vue === "calque") $("doc-calque").click();
+    if (e.detail.vue === "comparer" && !comparaisonActive) $("doc-comparer").click();
   });
   document.addEventListener("backend-connecte", chargerDocs);
 

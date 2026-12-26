@@ -18,6 +18,7 @@
 (function () {
   let doc = null;
   let infoReconstruction = null;
+  let aSigner = null;   // PDF demandé par la vue Document : { chemin_source, chemin_sortie, dire } ; sinon `doc`
   const TIMEOUT_GENERATION_MS = 5 * 60 * 1000;   // un long scan peut demander plusieurs dizaines de secondes
 
   const statut = (t) => { $("doc-export-statut").textContent = t || ""; };
@@ -387,8 +388,11 @@
   async function chargerPdfs() {
     const sel = $("sig-pdf");
     sel.innerHTML = "";
-    const params = new URLSearchParams({ chemin_sortie: doc.chemin_sortie });
-    if (doc.chemin_source) params.set("chemin_source", doc.chemin_source);
+    const cible = aSigner || doc;
+    // Sans traduction, le serveur liste le document lui-même et sa copie signée.
+    const params = new URLSearchParams();
+    if (cible.chemin_sortie) params.set("chemin_sortie", cible.chemin_sortie);
+    if (cible.chemin_source) params.set("chemin_source", cible.chemin_source);
     const { pdfs } = await apiGet(`/signature/pdfs?${params}`);
     for (const p of pdfs) {
       const o = document.createElement("option");
@@ -547,7 +551,8 @@
       }, 120000);
       await telechargerFichier(r.chemin);
       sigStatut("");
-      statut(`✅ PDF signé (p. ${r.pages.join(", ")}) — enregistré à côté de l'original : ${r.nom}`);
+      const bilan = `✅ PDF signé (p. ${r.pages.join(", ")}) — enregistré à côté de l'original : ${r.nom}`;
+      if (aSigner) aSigner.dire(bilan); else statut(bilan);
       dlg.close();
     } catch (e) {
       sigStatut(`❌ ${e.message}`);
@@ -559,7 +564,7 @@
   // ── Ouverture / fermeture ─────────────────────────────────────────────────
 
   async function ouvrir() {
-    if (!doc) return;
+    if (!doc && !aSigner) return;
     sigStatut("");
     placements = {};
     restaurerMemoire();
@@ -571,7 +576,8 @@
     }
     majSignature();
   }
-  $("doc-signer").addEventListener("click", ouvrir);
+  $("doc-signer").addEventListener("click", () => { aSigner = null; ouvrir(); });
+  document.addEventListener("signer-pdf", (e) => { aSigner = e.detail; ouvrir(); });
   $("sig-fermer").addEventListener("click", () => dlg.close());
   $("sig-annuler").addEventListener("click", () => dlg.close());
 })();

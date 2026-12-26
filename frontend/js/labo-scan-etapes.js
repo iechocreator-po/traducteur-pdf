@@ -60,6 +60,7 @@
 
   async function choisir(chemin, nom) {
     clearTimeout(etat.minuteur);    // le suivi d'un autre PDF s'arrête
+    $("se-chemin").dataset.occupe = "";
     etat.vuActif = false;
     $("se-bilan").hidden = true;
     etat.chemin = null;
@@ -174,6 +175,7 @@
       // langues et modèle du LANCEMENT, comme l'ancienne carte
       etat.reglages = { langue_source: $("langue-source").value, langue_cible: $("langue-cible").value, modele: $("modele").value };
       etat.vuActif = true;
+      $("se-chemin").dataset.occupe = "1";
       suivre(true);
     } catch (err) {
       $("se-lancer").disabled = false;
@@ -205,6 +207,7 @@
       return;
     }
     const actif = !!s && ["en_attente", "en_cours"].includes(s.statut);
+    $("se-chemin").dataset.occupe = actif ? "1" : "";   // lu par la vue Document (planche-document.js)
     $("se-progres").hidden = !actif;
     $("se-arreter").hidden = !actif;
     $("se-arreter").disabled = false;
@@ -296,6 +299,7 @@
     clearTimeout(etat.minuteur);
     Object.assign(etat, { chemin: null, pages: null, page: 1, minuteur: null, vuActif: false, reglages: null, corrige: false });
     $("se-chemin").value = "";
+    $("se-chemin").dataset.occupe = "";
     info("");
     $("se-debut").value = 1;
     $("se-fin").value = "";
