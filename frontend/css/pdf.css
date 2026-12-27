@@ -1,0 +1,29 @@
+/* Onglet « PDF » (js/module-pdf.js). Variables sémantiques seulement : suit le thème et l'habillage actifs. */
+.pdf-liste { list-style: none; margin: 0.8rem 0 0; padding: 0; }
+.pdf-liste li { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--border); }
+.pdf-liste .aide { margin: 0 auto 0 0; }
+.pdf-fichier-nom { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.pdf-depot { border: 2px dashed var(--border); border-radius: 10px; padding: 1.2rem; text-align: center; }
+.pdf-depot.is-survol { border-color: var(--accent); background: var(--accent-bg); }
+.pdf-depot p { margin: 0 0 0.6rem; }
+.pdf-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.pdf-ligne .ds-input { flex: 1; min-width: 12rem; }
+.pdf-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; max-height: 60vh; overflow-y: auto; padding: 3px; }
+button.pdf-page { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; min-width: 0; margin: 0; padding: 0.4rem; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: grab; }
+button.pdf-page:hover { border-color: var(--accent); background: var(--surface); }
+button.pdf-page.est-choisie { border-color: var(--accent); background: var(--accent-bg); }
+/* Case carrée : une page pivotée d'un quart de tour y tient toujours. */
+.pdf-vignette { display: block; position: relative; aspect-ratio: 1; }
+.pdf-vignette img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pdf-page.est-retiree .pdf-vignette { opacity: 0.3; }
+.pdf-legende { font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-etat { font-size: 0.72rem; color: var(--red); min-height: 1em; }
+.pdf-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
+.pdf-champs label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
+#pdf-vide { margin-top: 0.8rem; }
+/* Sous la dernière carte et collant au bas de l'écran : le message reste lisible d'où que l'on agisse. */
+.pdf-statut { position: sticky; bottom: 0.8rem; z-index: 5; margin: 0; padding: 0.5rem 0.8rem; border-radius: 10px; background: var(--surface); color: var(--text); }
+.pdf-statut:empty { display: none; }
+.pdf-statut.est-erreur { color: var(--red); }
+/* Une règle d'affichage ci-dessus ne doit jamais faire réapparaître un élément masqué. */
+.module-pdf [hidden] { display: none; }

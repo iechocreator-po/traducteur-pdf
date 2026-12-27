@@ -91,6 +91,7 @@ html.planche .onglet-module[data-module="illustrations"] { --picto: url("data:im
 html.planche .onglet-module[data-module="laboratoire"] { --picto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8'/%3E%3C/svg%3E"); }
 html.planche .onglet-module[data-module="chronique"] { --picto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v5l3 2M12 3a9 9 0 110 18 9 9 0 010-18'/%3E%3C/svg%3E"); }
 html.planche .onglet-module[data-module="anticipation"] { --picto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4h11l-2 4 2 4H5'/%3E%3C/svg%3E"); }
+html.planche .onglet-module[data-module="pdf"] { order: -1; --picto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 3H6v18h12V8zM13 3v5h5M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
 
 /* ── Pied : état du système ─────────────────────────────────────────────── */
 html.planche .statuts-mini {

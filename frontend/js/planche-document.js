@@ -471,6 +471,7 @@
     else if (module === "bibliotheque" && d && ["termine", "erreur", "annule"].includes(d.statut)) envoyer("ouvrir-document", { chemin_sortie: d.chemin_sortie });
     else if (module === "illustrations" && d) envoyer("planche-illustrer", { chemin_sortie: d.chemin_sortie });
     else if (module === "laboratoire" && avance()) remplirLabo(null);
+    else if (module === "pdf" && estPdf(courant.chemin)) envoyer("planche-pdf", courant.chemin);
     else if (module === "glossaire") {
       envoyer("ouvrir-glossaire", { chemin: courant.chemin,
         langueSource: d ? d.langue_source : $("langue-source").value,

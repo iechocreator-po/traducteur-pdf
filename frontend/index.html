@@ -18,7 +18,8 @@
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
-  <link rel="stylesheet" href="css/planche/planche.css?v=2">
+  <link rel="stylesheet" href="css/pdf.css?v=1">
+  <link rel="stylesheet" href="css/planche/planche.css?v=3">
   <link rel="stylesheet" href="css/planche/document.css?v=4">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
@@ -55,6 +56,7 @@
       <button type="button" class="onglet-module" data-module="laboratoire" role="tab" data-avance hidden>Laboratoire</button>
       <button type="button" class="onglet-module" data-module="chronique" role="tab">Chronique</button>
       <button type="button" class="onglet-module" data-module="anticipation" role="tab">Anticipation</button>
+      <button type="button" class="onglet-module" data-module="pdf" role="tab">PDF</button>
     </nav>
     <div class="barre-espace"></div>
     <!-- Visible seulement quand l'utilisateur a consenti aux modèles cloud (⚙ › Configuration › Modèles cloud). -->
@@ -665,6 +667,80 @@
        Historique de ce que chaque traitement (traduction, fiche d'étude) a RÉELLEMENT coûté :
        taille du texte, modèle, jetons, durées. Sert aussi à estimer les durées futures.
        Données : GET /api/stats/traitements (services/stats.py). -->
+  <!-- ── Onglet PDF : assembler, réorganiser, protéger (js/module-pdf.js) ── -->
+  <main id="module-pdf" class="module module-centre module-pdf" hidden>
+    <div class="labo-entete">
+      <h1>PDF</h1>
+      <p class="aide">Assembler, réorganiser et protéger vos PDF. Le résultat est toujours un nouveau fichier, et rien ne quitte ce Mac.</p>
+    </div>
+
+    <section class="ds-card carte">
+      <h2>Fichiers</h2>
+      <div id="pdf-depot" class="pdf-depot">
+        <p>Glissez un ou plusieurs PDF ici : leurs pages se suivent dans l'ordre d'ajout.</p>
+        <button type="button" id="pdf-parcourir" class="ds-btn ds-btn--primary">Parcourir…</button>
+        <input type="file" id="pdf-entree" accept=".pdf" multiple hidden>
+      </div>
+      <div class="pdf-ligne" data-avance hidden>
+        <input type="text" id="pdf-chemin" class="ds-input" placeholder="/chemin/absolu/document.pdf" aria-label="Chemin absolu d'un PDF">
+        <button type="button" id="pdf-chemin-ajouter" class="ds-btn ds-btn--sm">Ajouter</button>
+      </div>
+      <p id="pdf-vide" class="aide">Aucun fichier sur l'établi.</p>
+      <ul id="pdf-fichiers" class="pdf-liste"></ul>
+      <button type="button" id="pdf-vider" class="ds-btn ds-btn--sm" hidden>Tout retirer</button>
+    </section>
+
+    <section class="ds-card carte" id="pdf-carte-pages" hidden>
+      <h2>Pages</h2>
+      <p class="aide">Cliquez pour choisir (Maj pour une série), glissez pour réordonner.</p>
+      <div id="pdf-outils" class="pdf-ligne" role="toolbar" aria-label="Actions sur les pages choisies">
+        <button type="button" id="pdf-tout" class="ds-btn ds-btn--sm">Tout choisir</button>
+        <button type="button" id="pdf-rien" class="ds-btn ds-btn--sm" data-pdf-selection>Ne rien choisir</button>
+        <button type="button" id="pdf-gauche" class="ds-btn ds-btn--sm" data-pdf-selection>↺ Pivoter à gauche</button>
+        <button type="button" id="pdf-droite" class="ds-btn ds-btn--sm" data-pdf-selection>↻ Pivoter à droite</button>
+        <button type="button" id="pdf-avant" class="ds-btn ds-btn--sm" data-pdf-selection>← Avancer</button>
+        <button type="button" id="pdf-apres" class="ds-btn ds-btn--sm" data-pdf-selection>Reculer →</button>
+        <button type="button" id="pdf-retirer" class="ds-btn ds-btn--sm ds-btn--danger" data-pdf-selection>Retirer</button>
+        <button type="button" id="pdf-retablir" class="ds-btn ds-btn--sm" data-pdf-selection>Rétablir</button>
+      </div>
+      <div id="pdf-grille" class="pdf-grille"></div>
+    </section>
+
+    <section class="ds-card carte" id="pdf-carte-sortie" hidden>
+      <h2>Nouveau PDF</h2>
+      <p id="pdf-resume" class="aide"></p>
+      <div class="pdf-champs">
+        <label>Nom du fichier<input type="text" id="pdf-nom" class="ds-input" maxlength="200"></label>
+        <label>Mot de passe (facultatif)<input type="password" id="pdf-mdp" class="ds-input" maxlength="60" autocomplete="new-password"></label>
+        <label>Mot de passe, encore<input type="password" id="pdf-mdp2" class="ds-input" maxlength="60" autocomplete="new-password"></label>
+      </div>
+      <div class="pdf-ligne">
+        <label><input type="checkbox" id="pdf-compresser"> Compresser (les images perdent en finesse)</label>
+      </div>
+      <details>
+        <summary>Métadonnées</summary>
+        <div class="pdf-champs">
+          <label>Titre<input type="text" id="pdf-meta-titre" class="ds-input" maxlength="500"></label>
+          <label>Auteur<input type="text" id="pdf-meta-auteur" class="ds-input" maxlength="500"></label>
+          <label>Sujet<input type="text" id="pdf-meta-sujet" class="ds-input" maxlength="500"></label>
+          <label>Mots-clés<input type="text" id="pdf-meta-mots_cles" class="ds-input" maxlength="500"></label>
+        </div>
+        <div class="pdf-ligne"><button type="button" id="pdf-meta-vider" class="ds-btn ds-btn--sm">Vider les métadonnées</button></div>
+      </details>
+      <div class="pdf-ligne">
+        <button type="button" id="pdf-enregistrer" class="ds-btn ds-btn--primary">Enregistrer le nouveau PDF</button>
+        <button type="button" id="pdf-extraire" class="ds-btn">Extraire les pages choisies</button>
+      </div>
+    </section>
+
+    <section class="ds-card carte" id="pdf-carte-resultats" hidden>
+      <h2>Fichiers écrits</h2>
+      <ul id="pdf-resultats" class="pdf-liste"></ul>
+    </section>
+
+    <p id="pdf-statut" class="pdf-statut aide" role="status"></p>
+  </main>
+
   <main id="module-chronique" class="module module-centre" hidden>
     <div class="labo-entete">
       <h1>Chronique</h1>
@@ -1636,8 +1712,8 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=27"></script>
-  <script src="js/planche.js?v=3"></script>
+  <script src="js/commun.js?v=28"></script>
+  <script src="js/planche.js?v=4"></script>
   <script src="js/module-import.js?v=34"></script>
   <script src="js/module-bibliotheque.js?v=31"></script>
   <script src="js/icones.js?v=6"></script>
@@ -1648,6 +1724,7 @@
   <script src="js/glossaire-document.js?v=7"></script>
   <script src="js/glossaires-gestion.js?v=4"></script>
   <script src="js/editeur-pages.js?v=3"></script>
+  <script src="js/module-pdf.js?v=1"></script>
   <script src="js/module-flux.js?v=16"></script>
   <script src="js/module-illustrations.js?v=2"></script>
   <script src="js/module-laboratoire.js?v=16"></script>
@@ -1664,7 +1741,7 @@
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=14"></script>
   <script>initUiIds(); rendreListeCartesLab(); // en dernier : numérote les cartes déjà en place (js/ui-ids.js), puis affiche leurs repères dans la liste des Réglages</script>
-  <script src="js/planche-document.js?v=4"></script>
+  <script src="js/planche-document.js?v=5"></script>
   <script src="js/planche-recherche.js?v=1"></script>
 </body>
 </html>

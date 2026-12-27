@@ -1647,16 +1647,27 @@ def choisir_redressement(req: ChoixRedressementRequest) -> dict:
     return {"pages": redressement.choisir(chemin, req.page, req.redresser)}
 
 
-# ── Édition des pages : fusionner, ajouter, retirer (services/edition_pages.py) ──
+# ── Édition des pages et onglet PDF (services/edition_pages.py) ──
 
 class PageSource(BaseModel):
     chemin: str
     page: int = Field(ge=1)
+    rotation: Literal[0, 90, 180, 270] = 0
+
+
+class MetadonneesPdf(BaseModel):
+    titre: str = Field(default="", max_length=500)
+    auteur: str = Field(default="", max_length=500)
+    sujet: str = Field(default="", max_length=500)
+    mots_cles: str = Field(default="", max_length=500)
 
 
 class EditionPdfRequest(BaseModel):
     pages: list[PageSource] = Field(max_length=5000)
     nom: str = Field(default="", max_length=200)
+    compresser: bool = False
+    mot_de_passe: str = Field(default="", max_length=127)
+    metadonnees: MetadonneesPdf | None = None
 
 
 @router.get("/edition-pdf/info")
@@ -1688,7 +1699,10 @@ def composer_pdf(req: EditionPdfRequest) -> dict:
     sources = {p.chemin for p in req.pages}
     valides = {c: valider_chemin_source(c, extensions=(".pdf",), label="PDF") for c in sources}
     try:
-        return edition_pages.composer([(valides[p.chemin], p.page) for p in req.pages], req.nom)
+        return edition_pages.composer(
+            [(valides[p.chemin], p.page) for p in req.pages], req.nom,
+            rotations=[p.rotation for p in req.pages], compresser=req.compresser, mot_de_passe=req.mot_de_passe,
+            metadonnees=req.metadonnees.model_dump() if req.metadonnees else None)
     except edition_pages.EditionInvalide as e:
         raise HTTPException(status_code=422, detail=str(e))
 

@@ -1,5 +1,6 @@
 """
-Édition des pages d'un PDF : fusionner des documents, ajouter ou retirer des pages. Sans LLM ni OCR.
+Édition des pages d'un PDF : fusionner des documents, ajouter, retirer, réordonner et pivoter des pages, compresser,
+protéger par mot de passe et écrire les métadonnées. Sans LLM ni OCR.
 
 Une seule opération : composer un NOUVEAU PDF à partir d'une liste ordonnée de pages prises dans un ou plusieurs
 PDF. Fusionner, ajouter et supprimer ne sont que des listes différentes.
@@ -21,6 +22,11 @@ PAGES_MAX = 5000
 LARGEUR_VIGNETTE = 180
 LARGEUR_PAGE_MAX = 2400
 PIXELS_MAX = 12_000_000          # page très allongée ou très grande : l'image reste bornée
+ROTATIONS = (0, 90, 180, 270)
+MOT_DE_PASSE_MAX_OCTETS = 127    # limite du chiffrement AES-256 des PDF
+# Compression des images : seules celles au-dessus de DPI_SEUIL sont ramenées à DPI_CIBLE. Avec perte.
+DPI_SEUIL, DPI_CIBLE, QUALITE_JPEG = 160, 130, 70
+CLES_METADONNEES = {"titre": "title", "auteur": "author", "sujet": "subject", "mots_cles": "keywords"}
 
 
 class EditionInvalide(Exception):
@@ -40,11 +46,16 @@ def _ouvrir(chemin_pdf: str):
 
 
 def infos(chemin_pdf: str) -> dict:
-    """`tailles` : [largeur, hauteur] de chaque page en points, pour les règles et le zoom de la vue Document."""
+    """
+    `tailles` : [largeur, hauteur] de chaque page en points, pour les règles et le zoom de la vue Document.
+    `taille_octets` et `metadonnees` : pour l'onglet PDF.
+    """
     with _ouvrir(chemin_pdf) as doc:
         tailles = [[round(p.rect.width, 1), round(p.rect.height, 1)] for p in doc]
+        meta = doc.metadata or {}
         return {"chemin": chemin_pdf, "nom": os.path.basename(chemin_pdf), "nb_pages": doc.page_count,
-                "tailles": tailles}
+                "tailles": tailles, "taille_octets": os.path.getsize(chemin_pdf),
+                "metadonnees": {fr: meta.get(en) or "" for fr, en in CLES_METADONNEES.items()}}
 
 
 def vignette(chemin_pdf: str, page: int, largeur: int = LARGEUR_VIGNETTE) -> bytes:
@@ -95,14 +106,31 @@ def _signets(tocs: dict[str, list], pages: list[tuple[str, int]]) -> list[list]:
     return signets
 
 
-def composer(pages: list[tuple[str, int]], nom: str = "") -> dict:
-    """Écrit le PDF fait des `pages` (chemin, numéro à partir de 1), dans cet ordre."""
+def _octets(sortie, chiffrement: dict, garbage: int = 3, **options) -> bytes:
+    return sortie.tobytes(garbage=garbage, deflate=True, **chiffrement, **options)
+
+
+def composer(pages: list[tuple[str, int]], nom: str = "", rotations: list[int] | None = None,
+             compresser: bool = False, mot_de_passe: str = "", metadonnees: dict | None = None) -> dict:
+    """
+    Écrit le PDF fait des `pages` (chemin, numéro à partir de 1), dans cet ordre.
+
+    `rotations` : quart(s) de tour ajouté(s) à chaque page, dans le même ordre que `pages`.
+    `compresser` : réduit les images et les polices ; si le résultat n'est pas plus petit, on écrit la version
+    normale et `compression` vaut « sans_effet » (jamais un gain annoncé qui n'existe pas).
+    `metadonnees` : titre, auteur, sujet, mots_cles. Absentes, le nouveau PDF n'en porte aucune.
+    """
     import pymupdf
 
     if not pages:
         raise EditionInvalide("Il faut garder au moins une page.")
     if len(pages) > PAGES_MAX:
         raise EditionInvalide(f"Plus de {PAGES_MAX} pages : découpez d'abord le document.")
+    rotations = rotations or [0] * len(pages)
+    if len(rotations) != len(pages) or any(r not in ROTATIONS for r in rotations):
+        raise EditionInvalide("Rotation invalide : 0, 90, 180 ou 270 degrés, une par page.")
+    if len(mot_de_passe.encode("utf-8")) > MOT_DE_PASSE_MAX_OCTETS:
+        raise EditionInvalide(f"Mot de passe trop long ({MOT_DE_PASSE_MAX_OCTETS} octets au plus).")
 
     sources: dict = {}
     sortie = pymupdf.open()
@@ -119,12 +147,32 @@ def composer(pages: list[tuple[str, int]], nom: str = "") -> dict:
         signets = _signets({c: d.get_toc() for c, d in sources.items()}, pages)
         if signets:
             sortie.set_toc(signets)
+        for page_sortie, rotation in zip(sortie, rotations):
+            if rotation:
+                page_sortie.set_rotation((page_sortie.rotation + rotation) % 360)
+        if metadonnees:
+            sortie.set_metadata({en: (metadonnees.get(fr) or "").strip() for fr, en in CLES_METADONNEES.items()})
         premiere = pages[0][0]
         nom = nom.strip() or f"{os.path.splitext(os.path.basename(premiere))[0]}_modifie"
         chemin_sortie = _chemin_libre(os.path.dirname(premiere), nom)
-        ecrire_binaire_atomique(chemin_sortie, sortie.tobytes(garbage=3, deflate=True))
+        chiffrement = {"encryption": pymupdf.PDF_ENCRYPT_AES_256, "user_pw": mot_de_passe,
+                       "owner_pw": mot_de_passe} if mot_de_passe else {}
+        contenu = _octets(sortie, chiffrement)
+        compression = None
+        if compresser:
+            try:
+                sortie.rewrite_images(dpi_threshold=DPI_SEUIL, dpi_target=DPI_CIBLE, quality=QUALITE_JPEG)
+                sortie.subset_fonts()
+                reduit = _octets(sortie, chiffrement, garbage=4, deflate_images=True, deflate_fonts=True, use_objstms=1)
+            except Exception as e:
+                raise EditionInvalide(f"Compression impossible sur ce PDF (décochez « Compresser ») : {e}")
+            compression = "appliquee" if len(reduit) < len(contenu) else "sans_effet"
+            if compression == "appliquee":
+                contenu = reduit
+        ecrire_binaire_atomique(chemin_sortie, contenu)
     finally:
         sortie.close()
         for doc in sources.values():
             doc.close()
-    return {"chemin": chemin_sortie, "nom": os.path.basename(chemin_sortie), "nb_pages": len(pages)}
+    return {"chemin": chemin_sortie, "nom": os.path.basename(chemin_sortie), "nb_pages": len(pages),
+            "taille_octets": len(contenu), "compression": compression, "protege": bool(mot_de_passe)}

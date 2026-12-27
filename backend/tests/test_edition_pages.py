@@ -104,3 +104,87 @@ def test_image_de_page_a_la_largeur_demandee_et_bornee(tmp_path, monkeypatch):
     monkeypatch.setattr(ep, "PIXELS_MAX", 10_000)
     image = pymupdf.Pixmap(ep.vignette(a, 1, 2400))
     assert image.width * image.height <= 10_500
+
+
+def test_les_rotations_suivent_l_ordre_demande_et_s_ajoutent(tmp_path):
+    a = _pdf(tmp_path, "a", 3)
+    r = ep.composer([(a, 3), (a, 1), (a, 2)], rotations=[90, 0, 270])
+    with pymupdf.open(r["chemin"]) as doc:
+        assert [p.rotation for p in doc] == [90, 0, 270]
+    encore = ep.composer([(r["chemin"], 3)], rotations=[180])
+    with pymupdf.open(encore["chemin"]) as doc:
+        assert doc[0].rotation == 90
+
+
+@pytest.mark.parametrize("rotations", [[45], [90, 90]])
+def test_rotation_invalide_refusee_sans_rien_ecrire(tmp_path, rotations):
+    a = _pdf(tmp_path, "a", 1)
+    with pytest.raises(ep.EditionInvalide):
+        ep.composer([(a, 1)], rotations=rotations)
+    assert [p.name for p in tmp_path.iterdir()] == ["a.pdf"]
+
+
+def test_mot_de_passe_protege_la_sortie_seulement(tmp_path):
+    a = _pdf(tmp_path, "a", 2)
+    r = ep.composer([(a, 1), (a, 2)], mot_de_passe="secret é")
+    assert r["protege"] is True
+    with pymupdf.open(r["chemin"]) as doc:
+        assert doc.needs_pass
+        assert not doc.authenticate("faux")
+        assert doc.authenticate("secret é")
+        assert doc[0].get_text().strip() == "a-1"
+    with pymupdf.open(a) as doc:
+        assert not doc.needs_pass
+    with pytest.raises(ep.EditionInvalide, match="mot de passe"):
+        ep.infos(r["chemin"])
+
+
+def test_mot_de_passe_trop_long_en_octets(tmp_path):
+    with pytest.raises(ep.EditionInvalide, match="trop long"):
+        ep.composer([(_pdf(tmp_path, "a", 1), 1)], mot_de_passe="é" * 64)
+
+
+def test_metadonnees_ecrites_et_relues(tmp_path):
+    a = _pdf(tmp_path, "a", 1)
+    meta = {"titre": "Bail", "auteur": "Moi", "sujet": "", "mots_cles": "un, deux"}
+    r = ep.composer([(a, 1)], metadonnees=meta)
+    assert ep.infos(r["chemin"])["metadonnees"] == meta
+    sans = ep.composer([(r["chemin"], 1)])
+    assert set(ep.infos(sans["chemin"])["metadonnees"].values()) == {""}
+
+
+def test_compresser_reduit_une_grande_image(tmp_path):
+    import os
+    chemin = str(tmp_path / "photo.pdf")
+    doc = pymupdf.open()
+    page = doc.new_page(width=300, height=300)
+    bruit = pymupdf.Pixmap(pymupdf.csRGB, 1600, 1600, os.urandom(1600 * 1600 * 3), False)
+    page.insert_image(page.rect, pixmap=bruit)
+    doc.save(chemin)
+    doc.close()
+    normal = ep.composer([(chemin, 1)], "normal")
+    petit = ep.composer([(chemin, 1)], "petit", compresser=True)
+    assert petit["compression"] == "appliquee"
+    assert petit["taille_octets"] < normal["taille_octets"] / 2
+    assert petit["taille_octets"] == os.path.getsize(petit["chemin"])
+
+
+def test_compression_sans_effet_est_dite(tmp_path, monkeypatch):
+    a = _pdf(tmp_path, "a", 1)
+    monkeypatch.setattr(ep, "_octets", lambda sortie, chiffrement, **options: sortie.tobytes())
+    r = ep.composer([(a, 1)], compresser=True)
+    assert r["compression"] == "sans_effet"
+
+
+def test_la_route_transmet_les_options(tmp_path):
+    a = _pdf(tmp_path, "a", 2)
+    client = TestClient(app)
+    r = client.post("/api/edition-pdf", json={
+        "pages": [{"chemin": a, "page": 2, "rotation": 90}], "nom": "route", "compresser": True,
+        "mot_de_passe": "abc", "metadonnees": {"titre": "T"}})
+    assert r.status_code == 200, r.text
+    assert r.json()["protege"] is True and r.json()["compression"] in ("appliquee", "sans_effet")
+    with pymupdf.open(r.json()["chemin"]) as doc:
+        assert doc.authenticate("abc")
+        assert doc[0].rotation == 90 and doc.metadata["title"] == "T"
+    assert client.post("/api/edition-pdf", json={"pages": [{"chemin": a, "page": 1, "rotation": 45}]}).status_code == 422
