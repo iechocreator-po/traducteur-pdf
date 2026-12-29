@@ -127,6 +127,10 @@ body {
   padding: 2rem 1rem 3rem;
 }
 .module-plein { padding: 0; }
+/* Onglet PDF-OS : le cadre remplit tout ce que la barre laisse libre. */
+.module-pdfos { padding: 0; }
+#pdfos-absent { padding: 2rem 1rem; text-align: center; }
+.module-pdfos iframe { display: block; width: 100%; height: calc(100vh - var(--hauteur-barre)); border: 0; }
 
 /* ── Cartes & formulaires ──────────────────────────────────────────────────── */
 /* L'habillage vient du design system (components.css) : .ds-card, .ds-btn, .ds-badge,

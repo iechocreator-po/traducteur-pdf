@@ -70,6 +70,9 @@ FLAGS_PAR_DEFAUT = {
     # verte, plateaux blancs, polices embarquées. Remplace les styles visuels tant qu'il est actif. Frontend seulement
     # (js/planche.js, css/planche/) → « off » par défaut jusqu'à la parité.
     "interface_planche": False,
+    # Essai local : PDF-OS (@nebhron) affiché tel quel dans un onglet, depuis frontend/vendor/pdf-os/. Ce dossier n'est
+    # pas versionné (aucune licence trouvée) : ne pas l'ajouter au dépôt ni le distribuer sans l'accord de l'auteur.
+    "onglet_pdf_os": False,
 }
 
 EXTRACTEURS_PDF = [

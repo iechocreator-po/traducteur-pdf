@@ -12,14 +12,14 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=82">
+  <link rel="stylesheet" href="css/style.css?v=84">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
   <link rel="stylesheet" href="css/pdf.css?v=1">
-  <link rel="stylesheet" href="css/planche/planche.css?v=3">
+  <link rel="stylesheet" href="css/planche/planche.css?v=4">
   <link rel="stylesheet" href="css/planche/document.css?v=4">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
@@ -57,6 +57,7 @@
       <button type="button" class="onglet-module" data-module="chronique" role="tab">Chronique</button>
       <button type="button" class="onglet-module" data-module="anticipation" role="tab">Anticipation</button>
       <button type="button" class="onglet-module" data-module="pdf" role="tab">PDF</button>
+      <button type="button" class="onglet-module" data-module="pdfos" role="tab" hidden>PDF-OS</button>
     </nav>
     <div class="barre-espace"></div>
     <!-- Visible seulement quand l'utilisateur a consenti aux modèles cloud (⚙ › Configuration › Modèles cloud). -->
@@ -667,6 +668,13 @@
        Historique de ce que chaque traitement (traduction, fiche d'étude) a RÉELLEMENT coûté :
        taille du texte, modèle, jetons, durées. Sert aussi à estimer les durées futures.
        Données : GET /api/stats/traitements (services/stats.py). -->
+  <!-- ── Onglet PDF-OS : essai local (flag onglet_pdf_os), le cadre ne charge qu'au premier affichage ── -->
+  <main id="module-pdfos" class="module module-pdfos" hidden>
+    <p id="pdfos-absent" hidden>PDF-OS a son propre serveur, qui ne répond pas. Depuis <code>traducteur-pdf/</code> :
+      <code>python3 -m http.server 5550 --bind 127.0.0.1 --directory frontend/vendor/pdf-os</code>, puis rouvrez l'onglet.</p>
+    <iframe id="pdfos-cadre" title="PDF-OS" allow="clipboard-write; fullscreen"></iframe>
+  </main>
+
   <!-- ── Onglet PDF : assembler, réorganiser, protéger (js/module-pdf.js) ── -->
   <main id="module-pdf" class="module module-centre module-pdf" hidden>
     <div class="labo-entete">
@@ -1712,7 +1720,7 @@
     </form>
   </dialog>
 
-  <script src="js/commun.js?v=28"></script>
+  <script src="js/commun.js?v=29"></script>
   <script src="js/planche.js?v=4"></script>
   <script src="js/module-import.js?v=34"></script>
   <script src="js/module-bibliotheque.js?v=31"></script>
@@ -1725,6 +1733,7 @@
   <script src="js/glossaires-gestion.js?v=4"></script>
   <script src="js/editeur-pages.js?v=3"></script>
   <script src="js/module-pdf.js?v=1"></script>
+  <script src="js/module-pdfos.js?v=2"></script>
   <script src="js/module-flux.js?v=16"></script>
   <script src="js/module-illustrations.js?v=2"></script>
   <script src="js/module-laboratoire.js?v=16"></script>
