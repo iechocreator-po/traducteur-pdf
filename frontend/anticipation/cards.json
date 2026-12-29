@@ -307,6 +307,18 @@
      "date": "2026-12-20",
      "page": "docs/maquettes-flux/maquette-4-glossaire-document.html",
      "libelleBouton": "Ouvrir la maquette"
+    },
+    {
+     "id": "mapping-pdf-os",
+     "numero": "E19",
+     "featureId": null,
+     "titre": "Mapping des fonctions : PDF-OS et toledo",
+     "description": "207 fonctions relevées dans PDF-OS (application de @nebhron), une par ligne, avec leur état dans toledo : 29 présentes, 29 partielles, 149 absentes. Établi par lecture du code le 27/12/2026, sans exécuter PDF-OS. C'est un relevé pour choisir quoi construire : rien n'y est décidé.",
+     "onglet": "PDF",
+     "statut": "idee",
+     "date": "2026-12-29",
+     "page": "docs/mapping-pdf-os.html",
+     "libelleBouton": "Ouvrir le mapping"
     }
  ]
 }
