@@ -918,9 +918,27 @@ def relier_toc_a_markdown(toc: list[dict], chapitres_md: list[dict]) -> list[dic
             continue
         hote = max((c for c in chapitres_relies if c["contenu"] and c["ligne_debut"] <= mds[j]["ligne_debut"]),
                    key=lambda c: c["ligne_debut"], default=None)
+        # Un sous-chapitre couvert n'est jamais traduit seul : ce qu'on lui ajouterait hors de la plage de son
+        # parent serait perdu. On remonte jusqu'au chapitre le plus englobant.
+        while hote is not None:
+            parent = next((c for c in chapitres_relies if c["contenu"] and c["niveau"] < hote["niveau"]
+                           and c["ligne_debut"] < hote["ligne_debut"] < c["ligne_fin"]), None)
+            if parent is None:
+                break
+            hote = parent
         if hote is not None:
-            hote["contenu"] = hote["contenu"].rstrip("\n") + "\n\n" + mds[j]["contenu"]
-            hote["ligne_fin"] = max(hote["ligne_fin"], mds[j]["ligne_fin"])
+            # La section peut englober des chapitres déjà reliés (un titre de partie sans signet) : on s'arrête au
+            # premier, sinon leur texte serait traduit deux fois.
+            suivants = [c["ligne_debut"] for c in chapitres_relies
+                        if c["contenu"] and mds[j]["ligne_debut"] < c["ligne_debut"] < mds[j]["ligne_fin"]]
+            fin = min(suivants, default=mds[j]["ligne_fin"])
+            morceau = "\n".join(mds[j]["contenu"].split("\n")[: fin - mds[j]["ligne_debut"]]).rstrip("\n")
+            hote["contenu"] = hote["contenu"].rstrip("\n") + "\n\n" + morceau
+            hote["ligne_fin"] = max(hote["ligne_fin"], fin)
+    # Aucun signet relié à du texte (OCR sans titres, titres différents des signets) : des chapitres tous vides
+    # seraient comptés traduits. La liste vide fait traduire le « Document entier ».
+    if not any(c["contenu"].strip() for c in chapitres_relies):
+        return []
     return chapitres_relies
 
 

@@ -171,3 +171,26 @@ def test_un_vrai_encadre_blanc_sur_papier_reste_un_encadre():
     ImageDraw.Draw(img).rectangle([col[0], 300, col[1], 500], fill=255)
     segments = S.decouper_segments(np.array(img)[:, col[0]:col[1]])
     assert [t for t, _, _ in segments] == ["texte", "encadre", "texte"]
+
+
+def test_signets_sans_aucun_titre_correspondant_ne_rendent_pas_des_chapitres_vides():
+    """Audit du 29/12 : tous les chapitres sortaient vides et le job finissait « termine » sans une ligne traduite."""
+    md = P._extraire_chapitres("Texte reconnu par OCR, sans aucun titre.")
+    assert P.relier_toc_a_markdown(_toc("Introduction", "Methods"), md) == []
+
+
+def test_une_partie_sans_signet_ne_duplique_pas_les_chapitres_qu_elle_contient():
+    md = "# Origins\no\n## Alpha\na\n# Second Half\nintro de partie\n## Gamma\ng\n## Delta\nd"
+    contenus = _relier(["Alpha", "Gamma", "Delta"], md)
+    tout = "\n".join(contenus)
+    assert tout.count("## Gamma") == 1 and tout.count("## Delta") == 1
+    assert "intro de partie" in tout
+
+
+def test_une_section_orpheline_rejoint_le_chapitre_englobant_pas_un_sous_chapitre_couvert():
+    """Rattachée à « Delta », couvert par « Gamma », la section « Summary » n'était jamais traduite."""
+    md = "# Preface\np\n# Second Part\nintro\n## Gamma\ng\n### Delta\ndd\n## Summary\nresume"
+    toc = [{"index": i, "titre": t, "niveau": n, "page": 1}
+           for i, (n, t) in enumerate([(1, "Preface"), (2, "Gamma"), (3, "Delta")])]
+    chapitres = P.relier_toc_a_markdown(toc, P._extraire_chapitres(md))
+    assert "resume" in chapitres[1]["contenu"]

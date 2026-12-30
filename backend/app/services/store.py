@@ -359,6 +359,13 @@ def lire_chapitres(chemin_sortie: str) -> list[dict]:
     return [dict(ligne) for ligne in lignes]
 
 
+def supprimer_chapitres(chemin_sortie: str) -> None:
+    """Oublie les blocs d'un passage précédent : la sortie est régénérée depuis cette table."""
+    conn = connexion()
+    with conn:
+        conn.execute("DELETE FROM chapitres WHERE chemin_sortie = ?", (chemin_sortie,))
+
+
 def enregistrer_document(
     chemin_sortie: str, chemin_source: str, modele: str,
     langue_source: str, langue_cible: str,

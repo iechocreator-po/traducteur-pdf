@@ -27,6 +27,8 @@ Propriétés clés (voir aussi le CLAUDE.md du produit) :
 
 import datetime
 import glob as _glob
+import hashlib
+import json
 import os
 import re
 import time
@@ -705,6 +707,27 @@ def repartir_chapitres(
     return a_traduire, couverts_maintenant, couverts_par
 
 
+class SourceModifiee(SelectionInvalide):
+    """La source a changé depuis le passage à poursuivre (422 côté API)."""
+
+
+def _empreinte_source(source_path: str, chapitres: list[dict]) -> str:
+    """Empreinte des chapitres d'une source `.md` (un nouveau scan la réécrit) ; vide pour un PDF."""
+    if not source_path.lower().endswith(".md"):
+        return ""
+    brut = json.dumps([(c["niveau"], c["titre"], c["contenu"]) for c in chapitres], ensure_ascii=False)
+    return hashlib.sha256(brut.encode("utf-8")).hexdigest()
+
+
+def _repartir_a_neuf(output_path: str, modele: str, langue_source: Langue, langue_cible: Langue) -> None:
+    """Sortie vidée et blocs du store oubliés, sinon la régénération ressort les anciens chapitres."""
+    try:
+        store.supprimer_chapitres(output_path)
+    except Exception as e:  # noqa: BLE001 — le store ne doit jamais casser un job
+        print(f"[traduction] purge des chapitres ignorée : {e}", flush=True)
+    _ecrire_entete(output_path, modele, langue_source, langue_cible)
+
+
 def _nb_sous_chunks(chap: dict) -> int:
     return len(decouper_en_chunks(chap["contenu"], taille_max=CHAPITRE_SOUS_CHUNK_TAILLE_MAX))
 
@@ -763,9 +786,10 @@ def _mettre_a_jour_entete_chapitres(chemin_sortie: str, chapitres_traduits: list
 def _cle_partielle(texte: str, state: EtatJob) -> str:
     """Morceau déjà traduit d'un chapitre pas encore écrit. Sans le glossaire ni les contrôles qualité, exprès :
     « Reprendre » continue le travail, il ne le refait pas (constaté le 24/12/2026 : pause au 23e morceau d'un
-    chapitre de 61, glossaire complété entre-temps, et tout repartait chez le modèle)."""
+    chapitre de 61, glossaire complété entre-temps, et tout repartait chez le modèle). La `serie` borne ce
+    raccourci au passage en cours."""
     return "partiel:" + cache_traduction.calculer_cle(
-        texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value)
+        texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value, state.serie)
 
 
 def _executer_traduction(
@@ -978,6 +1002,18 @@ def demarrer_traduction(
     tous_index = {c["index"] for c in tous_chapitres}
     if not resume:
         _verifier_selection(chapitres_selectionnes, tous_index)
+        choisis = [c for c in tous_chapitres if c["index"] in set(chapitres_selectionnes or [])]
+        if choisis and not any(c["contenu"].strip() for c in choisis):
+            raise SelectionInvalide(
+                "Le texte des chapitres choisis n'a pas été retrouvé dans le document : traduisez-le en entier."
+            )
+
+    empreinte = _empreinte_source(source_path, tous_chapitres)
+    if (reprendre or ajout) and existing.empreinte_source and existing.empreinte_source != empreinte:
+        raise SourceModifiee(
+            "Le texte source a changé depuis cette traduction (nouveau nettoyage ?) : la poursuivre mélangerait les "
+            "chapitres. Retraduisez le document en entier depuis « Nouveau document »."
+        )
 
     # Registre de la Bibliothèque — le statut réel reste lu depuis le .state.json
     from app.services.bibliotheque import enregistrer_document
@@ -1072,8 +1108,10 @@ def demarrer_traduction(
             temps_debut=time.time(),
             chapitres_selectionnes=sorted(run_selection),
             extracteur_pdf=extracteur,
+            serie=uuid.uuid4().hex,
+            empreinte_source=empreinte,
         )
-        _ecrire_entete(output_path, modele, langue_source, langue_cible)
+        _repartir_a_neuf(output_path, modele, langue_source, langue_cible)
 
     if state.extracteur_pdf is None:
         state.extracteur_pdf = extracteur

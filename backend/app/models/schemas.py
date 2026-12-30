@@ -86,6 +86,11 @@ class EtatJob(BaseModel):
     # (le moteur unifié n'utilise plus que `chapitres_echoues`).
     sections_echouees: list[int] = Field(default_factory=list)
     chapitres_echoues: list[int] = Field(default_factory=list)
+    # Identifie le passage neuf : les morceaux partiels d'un passage précédent ne sont pas resservis.
+    serie: str = ""
+    # Contenu de la source `.md` au passage neuf : la reprise se fie aux index de chapitres, qui n'ont plus de sens
+    # si le fichier a été réécrit. Vide : source PDF ou état antérieur, pas de contrôle.
+    empreinte_source: str = ""
 
 
 class QuestionEtude(BaseModel):

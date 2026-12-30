@@ -15,6 +15,7 @@ Ollama est remplacé par de fausses fonctions de traduction (monkeypatch).
 import threading
 import time
 
+import pytest
 
 from app.models.schemas import Langue, StatutJob
 from app.services import translation_runner
@@ -1127,3 +1128,87 @@ def test_avertissements_de_la_source_arrivent_dans_l_etat_du_job(tmp_path, monke
     etat = _attendre_statut(sortie, {StatutJob.TERMINE, StatutJob.ERREUR})
     assert etat.statut == StatutJob.TERMINE
     assert etat.avertissements == ["2 page(s) sans texte (pages 3, 7) ne seront pas traduites : images ou scans."]
+
+
+# ── Contenu périmé d'un passage à l'autre (audit du 29/12/2026) ──────────────
+
+def _majuscules(texte, modele, langue_source, langue_cible, termes_a_conserver=None, interruption=None):
+    return texte.upper()
+
+
+def _finir(sortie):
+    return _attendre_statut(sortie, {StatutJob.TERMINE, StatutJob.ERREUR})
+
+
+def _panne_au_chapitre_1(texte, modele, langue_source, langue_cible, termes_a_conserver=None, interruption=None):
+    if "Section 1" in texte:
+        raise OllamaIndisponible("panne")
+    return f"{langue_cible} {texte}"
+
+
+def test_une_relance_neuve_ne_ressort_pas_les_anciens_chapitres(tmp_path, monkeypatch):
+    monkeypatch.setattr(translation_runner, "traduire_texte",
+                        lambda texte, modele, source, cible, *a, **k: f"ANCIEN {texte}")
+    source = _ecrire_source_md(tmp_path, "doc.md")
+    _, sortie = _demarrer(source)
+    _finir(sortie)
+
+    # Même document, autre langue, arrêté au 2e chapitre : rien du premier passage ne doit revenir.
+    monkeypatch.setattr(translation_runner, "traduire_texte", _panne_au_chapitre_1)
+    translation_runner.demarrer_traduction(
+        source_path=source, langue_source=Langue.ANGLAIS, langue_cible=Langue.ESPAGNOL, modele="llama3.1",
+    )
+    etat = _finir(sortie)
+
+    assert etat.chapitres_traduits == [0]
+    assert "ANCIEN" not in open(sortie, encoding="utf-8").read()
+
+
+def test_reprise_refusee_quand_la_source_a_ete_reecrite(tmp_path, monkeypatch):
+    monkeypatch.setattr(translation_runner, "traduire_texte", _panne_au_chapitre_1)
+    source = _ecrire_source_md(tmp_path, "scan.md")
+    _, sortie = _demarrer(source)
+    _finir(sortie)
+    avant = open(sortie, encoding="utf-8").read()
+
+    # Un nouveau nettoyage ajoute un titre en tête : les index ne désignent plus les mêmes chapitres.
+    texte = open(source, encoding="utf-8").read()
+    open(source, "w", encoding="utf-8").write("# Préface\n\n" + "mot " * 200 + "\n\n" + texte)
+    monkeypatch.setattr(translation_runner, "traduire_texte", _majuscules)
+
+    with pytest.raises(translation_runner.SourceModifiee):
+        _reprendre(source)
+    assert open(sortie, encoding="utf-8").read() == avant
+
+
+def test_les_morceaux_partiels_d_un_ancien_passage_ne_sont_pas_resservis(tmp_path):
+    etat = _etat_controle(tmp_path)
+    etat.serie = "a"
+    premiere = translation_runner._cle_partielle("texte", etat)
+    etat.serie = "b"
+    assert translation_runner._cle_partielle("texte", etat) != premiere
+
+
+def test_chaque_passage_neuf_recoit_une_serie_et_la_reprise_la_garde(tmp_path, monkeypatch):
+    monkeypatch.setattr(translation_runner, "traduire_texte", _panne_au_chapitre_1)
+    source = _ecrire_source_md(tmp_path, "doc.md")
+    _, sortie = _demarrer(source)
+    premiere = _finir(sortie).serie
+
+    monkeypatch.setattr(translation_runner, "traduire_texte", _majuscules)
+    _reprendre(source)
+    assert _finir(sortie).serie == premiere != ""
+    _demarrer(source)
+    assert _finir(sortie).serie not in ("", premiere)
+
+
+def test_une_selection_sans_texte_est_refusee(tmp_path, monkeypatch):
+    vide = {"index": 1, "titre": "Methods", "niveau": 1, "contenu": "", "ligne_debut": 0, "ligne_fin": 0}
+    plein = {**vide, "index": 0, "titre": "Intro", "contenu": "# Intro\ntexte", "ligne_fin": 2}
+    monkeypatch.setattr(translation_runner, "chapitres_avec_contenu", lambda *a: [plein, vide])
+    source = _ecrire_source_md(tmp_path, "doc.md")
+    with pytest.raises(translation_runner.SelectionInvalide):
+        translation_runner.demarrer_traduction(
+            source_path=source, langue_source=Langue.ANGLAIS, langue_cible=Langue.FRANCAIS,
+            modele="llama3.1", chapitres_selectionnes=[1],
+        )
