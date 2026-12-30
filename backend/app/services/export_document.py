@@ -193,6 +193,8 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
     out: list[str] = []
     paragraphe: list[str] = []
     liste: str | None = None
+    attendu = 0      # numéro que porterait l'élément suivant de la liste numérotée en cours
+    precedent = 0    # « 1. 1. 1. » (numérotation automatique du Markdown) continue la même liste
     citation: list[str] = []
     tableau: list[str] = []
     code: list[str] | None = None
@@ -271,7 +273,7 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
         image = re.match(r"^!\[([^\]]*)\]\((" + CHEMIN_IMAGE + r")\)$", t)
         titre = re.match(r"^(#{1,6})\s+(.*)", ligne)
         puce = re.match(r"^\s*[-*+]\s+(.*)", ligne)
-        numero = re.match(r"^\s*\d+[.)]\s+(.*)", ligne)
+        numero = re.match(r"^\s*(\d+)[.)]\s+(.*)", ligne)
         cite = re.match(r"^\s*>\s?(.*)", ligne)
         if image:
             tout_fermer()
@@ -313,13 +315,17 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
             fermer_citation()
             fermer_tableau()
             voulue = "ul" if puce else "ol"
-            if liste != voulue:
+            valeur = int(numero.group(1)) if numero and not puce else 0
+            # Une nouvelle liste dès que la source saute un numéro : `start` est le seul attribut que MuPDF respecte.
+            if liste != voulue or (voulue == "ol" and valeur not in (attendu, precedent)):
                 fermer_liste()
-                out.append(f"<{voulue}>")
+                out.append("<ul>" if voulue == "ul" else "<ol>" if valeur == 1 else f'<ol start="{valeur}">')
                 liste = voulue
+                attendu = valeur
+            attendu, precedent = attendu + 1, valeur
             retrait = (len(ligne) - len(ligne.lstrip(" "))) // 2
             style = f' style="margin-left:{retrait * 1.2}em"' if retrait else ""
-            out.append(f"<li{style}>{en_ligne((puce or numero).group(1))}</li>")
+            out.append(f"<li{style}>{en_ligne(puce.group(1) if puce else numero.group(2))}</li>")
         elif t == "":
             tout_fermer()
         else:

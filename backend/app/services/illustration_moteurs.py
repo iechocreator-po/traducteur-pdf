@@ -366,6 +366,15 @@ def _maj(job_id: str, **champs) -> None:
         _generations[job_id].update(champs)
 
 
+def exiger_scene_inchangee(chemin_sortie: str, scene) -> None:
+    """Les identifiants de scène sont réemployés par « Refaire » : on compare le contenu, pas le numéro."""
+    from app.services.illustration_runner import lire_statut_illustration
+
+    etat = lire_statut_illustration(chemin_sortie)
+    if not any(s == scene for c in (etat.chapitres if etat else []) for s in c.scenes):
+        raise GenerationEchouee("La scène a été refaite pendant la génération : image non gardée, relance-la.")
+
+
 def demarrer_generation(chemin_sortie: str, scene_id: str, moteur_id: str, prompt: str, ratio: str,
                         ecrire_image, negatif: str = "", graine: int | None = None) -> str:
     """

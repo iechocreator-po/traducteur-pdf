@@ -1424,6 +1424,8 @@
     let html = "";
     let paragraphe = [];
     let liste = null;      // "ul" | "ol" | null
+    let attendu = 0;
+    let precedent = 0;
     let citation = [];
     let tableau = [];
 
@@ -1464,7 +1466,7 @@
       const image = t.match(RE_LIGNE_IMAGE);
       const titre = ligne.match(/^(#{1,6})\s+(.*)/);
       const puce = ligne.match(/^\s*[-*+]\s+(.*)/);
-      const numero = ligne.match(/^\s*\d+[.)]\s+(.*)/);
+      const numero = ligne.match(/^\s*(\d+)[.)]\s+(.*)/);
       const cite = ligne.match(/^\s*>\s?(.*)/);
 
       if (image) {
@@ -1489,11 +1491,20 @@
       } else if (puce || numero) {
         vider(); fermerCitation(); fermerTableau();
         const voulue = puce ? "ul" : "ol";
-        if (liste !== voulue) { fermerListe(); html += `<${voulue}>\n`; liste = voulue; }
+        // La liste garde les numéros de la source (jumeau : backend export_document.py).
+        const valeur = !puce && numero ? Number(numero[1]) : 0;
+        if (liste !== voulue || (voulue === "ol" && valeur !== attendu && valeur !== precedent)) {
+          fermerListe();
+          html += voulue === "ol" && valeur !== 1 ? `<ol start="${valeur}">\n` : `<${voulue}>\n`;
+          liste = voulue;
+          attendu = valeur;
+        }
+        attendu += 1;
+        precedent = valeur;
         // Retrait de la source (deux espaces par niveau, ex. table des matières) conservé à l'export.
         const retrait = Math.floor(ligne.match(/^\s*/)[0].length / 2);
         const style = retrait ? ` style="margin-left:${retrait * 1.2}rem"` : "";
-        html += `<li${style}>${markdownEnLigne((puce || numero)[1])}</li>\n`;
+        html += `<li${style}>${markdownEnLigne(puce ? puce[1] : numero[2])}</li>\n`;
       } else if (t === "") {
         toutFermer();
       } else {

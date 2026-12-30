@@ -54,7 +54,8 @@ class _Document(HTMLParser):
         self.marques: list[str] = []
         self.style: str | None = None
         self.listes: list[str] = []          # "ul" / "ol"
-        self.numeros: list[int] = []         # numId de chaque liste numérotée, pour repartir à 1
+        self.numeros: list[int] = []         # numId de chaque liste numérotée
+        self.departs: list[int] = []         # son premier numéro
         self.retrait = 0
         self.dans_pre = False
         self.rangees: list[list[str]] | None = None
@@ -128,6 +129,7 @@ class _Document(HTMLParser):
             self.listes.append(tag)
             if tag == "ol":
                 self.numeros.append(len(self.numeros) + 2)   # 1 = les puces
+                self.departs.append(int(a.get("start") or 1))
         elif tag == "li":
             self._fermer_paragraphe()
             self.style = "ListParagraph"
@@ -309,7 +311,7 @@ def _styles() -> str:
               f"<w:tblBorders>{bords}</w:tblBorders></w:tblPr></w:style></w:styles>")
 
 
-def _numerotation(numeros: list[int]) -> str:
+def _numerotation(numeros: list[int], departs: list[int]) -> str:
     def niveaux(fmt: str) -> str:
         return "".join(
             f'<w:lvl w:ilvl="{n}"><w:start w:val="1"/><w:numFmt w:val="{fmt}"/>'
@@ -318,8 +320,8 @@ def _numerotation(numeros: list[int]) -> str:
     # Chaque liste numérotée a son instance, sinon Word continue la numérotation de la précédente.
     instances = "".join(
         f'<w:num w:numId="{i}"><w:abstractNumId w:val="1"/>'
-        + "".join(f'<w:lvlOverride w:ilvl="{n}"><w:startOverride w:val="1"/></w:lvlOverride>' for n in range(9))
-        + "</w:num>" for i in numeros)
+        + "".join(f'<w:lvlOverride w:ilvl="{n}"><w:startOverride w:val="{d}"/></w:lvlOverride>' for n in range(9))
+        + "</w:num>" for i, d in zip(numeros, departs))
     return (_ENTETE + f'<w:numbering xmlns:w="{_W}">'
             f'<w:abstractNum w:abstractNumId="0">{niveaux("bullet")}</w:abstractNum>'
             f'<w:abstractNum w:abstractNumId="1">{niveaux("decimal")}</w:abstractNum>'
@@ -383,7 +385,7 @@ def generer_docx(chemin_traduit: str, titre: str | None = None) -> dict:
     with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
         for nom, contenu in (("[Content_Types].xml", _TYPES), ("_rels/.rels", _RELS), ("word/document.xml", document),
                              ("word/_rels/document.xml.rels", relations), ("word/styles.xml", _styles()),
-                             ("word/numbering.xml", _numerotation(word.numeros)), ("docProps/core.xml", fiche)):
+                             ("word/numbering.xml", _numerotation(word.numeros, word.departs)), ("docProps/core.xml", fiche)):
             z.writestr(nom, contenu)
         for _, nom, octets in word.medias:
             z.writestr(f"word/media/{nom}", octets)

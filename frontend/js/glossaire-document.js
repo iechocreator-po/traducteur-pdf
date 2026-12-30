@@ -202,7 +202,8 @@
         { chemin_source: doc.chemin, mode: remplacer ? "remplacer" : "ajouter", ...langues(), ...corps });
       return `${r.ajoutes} ajouté${r.ajoutes > 1 ? "s" : ""}`
         + (r.doublons ? `, ${r.doublons} déjà présent${r.doublons > 1 ? "s" : ""}` : "")
-        + (r.rejetes ? `, ${r.rejetes} ligne(s) inutilisable(s)` : "");
+        + (r.rejetes ? `, ${r.rejetes} ligne(s) inutilisable(s)` : "")
+        + (r.a_revoir ? `. Glossaire d'une autre langue : ${r.a_revoir} traduction(s) vidée(s), à remplir avant de valider` : "");
     });
   }
 

@@ -19,7 +19,7 @@ Pièges mesurés sur Truth or Dare (20/12/2026), à ne pas redécouvrir :
   - une ligne seule peut s'étendre vers la droite, jamais au-delà du prochain texte de la rangée ni du bord de
     l'aplat (carte, bandeau) qui la contient ; sinon la taille baisse, jusqu'à 50 % du corps d'origine.
 
-Limites assumées : pas de texte vertical ni courbe, pas de texte dans une image (il reste tel quel ; pour un scan,
+Limites assumées : texte vertical reposé dans son sens, sans élargir sa boîte ni courbe, pas de texte dans une image (il reste tel quel ; pour un scan,
 voir `calque_scan.py`), la graisse et la couleur sont gardées mais pas la forme exacte des lettres.
 """
 
@@ -38,7 +38,7 @@ PAS_TAILLE_PT = 0.25
 MARGE_TEXTE = 0.8             # rectangle de redaction du texte (vers l'extérieur) : serré
 MARGE_TRACES = 3.0            # seconde passe, tracés des lettres dessinées : voir l'en-tête
 INCLINAISON_MIN = 0.2         # degrés : en dessous, le texte est tenu pour droit
-INCLINAISON_MAX = 30.0        # au-delà ce n'est plus une inclinaison (texte vertical) : non géré
+INCLINAISON_MAX = 30.0        # au-delà (texte vertical, à l'envers) la boîte reste celle de l'original
 SEUIL_DECOR = 3               # une ligne identique répétée au moins ce nombre de fois sur la page est un décor
 _PUCES = ("•", "-", "–", "▪")
 FILIGRANE = re.compile(r"\(Order #\d+\)")
@@ -111,7 +111,7 @@ def _dans_le_repere(quad: fitz.Quad, angle: float) -> fitz.Rect:
 
 def _inclinaison(direction) -> float:
     angle = math.degrees(math.atan2(direction[1], direction[0]))
-    return round(angle, 2) if INCLINAISON_MIN <= abs(angle) <= INCLINAISON_MAX else 0.0
+    return round(angle, 2) if abs(angle) >= INCLINAISON_MIN else 0.0
 
 
 def _lignes(page: fitz.Page) -> list[_Ligne]:
@@ -258,19 +258,25 @@ def _boite(unite: Unite, page: fitz.Page, autres: list[fitz.Quad], conteneurs: l
     for r in lignes[1:]:
         rect |= r
     boite = fitz.Rect(rect)
-    if len(lignes) == 1 and not unite.centre:
+    a_l_ecran = (unite.angle + page.rotation + 180) % 360 - 180
+    if len(lignes) == 1 and not unite.centre and abs(a_l_ecran) <= INCLINAISON_MAX:
         cos, sin = math.cos(math.radians(unite.angle)), math.sin(math.radians(unite.angle))
         hauteur = (unite.rect.y0 + unite.rect.y1) / 2
 
         def _borne(x: float) -> float:      # abscisse de la page → abscisse du repère, à la hauteur de la ligne
             return x * cos + hauteur * sin
 
-        limite = _borne(page.rect.x1 - 10)
+        # Page pivotée : les coordonnées du texte restent celles de la page non pivotée, bords compris.
+        limite = (_borne(page.rect.x1 - 10) if not page.rotation
+                  else _dans_le_repere((page.rect * page.derotation_matrix).quad, unite.angle).x1 - 10)
         for quad in autres:
             r2 = _dans_le_repere(quad, unite.angle)
             if r2.x0 >= rect.x1 - 1 and min(r2.y1, rect.y1) - max(r2.y0, rect.y0) > 0.4 * rect.height:
                 limite = min(limite, r2.x0 - 4)
         for c in conteneurs:
+            if page.rotation and c.contains(unite.rect):
+                limite = min(limite, _dans_le_repere(c.quad, unite.angle).x1 - 6)
+                break
             if c.contains(unite.rect):
                 # le bord d'une carte inclinée rentre d'autant que sa boîte droite est haute
                 limite = min(limite, _borne(c.x1 - 6 - c.height * abs(sin)))

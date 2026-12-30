@@ -439,6 +439,32 @@ def reutilisables(chemin_source: str) -> list[dict]:
     return sources
 
 
+def adapter_a_la_langue(identifiant: str, entrees: list[dict], chemin_source: str,
+                        langue_cible: str | None, mode: str) -> tuple[list[dict], int, str | None]:
+    """
+    Reprise d'un glossaire fait pour une autre langue : ses traductions sont vidées et les termes passent « à valider »
+    (une cible vide acceptée voudrait dire « garder tel quel »). Retourne (entrées, traductions vidées parmi les
+    termes réellement nouveaux, langue cible à noter sur la destination).
+    """
+    genre, _, reste = identifiant.partition(":")
+    if genre == "modele":
+        origine = _assainir(lire_json_tolerant(os.path.join(DOSSIER_MODELES, f"{reste}.json"), defaut=None))
+    elif genre == "document":
+        origine = charger(reste)
+    else:      # le glossaire général ne porte pas de langue
+        return entrees, 0, langue_cible
+    actuel = charger(chemin_source)
+    garde_la_sienne = actuel["termes"] and (mode != "remplacer" or not langue_cible)
+    destination = ((actuel["langue_cible"] if garde_la_sienne else None) or langue_cible or actuel["langue_cible"]
+                   or origine["langue_cible"])
+    if not origine["langue_cible"] or origine["langue_cible"] == destination:
+        return entrees, 0, destination
+    connus = set() if mode == "remplacer" else {cle(t["source"]) for t in actuel["termes"]}
+    videes = sum(1 for t in entrees if t.get("cible") and cle(t["source"]) not in connus)
+    adaptees = [{**t, "cible": None, "statut": "a_valider"} if t.get("cible") else t for t in entrees]
+    return adaptees, videes, destination
+
+
 def entrees_de(identifiant: str, chemin_source: str) -> list[dict]:
     """Entrées d'une source listée par `reutilisables` (jamais un chemin arbitraire venu du client)."""
     if identifiant not in {s["id"] for s in reutilisables(chemin_source)}:

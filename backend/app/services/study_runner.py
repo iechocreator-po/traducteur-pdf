@@ -234,11 +234,21 @@ def _texte_pour_generation(chap: FicheChapitre, contenu: str, etat: EtatJobEtude
     morceaux = decouper_en_chunks(contenu, taille_max=ETUDE_CONDENSE_CHUNK)
     _journaliser(etat, f"Chapitre {chap.index} : long ({len(contenu)} car.) — condensation en {len(morceaux)} partie(s)")
     _sauvegarder_etat(etat)
-    notes = []
-    for morceau in morceaux:
-        _verifier_interruption(etat)
-        notes.append(condenser_texte(morceau, etat.modele_ollama, etat.langue_fiche))
-    return "\n\n".join(notes)
+    for passe in range(2):
+        notes = []
+        for morceau in morceaux:
+            _verifier_interruption(etat)
+            notes.append(condenser_texte(morceau, etat.modele_ollama, etat.langue_fiche))
+        reunies = "\n\n".join(notes)
+        if len(reunies) <= ETUDE_CONTEXTE_MAX:
+            return reunies
+        if passe == 0:
+            morceaux = decouper_en_chunks(reunies, taille_max=ETUDE_CONDENSE_CHUNK)
+            _journaliser(etat, f"Chapitre {chap.index} : notes encore longues ({len(reunies)} car.) — seconde condensation")
+    # Ollama couperait le début sans le dire : on garde une part égale de chaque note, et on l'écrit au journal.
+    part = max(ETUDE_CONTEXTE_MAX // len(notes) - 2, 1)
+    _journaliser(etat, f"Chapitre {chap.index} : notes raccourcies à {ETUDE_CONTEXTE_MAX} car. pour tenir dans le modèle")
+    return "\n\n".join(n[:part] for n in notes)
 
 
 def _generer_points_selon_strategie(

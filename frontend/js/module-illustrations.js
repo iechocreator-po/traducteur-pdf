@@ -329,6 +329,8 @@
 
   async function extraire() {
     if (!doc || coches.size === 0) return;
+    if ($("illu-regenerer").checked && !confirm("Refaire les scènes des chapitres cochés ? Leurs images en place, "
+      + "y compris celles que tu as importées, seront mises de côté (fichiers « .ancienne » à côté du document).")) return;
     statut("Envoi…");
     try {
       const r = await apiPost("/illustration", {

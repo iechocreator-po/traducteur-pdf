@@ -12,6 +12,7 @@ Le nom du fichier envoyé n'est jamais utilisé : l'identifiant de scène vient 
 import io
 import os
 import re
+import time
 
 from app.models.schemas import EtatJobIllustration
 
@@ -48,6 +49,22 @@ def chemin_image(chemin_sortie: str, scene_id: str, ext: str) -> str:
     if not _RE_ID.fullmatch(scene_id) or ext not in EXTENSIONS:
         raise ImageInvalide("Identifiant de scène invalide.")
     return f"{_base(chemin_sortie)}.illu_{scene_id}.{ext}"
+
+
+def mettre_de_cote(chemin_sortie: str, index_chapitre: int) -> int:
+    """
+    Renomme (jamais n'efface) les images d'un chapitre dont les scènes viennent d'être refaites. Retourne leur nombre.
+    """
+    dossier, base = os.path.split(_base(chemin_sortie))
+    motif = re.compile(rf"{re.escape(base)}\.illu_{index_chapitre}-\d+\.({'|'.join(EXTENSIONS)})")
+    horodatage = time.strftime("%Y%m%d-%H%M%S")
+    nombre = 0
+    for nom in os.listdir(dossier or "."):
+        if motif.fullmatch(nom):
+            chemin = os.path.join(dossier, nom)
+            os.replace(chemin, f"{chemin}.ancienne-{horodatage}")
+            nombre += 1
+    return nombre
 
 
 def trouver_image(chemin_sortie: str, scene_id: str) -> str | None:

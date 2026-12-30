@@ -1135,6 +1135,7 @@ def generer_image_illustration(req: GenererImageRequest) -> dict:
     preset = style_choisi(fiche.style_id, fiche.style)
 
     def ecrire(octets: bytes) -> None:
+        illustration_moteurs.exiger_scene_inchangee(chemin_sortie, scene)
         illustration_images.enregistrer_image(chemin_sortie, etat, req.scene, io.BytesIO(octets).read)
 
     try:
@@ -2234,7 +2235,12 @@ def importer_glossaire_document(req: ImportGlossaireRequest) -> dict:
         raise HTTPException(status_code=422, detail="Indiquez un contenu à importer ou une source à reprendre.")
     entrees = _appeler_glossaire(gd.entrees_de, req.depuis, chemin) if req.depuis is not None \
         else _appeler_glossaire(gd.lire_contenu, req.contenu, req.format)
-    return _appeler_glossaire(gd.importer, chemin, entrees, req.mode, req.langue_source, req.langue_cible)
+    a_revoir, langue_cible = 0, req.langue_cible
+    if req.depuis is not None:
+        entrees, a_revoir, langue_cible = _appeler_glossaire(
+            gd.adapter_a_la_langue, req.depuis, entrees, chemin, req.langue_cible, req.mode)
+    bilan = _appeler_glossaire(gd.importer, chemin, entrees, req.mode, req.langue_source, langue_cible)
+    return {**bilan, "a_revoir": a_revoir}
 
 
 @router.get("/glossaire-document/reutilisables")

@@ -14,6 +14,7 @@ import os
 import time
 import uuid
 
+from app.services.illustration_images import mettre_de_cote
 from app.config.settings import ETUDE_CONDENSE_CHUNK
 from app.models.schemas import EtatJobIllustration, IllustrationChapitre, StatutJob
 from app.services import metriques
@@ -223,6 +224,9 @@ def _executer_illustration(etat: EtatJobIllustration, sections: dict[int, list[s
                     _journaliser(etat, f"Chapitre {chap.index} : section {k}/{len(morceaux)}, {len(scenes)} scène(s)")
                     sauvegarder_etat(etat)
                 # Toutes les sections ont réussi : le chapitre s'écrit d'un bloc.
+                anciennes = mettre_de_cote(etat.chemin_sortie, chap.index)
+                if anciennes:
+                    _journaliser(etat, f"Chapitre {chap.index} : {anciennes} ancienne(s) image(s) mise(s) de côté")
                 chap.scenes = trouvees
                 _numeroter(chap)
                 chap.analyse, chap.a_faire, chap.etape = True, False, "termine"
