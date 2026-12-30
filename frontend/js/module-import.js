@@ -393,6 +393,11 @@
     } catch { return iso; }
   }
 
+  const STATUTS_PLANIFIES = {
+    planifie: "🕐 Planifié", declenche: "▶ Déclenché", annule: "✕ Annulé",
+    expire: "⌛ Expiré — non lancé", abandonne: "❌ Abandonné — non lancé",
+  };
+
   async function rafraichirPlanifies() {
     let jobs = [];
     try {
@@ -411,8 +416,9 @@
       const tdQuand = document.createElement("td");
       tdQuand.textContent = formaterDateISO(job.executer_a);
       const tdStatut = document.createElement("td");
-      tdStatut.textContent = job.statut === "planifie" ? "🕐 Planifié"
-        : job.statut === "annule" ? "✕ Annulé" : "▶ Déclenché";
+      // Jumeau : ScheduledJobsView.swift. Un statut inconnu s'affiche tel quel, jamais « Déclenché ».
+      tdStatut.textContent = STATUTS_PLANIFIES[job.statut] || job.statut;
+      if (job.derniere_erreur) tdStatut.title = job.derniere_erreur;
       const tdAction = document.createElement("td");
       // Retirer disponible pour TOUS les statuts : un planifié supprimé ne se
       // déclenchera pas ; un déclenché/annulé disparaît simplement de la liste.
@@ -772,10 +778,6 @@
   });
   document.addEventListener("supprimer-document", (e) => supprimerDoc(e.detail));
 
-  function selecteurOuvert() {
-    return [...selecteurs.values()].some(s => s.ouvert);
-  }
-
   async function rafraichir() {
     let docs = [];
     try {
@@ -793,7 +795,14 @@
     const liste = $("liste-reprendre");
     const capture = capturerSelecteursChapitres(liste);
     liste.innerHTML = "";
-    for (const doc of docs) liste.appendChild(rendreLigne(doc));
+    for (const doc of docs) {
+      const etat = selecteurs.get(doc.chemin_sortie);
+      if (etat) {   // un chapitre fini pendant que le sélecteur est ouvert n'est plus à traduire
+        etat.deja = new Set(doc.chapitres_traduits || []);
+        etat.deja.forEach(i => etat.coches.delete(i));
+      }
+      liste.appendChild(rendreLigne(doc));
+    }
     restaurerSelecteursChapitres(liste, capture);
     armerMinutage(docs);
 
@@ -804,7 +813,7 @@
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       return;
     }
-    if (actif && !pollTimer) pollTimer = setInterval(() => { if (!selecteurOuvert()) rafraichir(); }, 2500);
+    if (actif && !pollTimer) pollTimer = setInterval(rafraichir, 2500);
     if (!actif && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   }
 
@@ -843,7 +852,7 @@
       // complet, qui applique la déduplication avec le lot et le rendu. Le flux
       // sert de DÉCLENCHEUR, pas de source de vérité — une seule façon de
       // construire la liste, donc pas de divergence possible entre les deux.
-      if (!selecteurOuvert()) rafraichir();
+      rafraichir();
     });
 
     flux.addEventListener("error", () => {

@@ -57,6 +57,27 @@ def recuperer_jobs_etude() -> int:
     return recuperes
 
 
+def recuperer_jobs_calque() -> int:
+    """
+    Un calque resté `en_cours`/`en_attente` au démarrage passe en `en_pause` (reprenable, cache conservé). Un calque
+    n'inscrit rien à la Bibliothèque : on balaie donc aussi les dossiers d'import.
+    """
+    from app.services import uploads
+    from app.services.job_manager import charger_etat, sauvegarder_etat
+
+    chemins = set(_etats_sur_disque("*_calque.state.json"))
+    chemins.update(_glob.glob(os.path.join(_glob.escape(uploads.DOSSIER_UPLOADS), "*", "*_calque.state.json")))
+    recuperes = 0
+    for chemin in chemins:
+        etat = charger_etat(chemin.removesuffix(".state.json") + ".pdf")
+        if etat is None or etat.statut.value not in _STATUTS_INTERROMPUS:
+            continue
+        etat.statut = StatutJob.EN_PAUSE
+        sauvegarder_etat(etat)
+        recuperes += 1
+    return recuperes
+
+
 def recuperer_jobs_illustration() -> int:
     """
     Même traitement pour l'extraction des scènes (épopée E16) : un passage resté `en_cours`/`en_attente` au démarrage
@@ -160,6 +181,7 @@ def recuperer_tout() -> dict[str, int]:
     resultats = {}
     for nom, fonction in (
         ("traduction", recuperer_jobs_interrompus),
+        ("calque", recuperer_jobs_calque),
         ("etude", recuperer_jobs_etude),
         ("illustration", recuperer_jobs_illustration),
         ("tts", recuperer_jobs_tts),

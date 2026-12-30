@@ -140,6 +140,13 @@ def _couper_mots_longs(html: str) -> str:
     return "".join(parties)
 
 
+def _delier_ancres_mortes(html: str) -> str:
+    """Un `[texte](#ancre)` du document (sommaire d'un `.md`) n'a pas de cible ici : le texte reste, sans lien."""
+    cibles = set(re.findall(r'\sid="([^"]+)"', html))
+    return re.sub(r'<a href="#([^"]*)">(.*?)</a>',
+                  lambda m: m.group(0) if m.group(1) in cibles else m.group(2), html, flags=re.DOTALL)
+
+
 def _largeur_mot(mot: str) -> float:
     """Largeur en points à 9 pt, en gras (le plus large), idéogrammes comptés pleine chasse."""
     import pymupdf
@@ -606,7 +613,7 @@ def generer_pdf(chemin_traduit: str, titre: str | None = None) -> dict:
             f'<h2 class="sommaire" id="sommaire">Sommaire</h2><ul class="sommaire">{"".join(sommaire)}</ul>'
             + "".join(sections))
 
-    html = _couper_mots_longs(html)
+    html = _couper_mots_longs(_delier_ancres_mortes(html))
     signets: list[list] = []
 
     def position(p) -> None:

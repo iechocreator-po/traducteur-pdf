@@ -145,6 +145,7 @@
       return;
     }
     docActif = doc;
+    reinitialiserAudio();   // tout de suite : les chapitres peuvent mettre du temps à arriver
     chapActif = null;
     chapitresCoches = new Set();
     ficheParChapitre = {};
@@ -286,6 +287,12 @@
     const interrompu = docActif && STATUTS_REPRENABLES.has(docActif.statut);
     bandeau.hidden = !interrompu;
     if (!interrompu) return;
+    // Le bouton est partagé entre les documents : la reprise précédente l'a masqué ou grisé.
+    const bouton = $("lecture-echec-reprendre");
+    bouton.hidden = false;
+    const enVol = reprisesEnVol.has(docActif.chemin_sortie);
+    bouton.disabled = enVol;
+    bouton.textContent = enVol ? "Reprise en cours…" : "⏯ Reprendre";
     if (docActif.statut === "annule") {
       const fait = docActif.sections_completees || 0;
       const total = docActif.total_sections || 0;
@@ -300,23 +307,37 @@
     }
   }
 
+  const reprisesEnVol = new Set();
+
   async function reprendreTraduction() {
-    if (!docActif) return;
-    if (!(await exigerSante())) return;
+    const doc = docActif;
+    if (!doc || reprisesEnVol.has(doc.chemin_sortie)) return;
+    reprisesEnVol.add(doc.chemin_sortie);   // avant le premier await : un double clic partirait deux fois
+    try {
+      await envoyerReprise(doc);
+    } finally {
+      reprisesEnVol.delete(doc.chemin_sortie);
+    }
+  }
+
+  async function envoyerReprise(doc) {
+    if (!(await exigerSante()) || docActif !== doc) return;
     const bouton = $("lecture-echec-reprendre");
     bouton.disabled = true;
     bouton.textContent = "Reprise en cours…";
     try {
-      await apiPost("/translate", corpsSource(docActif.chemin_source, {
-        langue_source: docActif.langue_source,
-        langue_cible: docActif.langue_cible,
-        modele_ollama: docActif.modele,
+      await apiPost("/translate", corpsSource(doc.chemin_source, {
+        langue_source: doc.langue_source,
+        langue_cible: doc.langue_cible,
+        modele_ollama: doc.modele,
         resume: true,
       }), API_TIMEOUT_LONG_MS);  // preflight Ollama + extraction des chapitres (piège 13)
+      if (docActif !== doc) return;   // le bandeau est déjà celui d'un autre document
       $("lecture-echec-texte").textContent =
         "Reprise lancée — seules les sections manquantes sont retraduites. Suis la progression dans « Nouveau document ».";
       bouton.hidden = true;
     } catch (e) {
+      if (docActif !== doc) return;
       $("lecture-echec-texte").textContent = `❌ ${e.message}`;
       bouton.disabled = false;
       bouton.textContent = "⏯ Reprendre";
@@ -647,18 +668,26 @@
 
   // ── Barre audio ─────────────────────────────────────────────────────────────
 
-  async function rafraichirAudio() {
+  // Retirer `src` ne suffit pas à arrêter la lecture : il faut pause() puis load().
+  function reinitialiserAudio() {
     arreterPollAudio();
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
     $("audio-play").disabled = true;
     $("audio-telecharger").hidden = true;
     $("audio-generer").hidden = false;
     $("audio-statut").textContent = "";
     $("audio-temps").textContent = "—";
     $("audio-progress").style.width = "0%";
-    audio.removeAttribute("src");
+  }
 
+  async function rafraichirAudio() {
+    reinitialiserAudio();
+    const doc = docActif;
     try {
-      const etat = await apiGet(`/tts/statut?chemin_md=${encodeURIComponent(docActif.chemin_sortie)}`);
+      const etat = await apiGet(`/tts/statut?chemin_md=${encodeURIComponent(doc.chemin_sortie)}`);
+      if (docActif !== doc) return;   // un autre document a été choisi pendant l'attente
       if (etat && etat.statut === "termine") {
         activerLecteur(etat.chemin_sortie);
       } else if (etat && (etat.statut === "en_cours" || etat.statut === "en_attente")) {
@@ -679,28 +708,32 @@
   }
 
   async function genererAudio() {
-    if (!docActif) return;
-    if (!(await exigerSante())) return;
+    const doc = docActif;
+    if (!doc) return;
+    if (!(await exigerSante()) || docActif !== doc) return;
     try {
       await apiPost("/tts", {
-        chemin_md: docActif.chemin_sortie,
+        chemin_md: doc.chemin_sortie,
         moteur: $("tts-moteur").value,
         voix: $("tts-voix").value,
         // Voix clonée : la langue de synthèse suit la langue cible du document.
-        langue: docActif.langue_cible || "français",
+        langue: doc.langue_cible || "français",
       });
+      if (docActif !== doc) return;
       $("audio-generer").hidden = true;
       demarrerPollAudio();
     } catch (e) {
+      if (docActif !== doc) return;
       $("audio-statut").textContent = `❌ ${e.message}`;
     }
   }
 
   async function pollStatutAudio() {
-    if (!docActif) { arreterPollAudio(); return; }
+    const doc = docActif;
+    if (!doc) { arreterPollAudio(); return; }
     try {
-      const etat = await apiGet(`/tts/statut?chemin_md=${encodeURIComponent(docActif.chemin_sortie)}`);
-      if (!etat) return;
+      const etat = await apiGet(`/tts/statut?chemin_md=${encodeURIComponent(doc.chemin_sortie)}`);
+      if (!etat || docActif !== doc) return;
       const pct = etat.total_sections > 0
         ? Math.round((etat.sections_completees / etat.total_sections) * 100) : 0;
       if (etat.statut === "en_attente") {
@@ -841,8 +874,10 @@
   }
 
   async function chargerFicheExistante() {
+    const doc = docActif;
     try {
       const etat = await apiGet(urlStatutFiche());
+      if (docActif !== doc) return;
       if (etat) {
         synchroniserFiches(etat);
         if (etat.statut === "en_cours" || etat.statut === "en_attente") demarrerPollFiche();
@@ -872,10 +907,12 @@
 
   // Lance un passage. `surcharge` sert aux actions d'une fiche de chapitre (régénérer, ajouter le quiz…).
   async function genererFiche(selection = [...chapitresCoches], surcharge = {}) {
-    if (!docActif || selection.length === 0) return;
-    if (!(await exigerSante())) return;
+    const doc = docActif;
+    if (!doc || selection.length === 0) return;
+    if (!(await exigerSante()) || docActif !== doc) return;
     try {
       const rep = await apiPost("/etude", corpsFiche(selection, surcharge), API_TIMEOUT_LONG_MS);
+      if (docActif !== doc) return;
       if (!rep.taches) {
         $("ia-statut").textContent = "Rien à générer : ces chapitres ont déjà ce contenu. « ↻ Régénérer » sur une fiche la refait.";
         return;
@@ -884,6 +921,7 @@
       $("ia-generer").disabled = true;
       demarrerPollFiche();
     } catch (e) {
+      if (docActif !== doc) return;
       $("ia-statut").textContent = `❌ ${e.message}`;
     }
   }
@@ -965,10 +1003,11 @@
   }
 
   async function pollStatutFiche() {
-    if (!docActif) { arreterPollFiche(); return; }
+    const doc = docActif;
+    if (!doc) { arreterPollFiche(); return; }
     try {
       const etat = await apiGet(urlStatutFiche());
-      if (!etat) return;
+      if (!etat || docActif !== doc) return;
       dernierEtatFiche = etat;
       synchroniserFiches(etat);
       // Échecs de CE passage seulement (un chapitre raté hier garde son ⚠ sur sa fiche, pas ici).
@@ -1627,14 +1666,13 @@
     const supprime = e.detail && e.detail.chemin_sortie;
     if (docActif && docActif.chemin_sortie === supprime) {
       arreterPollFiche();
-      arreterPollAudio();
+      reinitialiserAudio();
       docActif = null;
       document.dispatchEvent(new CustomEvent("doc-actif", { detail: null }));
       chapActif = null;
       chapitres = [];
       chapitresCoches = new Set();
       ficheParChapitre = {};
-      audio.removeAttribute("src");
       $("lecture-titre").hidden = true;
       $("lecture-texte").textContent = "";
       rendreChapitres();

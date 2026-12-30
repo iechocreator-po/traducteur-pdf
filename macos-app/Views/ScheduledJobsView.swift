@@ -58,6 +58,8 @@ struct ScheduledJobsView: View {
         switch job.statut {
         case "planifie": return "🕐 Planifié"
         case "annule":   return "✕ Annulé"
+        case "expire":   return "⌛ Expiré — non lancé"
+        case "abandonne": return "❌ Abandonné — non lancé"
         default:         return etatsReels[job.id] ?? "▶ Déclenché"
         }
     }
