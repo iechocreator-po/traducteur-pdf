@@ -22,6 +22,7 @@ final class VosTraductionsViewModel: ObservableObject {
     @Published var chargement = false
 
     private var pollTask: Task<Void, Never>? = nil
+    private var reprisesEnVol: Set<String> = []
 
     /// Documents à afficher : tout le registre, du plus récent au plus ancien.
     /// Le backend trie déjà — on ne retrie pas, sinon les deux clients
@@ -75,6 +76,9 @@ final class VosTraductionsViewModel: ObservableObject {
     }
 
     func reprendre(_ doc: DocumentBiblio, env: AppEnvironment) async {
+        // Un double clic lancerait deux jobs sur la même sortie.
+        guard reprisesEnVol.insert(doc.cheminSortie).inserted else { return }
+        defer { reprisesEnVol.remove(doc.cheminSortie) }
         do {
             // F6 : le modèle D'ORIGINE du document, jamais le menu courant.
             // `build_output_path()` dérive le nom de sortie de `modele[:2]` :

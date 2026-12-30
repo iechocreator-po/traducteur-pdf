@@ -3,6 +3,8 @@ import Foundation
 actor APIService {
     static let shared = APIService()
     private let base = URL(string: "http://localhost:8000/api")!
+    /// Extraction et appels LLM synchrones (piège 13) : 60 s par défaut, c'est trop court.
+    private static let delaiLong: TimeInterval = 90
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
         return d
@@ -273,7 +275,7 @@ actor APIService {
     /// produire les deux fiches d'un même chapitre et de les comparer.
     func genererEtude(cheminMd: String, chapitres: [Int], modele: String,
                       langueFiche: String, strategie: String = "",
-                      nbPoints: Int = 0, nbQuestions: Int = 0) async throws {
+                      nbPoints: Int = 0, nbQuestions: Int = 0, regenerer: Bool = false) async throws {
         var corps: [String: Any] = [
             "chemin_md": cheminMd,
             "chapitres_selectionnes": chapitres,
@@ -281,6 +283,8 @@ actor APIService {
             "langue_fiche": langueFiche,
             "nb_points": nbPoints,
             "nb_questions": nbQuestions,
+            // Sans ce drapeau, le backend garde l'existant et n'enfile rien (piège 2).
+            "regenerer": regenerer,
         ]
         if !strategie.isEmpty { corps["strategie"] = strategie }
         let data = try await postAny("etude", body: corps)
@@ -412,6 +416,7 @@ actor APIService {
     private func post(_ path: String, body: [String: String]) async throws -> Data {
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = "POST"
+        req.timeoutInterval = Self.delaiLong
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(body)
         return try await executer(req)
@@ -420,6 +425,7 @@ actor APIService {
     private func postAny(_ path: String, body: [String: Any]) async throws -> Data {
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.httpMethod = "POST"
+        req.timeoutInterval = Self.delaiLong
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         return try await executer(req)

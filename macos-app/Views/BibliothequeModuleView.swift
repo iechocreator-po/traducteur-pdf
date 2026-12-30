@@ -58,17 +58,25 @@ final class BibliothequeViewModel: ObservableObject {
         }
     }
 
+    /// Le suivi abandonné rend la main : sinon les boutons restent grisés sur le document suivant.
+    func arreterPollFiche() {
+        pollFiche?.cancel()
+        pollFiche = nil
+        iaEnCours = false
+        iaStatut = nil
+    }
+
     func selectionner(doc: DocumentBiblio) async {
         guard doc.estTermine else { return }
         docActif = doc
         chapActif = nil
         lignesContenu = []
         fiches = [:]
-        iaStatut = nil
-        pollFiche?.cancel()
+        arreterPollFiche()
         arreterAudio()
 
         let res = try? await APIService.shared.chapitres(cheminMd: doc.cheminSortie, extracteur: "pymupdf4llm")
+        guard docActif?.cheminSortie == doc.cheminSortie else { return }
         chapitres = res?.chapitres ?? []
         if let premier = chapitres.first {
             await selectionner(chapitre: premier)
@@ -130,8 +138,10 @@ final class BibliothequeViewModel: ObservableObject {
 
     func chargerFicheExistante() async {
         guard let doc = docActif else { return }
+        let demandee = strategie
         if let etat = try? await APIService.shared.etudeStatut(
-            cheminSource: doc.cheminSortie, modele: doc.modele, strategie: strategie) {
+            cheminSource: doc.cheminSortie, modele: doc.modele, strategie: demandee) {
+            guard docActif?.cheminSortie == doc.cheminSortie, strategie == demandee else { return }
             for chap in etat.chapitres where chap.etape == "termine" {
                 fiches[chap.index] = chap
             }
@@ -142,8 +152,14 @@ final class BibliothequeViewModel: ObservableObject {
     }
 
     func genererFiche(env: AppEnvironment) async {
-        guard let doc = docActif, let chap = chapActif else { return }
-        guard await env.santeOk() else { return }
+        guard let doc = docActif, let chap = chapActif, !iaEnCours else { return }
+        let regenerer = fiches[chap.index] != nil
+        let demandee = strategie
+        iaEnCours = true    // avant tout `await` : un double clic ne lance qu'une fiche
+        guard await env.santeOk() else {
+            iaEnCours = false
+            return
+        }
         do {
             // ⚠️ Les options suivent le DOCUMENT, jamais les menus courants.
             // Avec `env.modeleChoisi`, changer le menu faisait diverger les
@@ -156,11 +172,15 @@ final class BibliothequeViewModel: ObservableObject {
                 chapitres: [chap.index],
                 modele: doc.modele,
                 langueFiche: doc.langueCible,
-                strategie: strategie)
-            iaEnCours = true
+                strategie: demandee,
+                regenerer: regenerer)
+            // Document ou stratégie changés pendant l'envoi : ce suivi n'est plus le sien.
+            guard docActif?.cheminSortie == doc.cheminSortie, strategie == demandee else { return }
             iaStatut = "⏳ Génération en cours…"
             demarrerPollFiche()
         } catch {
+            guard docActif?.cheminSortie == doc.cheminSortie else { return }
+            iaEnCours = false
             iaStatut = "❌ \(error.localizedDescription)"
         }
     }
@@ -177,6 +197,7 @@ final class BibliothequeViewModel: ObservableObject {
                     try? await Task.sleep(for: .seconds(2))
                     continue
                 }
+                if Task.isCancelled { break }   // réponse arrivée après un changement de document
                 for chap in etat.chapitres where chap.etape == "termine" {
                     self.fiches[chap.index] = chap
                 }
@@ -349,6 +370,7 @@ struct BibliothequeModuleView: View {
             // viser la prochaine génération : chaque stratégie a la sienne.
             vm.strategie = nouvelle
             vm.fiches = [:]
+            vm.arreterPollFiche()
             Task { await vm.chargerFicheExistante() }
         }
     }

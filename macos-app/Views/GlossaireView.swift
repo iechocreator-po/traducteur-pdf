@@ -6,6 +6,8 @@ struct GlossaireView: View {
     @State private var texte: String = ""
     @State private var statut: String? = nil
     @State private var enCours = false
+    /// Tant que la lecture n'a pas réussi, le champ vide n'est PAS le glossaire : l'enregistrer l'effacerait.
+    @State private var charge = false
 
     var body: some View {
         GroupBox("Glossaire (optionnel)") {
@@ -17,6 +19,7 @@ struct GlossaireView: View {
                 TextEditor(text: $texte)
                     .font(.system(size: 12, design: .monospaced))
                     .frame(height: 72)
+                    .disabled(!charge)
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
                             .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
@@ -27,7 +30,12 @@ struct GlossaireView: View {
                         sauvegarder()
                     }
                     .buttonStyle(.bordered)
-                    .disabled(enCours)
+                    .disabled(enCours || !charge)
+
+                    if !charge {
+                        Button("Recharger") { Task { await charger() } }
+                            .buttonStyle(.borderless)
+                    }
 
                     if let statut {
                         Text(statut)
@@ -43,8 +51,12 @@ struct GlossaireView: View {
     }
 
     private func charger() async {
-        if let termes = try? await APIService.shared.glossaire() {
-            texte = termes.joined(separator: "\n")
+        do {
+            texte = try await APIService.shared.glossaire().joined(separator: "\n")
+            charge = true
+            statut = nil
+        } catch {
+            if !charge { statut = "❌ Glossaire non chargé : \(error.localizedDescription)" }
         }
     }
 

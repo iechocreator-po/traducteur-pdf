@@ -42,6 +42,8 @@ struct FichierLot: Identifiable {
 final class ImportViewModel: ObservableObject {
     @Published var lot: [FichierLot] = []
     @Published var lotEnPause = false
+    /// Un envoi (lancement, reprise, planification) est en route : un second clic viserait les mêmes sorties.
+    @Published var envoiEnCours = false
     @Published var afficherPlanif = false
     @Published var datePlanif: Date = {
         var d = Calendar.current.date(bySettingHour: 23, minute: 0, second: 0, of: Date()) ?? Date()
@@ -112,6 +114,9 @@ final class ImportViewModel: ObservableObject {
     // MARK: - Lancement & suivi
 
     func lancer(env: AppEnvironment) async {
+        guard !envoiEnCours else { return }
+        envoiEnCours = true
+        defer { envoiEnCours = false }
         guard await env.santeOk() else { return }
         for fichier in lot where fichier.stage == .pret {
             do {
@@ -184,6 +189,9 @@ final class ImportViewModel: ObservableObject {
 
     func basculerPause(env: AppEnvironment) async {
         if lotEnPause {
+            guard !envoiEnCours else { return }
+            envoiEnCours = true
+            defer { envoiEnCours = false }
             for fichier in lot where fichier.stage == .lance && fichier.statutJob == "en_pause" {
                 if let jobId = try? await APIService.shared.traduire(
                     cheminPdf: estMarkdown(fichier.chemin) ? nil : fichier.chemin,
@@ -215,6 +223,9 @@ final class ImportViewModel: ObservableObject {
     // MARK: - Planification
 
     func planifier(env: AppEnvironment) async {
+        guard !envoiEnCours else { return }
+        envoiEnCours = true
+        defer { envoiEnCours = false }
         let chemins = lot.filter { $0.stage == .pret }.map(\.chemin)
         guard !chemins.isEmpty else {
             planifStatut = "Aucun fichier prêt à planifier."
@@ -226,7 +237,8 @@ final class ImportViewModel: ObservableObject {
                 langueSource: env.langueSource, langueCible: env.langueCible,
                 extracteur: env.extracteurChoisi, executerA: datePlanif)
             planifStatut = "✅ \(jobs.count) fichier(s) planifié(s)"
-            lot.removeAll { $0.stage == .pret }
+            // Seulement ceux envoyés : un fichier ajouté entre-temps reste dans le lot.
+            lot.removeAll { $0.stage == .pret && chemins.contains($0.chemin) }
         } catch {
             planifStatut = "❌ \(error.localizedDescription)"
         }
@@ -406,7 +418,7 @@ struct ImportModuleView: View {
                         Task { await vm.lancer(env: env) }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(vm.nbPrets == 0)
+                    .disabled(vm.nbPrets == 0 || vm.envoiEnCours)
 
                     if vm.enTraitement {
                         Button(vm.lotEnPause ? "▸ Reprendre" : "⏸ Pause") {
@@ -433,7 +445,7 @@ struct ImportModuleView: View {
                             Task { await vm.planifier(env: env) }
                         }
                         .buttonStyle(.bordered)
-                        .disabled(vm.nbPrets == 0)
+                        .disabled(vm.nbPrets == 0 || vm.envoiEnCours)
                     }
                     Text("Ce Mac doit rester allumé et éveillé à l'heure prévue — le redémarrage automatique planifié nécessite des droits administrateur non accordés à cette application.")
                         .font(.caption)
