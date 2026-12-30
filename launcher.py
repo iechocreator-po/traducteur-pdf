@@ -27,6 +27,9 @@ UVICORN_CMD = [
     "app.main:app", "--reload", "--port", "8000",
 ]
 
+# Les mêmes que l'API (backend/app/api/validation.py). Sans Origin (curl) : accepté.
+ORIGINES = ("http://localhost:5500", "http://127.0.0.1:5500")
+
 _process: subprocess.Popen | None = None
 _lock = threading.Lock()
 
@@ -39,19 +42,27 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass  # silence les logs HTTP
 
+    def _origine_refusee(self) -> bool:
+        origine = self.headers.get("Origin")
+        return origine is not None and origine not in ORIGINES
+
+    def _entetes_cors(self) -> None:
+        origine = self.headers.get("Origin")
+        if origine in ORIGINES:
+            self.send_header("Access-Control-Allow-Origin", origine)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
     def _repondre(self, code: int, data: dict) -> None:
         body = json.dumps(data).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self._entetes_cors()
         self.end_headers()
         self.wfile.write(body)
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self._entetes_cors()
         self.end_headers()
 
     def do_GET(self):
@@ -62,6 +73,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global _process
+        if self._origine_refusee():
+            self._repondre(403, {"erreur": "origine non autorisée"})
+            return
         if self.path == "/start":
             with _lock:
                 if _backend_en_cours():

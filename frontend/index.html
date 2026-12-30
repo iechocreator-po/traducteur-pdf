@@ -682,7 +682,7 @@
   <!-- ── Onglet PDF-OS : essai local (flag onglet_pdf_os), le cadre ne charge qu'au premier affichage ── -->
   <main id="module-pdfos" class="module module-pdfos" hidden>
     <p id="pdfos-absent" hidden>PDF-OS a son propre serveur, qui ne répond pas. Depuis <code>traducteur-pdf/</code> :
-      <code>python3 -m http.server 5550 --bind 127.0.0.1 --directory frontend/vendor/pdf-os</code>, puis rouvrez l'onglet.</p>
+      <code>python3 -m http.server 5550 --bind 127.0.0.1 --directory tiers/pdf-os</code>, puis rouvrez l'onglet.</p>
     <iframe id="pdfos-cadre" title="PDF-OS" allow="clipboard-write; fullscreen"></iframe>
   </main>
 
@@ -1744,7 +1744,7 @@
   <script src="js/glossaires-gestion.js?v=4"></script>
   <script src="js/editeur-pages.js?v=3"></script>
   <script src="js/module-pdf.js?v=1"></script>
-  <script src="js/module-pdfos.js?v=2"></script>
+  <script src="js/module-pdfos.js?v=3"></script>
   <script src="js/module-flux.js?v=16"></script>
   <script src="js/module-illustrations.js?v=3"></script>
   <script src="js/module-laboratoire.js?v=16"></script>

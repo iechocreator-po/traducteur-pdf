@@ -40,6 +40,10 @@ class OllamaErreurApplicative(Exception):
     """
 
 
+class ReponseCoupee(OllamaErreurApplicative):
+    """Le modèle a atteint le plafond de génération : la traduction est incomplète (piège 9)."""
+
+
 class AppelInterrompu(Exception):
     """L'appelant a demandé pause/annulation pendant l'attente entre deux tentatives."""
 
@@ -423,6 +427,8 @@ def traduire_texte(
         },
         interruption=interruption,
     )
+    if data.get("done_reason") == "length":
+        raise ReponseCoupee(f"le modèle a atteint le plafond de {OLLAMA_NUM_PREDICT_MAX} jetons : traduction incomplète")
     reponse = re.sub(r"^\s*<texte>\s*|\s*</texte>\s*$", "", data.get("response", "")).strip()
     return restaurer_structure(texte, _restaurer_images(reponse, tags_images))
 

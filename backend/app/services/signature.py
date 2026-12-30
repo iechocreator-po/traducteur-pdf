@@ -53,9 +53,24 @@ def _ouvrir(chemin_pdf: str):
     return doc
 
 
+# Mot-clé posé dans les métadonnées de nos copies : le nom seul ne dit pas si un « x_signe.pdf » est à l'utilisateur.
+MARQUE_COPIE = "toledo:copie-signee"
+
+
+def _est_copie_signee(chemin_pdf: str) -> bool:
+    import pymupdf
+    try:
+        with pymupdf.open(chemin_pdf) as doc:
+            return MARQUE_COPIE in ((doc.metadata or {}).get("keywords") or "")
+    except Exception:  # noqa: BLE001 — absent ou illisible : ce n'est pas une de nos copies
+        return False
+
+
 def chemin_signe(chemin_pdf: str) -> str:
     base, _ = os.path.splitext(chemin_pdf)
-    return chemin_pdf if base.endswith("_signe") else f"{base}_signe.pdf"
+    if base.endswith("_signe") and _est_copie_signee(chemin_pdf):
+        return chemin_pdf
+    return f"{base}_signe.pdf"
 
 
 def pdfs_signables(chemin_traduit: str | None, chemin_source: str | None) -> list[dict]:
@@ -207,6 +222,10 @@ def signer(chemin_pdf: str, signature: bytes, placements: list[dict], mention: s
                 _ecrire_mention(page, visible, mention, taille, W, H, derotation, rotation)
             page.set_rotation(rotation)
             signees.add(n)
+        meta = dict(doc.metadata or {})
+        if MARQUE_COPIE not in (meta.get("keywords") or ""):
+            meta["keywords"] = f"{meta.get('keywords') or ''} {MARQUE_COPIE}".strip()
+            doc.set_metadata(meta)
         contenu = doc.tobytes(garbage=3, deflate=True)
     finally:
         doc.close()

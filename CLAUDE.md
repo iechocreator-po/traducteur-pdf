@@ -56,7 +56,7 @@ modules chargés depuis `frontend/js/` (`commun.js` + un fichier par module) :
 - **Illustrations** (flag `illustration_recit`, épopée E16) : scènes d'un chapitre traduit, **un style par document** (préréglages `services/illustration_styles.py`, placés en tête du prompt), tirage fixe, moteurs ComfyUI local ou API cloud avec consentement, Midjourney en prompts à copier.
   ComfyUI est installé dans `~/ComfyUI` : `./venv/bin/python main.py --listen 127.0.0.1 --port 8188`.
 - **Anticipation** : écran du module partagé `anticipation` (copie vendorée `frontend/vendor/anticipation/`, jamais retouchée : on corrige dans `modules/anticipation`, on tague, on revendore). Cartes dans `frontend/anticipation/cards.json` : chaque carte est une **épopée** numérotée `E01`, `E02`… (champ `numero`, unique, jamais réutilisé ; une nouvelle carte prend le suivant), ses sous-entrées (`elements`) sont ses features bilbao ; `page` = page sous `docs/` ; le backend n'a pas de Node : `services/anticipation.py` réécrit en Python les deux routes de lecture seule, et `tests/test_anticipation_parite.py` le compare au noyau JS vendoré. Pas de votes ni de propositions (un seul utilisateur).
-- **PDF-OS** (flag `onglet_pdf_os`, essai local) : application tierce affichée dans un cadre, depuis `frontend/vendor/pdf-os/`, **non versionné** (aucune licence trouvée). Servie sur le port 5550, une autre origine que Toledo : ne pas la remettre sur 5500.
+- **PDF-OS** (flag `onglet_pdf_os`, essai local) : application tierce affichée dans un cadre, depuis `tiers/pdf-os/`, **non versionné** (aucune licence trouvée), jamais sous `frontend/` (le port 5500 le servirait sur l'origine de Toledo). Servie sur le port 5550, une autre origine que Toledo : ne pas la remettre sur 5500.
 - **Espace disque** (⚙ Réglages, `services/espace.py`) : taille par document importé, mise à la corbeille (jamais
   d'effacement) des fichiers régénérables ou du dossier entier ; ne touche qu'à `backend/uploads/` et `processed/`.
   Un nouveau fichier de sortie n'est « régénérable » que s'il est ajouté à `_regenerables`.
@@ -123,7 +123,7 @@ cd backend && python3 -m venv venv && source venv/bin/activate && pip install -r
 cd backend && ./venv/bin/python -m uvicorn app.main:app --port 8000     # API, doc sur http://localhost:8000/docs
 cd frontend && python3 -m http.server 5500                              # interface sur http://localhost:5500
 cd backend && ./venv/bin/python -m pytest tests/ -q                     # tests
-python3 -m http.server 5550 --bind 127.0.0.1 --directory frontend/vendor/pdf-os   # onglet PDF-OS (essai local)
+python3 -m http.server 5550 --bind 127.0.0.1 --directory tiers/pdf-os   # onglet PDF-OS (essai local)
 ```
 
 - Configurations `traducteur-backend` / `traducteur-frontend` dans `.claude/launch.json`. Le backend y tourne **sans `--reload`** :

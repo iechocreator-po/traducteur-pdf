@@ -57,3 +57,6 @@ backend/uploads/
 /backend/app/config/feature_flags.json
 # Modèles de glossaire enregistrés par l'utilisateur (E18) — données locales
 /backend/glossaires_modeles/
+
+# Code tiers non versionné (PDF-OS), hors de frontend/.
+/tiers/

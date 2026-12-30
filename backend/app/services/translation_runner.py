@@ -52,6 +52,7 @@ from app.services.translator import (
     gras_en_trop,
     marqueurs_perdus,
     restaurer_structure,
+    ReponseCoupee,
     traduire_texte,
     OllamaIndisponible,
     AppelInterrompu,
@@ -315,10 +316,23 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
         return restaurer_structure(texte, cache[cle])
 
     interruption = _interruption_pour(state)
-    traduit = traduire_texte(
-        texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value,
-        termes_a_conserver=termes, interruption=interruption,
-    )
+
+    def appel(t: str, profondeur: int = 2, **options) -> str:
+        """Traduit `t` ; réponse coupée au plafond : en deux moitiés, et à défaut l'erreur remonte."""
+        try:
+            return traduire_texte(
+                t, state.modele_ollama, state.langue_source.value, state.langue_cible.value,
+                termes_a_conserver=glossaire.termes_presents(t, termes) if t != texte else termes,
+                interruption=interruption, **options,
+            )
+        except ReponseCoupee:
+            moities = _deux_moities(t) if profondeur else None
+            if not moities:
+                raise
+            _journaliser(state, f"{etiquette} : réponse coupée au plafond — traduit par moitiés")
+            return "\n\n".join(appel(m, profondeur - 1, **options) for m in moities)
+
+    traduit = appel(texte)
     metriques.enregistrer_morceau(len(texte), len(traduit))
     ratio = len(traduit) / max(len(texte), 1)
     trop_court = ratio < RATIO_TRADUCTION_SUSPECT
@@ -327,10 +341,7 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
     if len(texte) >= CONTROLE_QUALITE_LONGUEUR_MIN and (trop_court or trop_long):
         _journaliser(state, f"{etiquette} : traduction suspecte (ratio {ratio:.2f}) — nouvelle tentative")
         metriques.enregistrer_nouvelle_tentative()
-        nouvelle = traduire_texte(
-            texte, state.modele_ollama, state.langue_source.value, state.langue_cible.value,
-            termes_a_conserver=termes, interruption=interruption,
-        )
+        nouvelle = appel(texte)
         nouveau_ratio = len(nouvelle) / max(len(texte), 1)
         # Garde la tentative la plus proche d'un ratio normal (1.0), quel que
         # soit le sens du défaut — valable pour le résumé (ratio bas) comme
@@ -376,9 +387,7 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
                 and RATIO_TRADUCTION_SUSPECT <= r <= RATIO_TRADUCTION_MAX)
 
     def traduire(t: str, temperature: float = TEMPERATURES_LANGUE[-1]) -> str:
-        return traduire_texte(t, state.modele_ollama, state.langue_source.value, cible,
-                              termes_a_conserver=glossaire.termes_presents(t, termes) if t != texte else termes,
-                              interruption=interruption, temperature=temperature)
+        return appel(t, temperature=temperature)
 
     if defaut:
         reussi = False

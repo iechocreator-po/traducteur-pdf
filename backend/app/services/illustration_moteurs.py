@@ -109,7 +109,11 @@ def enregistrer_reglages(*, comfyui_url=None, comfyui_checkpoint=None, cloud_url
     if comfyui_url is not None:
         r["comfyui_url"] = valider_url(comfyui_url, cloud=False)
     if cloud_url is not None:
-        r["cloud_url"] = valider_url(cloud_url, cloud=True)
+        nouvelle = valider_url(cloud_url, cloud=True)
+        if urlparse(nouvelle)[:2] != urlparse(r["cloud_url"])[:2]:
+            # La clé et le consentement ont été donnés à l'ancien fournisseur : ils ne le suivent pas.
+            r["cloud_cle"], r["cloud_autorise"], r["cloud_date"] = "", False, None
+        r["cloud_url"] = nouvelle
     if comfyui_checkpoint is not None:
         if len(comfyui_checkpoint) > 200 or "\n" in comfyui_checkpoint:
             raise ValueError("Nom de modèle ComfyUI invalide.")

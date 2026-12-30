@@ -1,6 +1,6 @@
 /*
  * Onglet « PDF-OS » (flag onglet_pdf_os, essai local) : l'application de @nebhron affichée telle quelle dans un cadre,
- * depuis vendor/pdf-os/ (dossier non versionné). Elle ne partage ni les documents ni la bibliothèque de Toledo.
+ * depuis tiers/pdf-os/ (à la racine du dépôt, non versionné, hors de ce que sert le port 5500). Elle ne partage ni les documents ni la bibliothèque de Toledo.
  *
  * Servie sur son propre port (5550) et non par le serveur de l'interface : c'est du code tiers non audité, et une autre
  * origine l'empêche de lire la page de Toledo, son stockage et les réponses de son API (qui n'autorise que le port 5500).
