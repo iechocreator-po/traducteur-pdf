@@ -1171,7 +1171,7 @@
   }
 
   async function supprimerDoc(doc) {
-    if (!confirm(`Retirer « ${doc.nom || nomFichier(doc.chemin_source)} » de la liste ?\n\nLes fichiers déjà traduits sur le disque sont conservés.`)) return;
+    if (!confirm(`Retirer « ${doc.nom || nomFichier(doc.chemin_source)} » de la liste ?\n\nLes fichiers sur le disque sont conservés, sauf si vous choisissez ensuite de les jeter.`)) return;
     try {
       const rep = await fetch(`${API_BASE}/bibliotheque`, {
         method: "DELETE",
@@ -1186,6 +1186,7 @@
       alert(`Suppression impossible : ${e.message}`);
       return;
     }
+    await proposerCorbeille(doc);
     selecteurs.delete(doc.chemin_sortie);
     // Cascade (feature 320) : la Bibliothèque garde en mémoire le document
     // affiché, ses chapitres et son panneau Résumé & Quiz. Sans ce signal, un

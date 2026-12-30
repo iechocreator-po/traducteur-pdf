@@ -318,6 +318,41 @@ def supprimer_document(req: SupprimerDocumentRequest) -> dict:
     return {"supprime": True}
 
 
+# ── Espace disque (services/espace.py) ───────────────────────────────────────
+
+class EspaceRequest(BaseModel):
+    id: str | None = None
+
+
+@router.get("/espace")
+def espace_inventaire() -> dict:
+    """Taille de chaque document importé et ce qui peut être libéré."""
+    from app.services import espace
+    return espace.inventaire()
+
+
+@router.post("/espace/nettoyer")
+def espace_nettoyer(req: EspaceRequest) -> dict:
+    """Met à la corbeille les fichiers régénérables d'un document (ou de tous si `id` est absent)."""
+    from app.services import espace
+    try:
+        return espace.nettoyer(req.id)
+    except espace.EspaceRefuse as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/espace/supprimer")
+def espace_supprimer(req: EspaceRequest) -> dict:
+    """Met à la corbeille tout le dossier d'un document importé."""
+    from app.services import espace
+    if not req.id:
+        raise HTTPException(status_code=422, detail="id est requis.")
+    try:
+        return espace.supprimer_dossier(req.id)
+    except espace.EspaceRefuse as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 class InteretRequest(BaseModel):
     fonctionnalite: str
     email: str

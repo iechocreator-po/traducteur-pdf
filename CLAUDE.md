@@ -57,6 +57,9 @@ modules chargés depuis `frontend/js/` (`commun.js` + un fichier par module) :
   ComfyUI est installé dans `~/ComfyUI` : `./venv/bin/python main.py --listen 127.0.0.1 --port 8188`.
 - **Anticipation** : écran du module partagé `anticipation` (copie vendorée `frontend/vendor/anticipation/`, jamais retouchée : on corrige dans `modules/anticipation`, on tague, on revendore). Cartes dans `frontend/anticipation/cards.json` : chaque carte est une **épopée** numérotée `E01`, `E02`… (champ `numero`, unique, jamais réutilisé ; une nouvelle carte prend le suivant), ses sous-entrées (`elements`) sont ses features bilbao ; `page` = page sous `docs/` ; le backend n'a pas de Node : `services/anticipation.py` réécrit en Python les deux routes de lecture seule, et `tests/test_anticipation_parite.py` le compare au noyau JS vendoré. Pas de votes ni de propositions (un seul utilisateur).
 - **PDF-OS** (flag `onglet_pdf_os`, essai local) : application tierce affichée dans un cadre, depuis `frontend/vendor/pdf-os/`, **non versionné** (aucune licence trouvée). Servie sur le port 5550, une autre origine que Toledo : ne pas la remettre sur 5500.
+- **Espace disque** (⚙ Réglages, `services/espace.py`) : taille par document importé, mise à la corbeille (jamais
+  d'effacement) des fichiers régénérables ou du dossier entier ; ne touche qu'à `backend/uploads/` et `processed/`.
+  Un nouveau fichier de sortie n'est « régénérable » que s'il est ajouté à `_regenerables`.
 - **Laboratoire** (mode avancé seulement) : état système, glossaire, TTS, voix clonées, outils document, **Scan multi-colonnes**
   (OCR par colonne des PDF scannés, sans LLM, flag `extraction_scan_colonnes`), **Chronique** (historique jetons/durées de chaque
   traitement, estimateur de durée).

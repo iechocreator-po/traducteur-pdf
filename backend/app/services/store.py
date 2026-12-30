@@ -385,6 +385,19 @@ def retirer_document(chemin_sortie: str) -> None:
         conn.execute("DELETE FROM documents WHERE chemin_sortie = ?", (chemin_sortie,))
 
 
+def purger_prefixe(prefixe: str) -> None:
+    """
+    Oublie tout ce qui concerne les fichiers sous `prefixe` (dossier mis à la corbeille). L'historique des
+    traitements (`stats_runs`) reste : c'est un journal.
+    """
+    cles = (("documents", "chemin_sortie"), ("etats", "chemin_sortie"), ("morceaux", "chemin_sortie"),
+            ("chapitres", "chemin_sortie"), ("glossaires", "chemin"))
+    conn = connexion()
+    with conn:
+        for table, colonne in cles:
+            conn.execute(f"DELETE FROM {table} WHERE substr({colonne}, 1, ?) = ?", (len(prefixe), prefixe))
+
+
 def lire_document(chemin_sortie: str) -> dict | None:
     ligne = connexion().execute(
         "SELECT chemin_sortie, chemin_source, modele, langue_source, langue_cible, maj_a "
