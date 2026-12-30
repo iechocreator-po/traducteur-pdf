@@ -5,6 +5,7 @@ Logique pure d'appel au modèle — pas de gestion d'état ni d'UI ici.
 
 import random
 import re
+from app.services.balises import TAG_IMAGE
 import time
 from typing import Callable
 
@@ -119,7 +120,7 @@ def appeler_ollama(
 # Un tag image Markdown : ![alt](chemin). Le chemin est un nom de fichier qu'on
 # ne veut SURTOUT pas envoyer au modèle (gaspillage de tokens + risque qu'il
 # traduise/altère le chemin). On le masque par une sentinelle avant l'appel.
-_RE_TAG_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_RE_TAG_IMAGE = re.compile(TAG_IMAGE)
 # Texte marqué « à ne pas traduire » (Documents complexes, zone dessinée à la main ; voir
 # scan_colonnes.MARQUE_CONSERVER) : masqué de la même façon, donc recopié à l'identique, marques comprises.
 # Pictogramme du scan (« ⟦icône:page.k⟧ ») : son numéro est l'adresse de l'image découpée ; laissé au modèle,
@@ -135,7 +136,7 @@ _TIRAGE = r"(?m:^\| [^|\n]{1,5} \| )|(?m: \|(?: ☐ \|)?$)"
 # telle quelle (sans elle, la reconstruction prendrait le pied pour un paragraphe du texte).
 _PIED = r"(?m:^<!-- pied -->$)"
 _RE_PROTEGE = re.compile(
-    r"!\[[^\]]*\]\([^)]*\)|<!-- conserver -->\n.*?\n<!-- /conserver -->|⟦icône(?::\d+\.\d+)?⟧"
+    TAG_IMAGE + r"|<!-- conserver -->\n.*?\n<!-- /conserver -->|⟦icône(?::\d+\.\d+)?⟧"
     r"|(?m:^\*\*[\d?]{4}\*\*$)|(?m:^> )|" + _PIED + "|" + _TIRAGE, re.S)
 _RE_ENTREE_SEULE = re.compile(r"(?m)^(\*\*[\d?]{4}\*\*)[ \t]*$")
 # Ce qui doit se retrouver tel quel dans toute traduction (voir marqueurs_perdus).

@@ -149,10 +149,14 @@ def suffixe_modele(modele: str) -> str:
     """
     if not modele:
         return ""
-    # « qwen2.5:latest » → « qwen2.5 » : la balise Ollama ne distingue pas un
-    # contenu, et l'inclure produirait « qwen2-5-latest », plus long sans gain.
-    base = modele.split(":")[0]
+    # Seule « :latest » est retirée : « qwen2.5:7b » et « qwen2.5:14b » sont deux modèles.
+    base = modele.removesuffix(":latest")
     return re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
+
+
+def suffixe_sans_taille(modele: str) -> str:
+    """Ancien suffixe, balise entière retirée : sert seulement à retrouver les fichiers déjà écrits."""
+    return suffixe_modele(modele.split(":")[0])
 
 
 def build_output_path(source_path: str, modele: str = "") -> str:
@@ -171,7 +175,19 @@ def build_output_path(source_path: str, modele: str = "") -> str:
 
     nouveau = f"{base}_traduit_{suffixe_modele(modele)}.md"
     if os.path.exists(nouveau):
+        # « qwen2.5:latest » et l'ancien nom de « qwen2.5:7b » sont le même fichier : ne pas écraser l'autre.
+        if suffixe_modele(modele) == suffixe_sans_taille(modele):
+            etat = charger_etat(nouveau)
+            if (etat is not None and suffixe_sans_taille(etat.modele_ollama) == suffixe_modele(modele)
+                    and suffixe_modele(etat.modele_ollama) != suffixe_modele(modele)):
+                return f"{base}_traduit_{suffixe_modele(modele)}-latest.md"
         return nouveau
+
+    sans_taille = f"{base}_traduit_{suffixe_sans_taille(modele)}.md"
+    if sans_taille != nouveau and os.path.exists(sans_taille):
+        etat = charger_etat(sans_taille)
+        if etat is None or suffixe_modele(etat.modele_ollama) == suffixe_modele(modele):
+            return sans_taille
 
     # ⚠️ Le nom historique à deux lettres est partagé par tous les modèles d'une
     # même famille (llama3.1 et llama3.2 → « ll ») : on ne le reprend que si l'état

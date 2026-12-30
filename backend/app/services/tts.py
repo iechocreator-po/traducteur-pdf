@@ -15,6 +15,7 @@ plusieurs moteurs open source détectés dynamiquement, choix par menu déroulan
 import glob as _glob
 import os
 import re
+from app.services.balises import TAG_IMAGE
 import subprocess
 import tempfile
 import wave
@@ -150,9 +151,9 @@ def nettoyer_markdown_pour_lecture(md: str) -> str:
     texte = re.sub(r"(?m)^<!-- pied -->\n[^\n]*", " ", md)
     texte = re.sub(r"<!--.*?-->", " ", texte, flags=re.DOTALL)
     texte = re.sub(r"```.*?```", " ", texte, flags=re.DOTALL)
-    texte = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texte)          # images
+    texte = re.sub(TAG_IMAGE, " ", texte)                            # images
     texte = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", texte)        # liens → texte
-    texte = re.sub(r"<[^>]+>", " ", texte)                        # balises HTML
+    texte = re.sub(r"</?[A-Za-z][^<>\n]*>", " ", texte)           # balises HTML, jamais « p < 0,05 … x > 3 »
     texte = re.sub(r"^#{1,6}\s*", "", texte, flags=re.MULTILINE)  # titres
     texte = re.sub(r"[*_`|>]+", " ", texte)                       # emphase, tableaux
     texte = re.sub(r"^\s*[-•]\s+", "", texte, flags=re.MULTILINE)  # puces

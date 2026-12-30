@@ -12,6 +12,7 @@ import subprocess
 import pdfplumber
 import pymupdf4llm
 
+from app.services.balises import dossier_images as _dossier_images
 from app.config.feature_flags import est_active
 
 
@@ -184,7 +185,7 @@ def _assembler_pages_avec_images(pages: list[dict], chemin_pdf: str) -> str:
     import pymupdf
 
     base, _ = os.path.splitext(chemin_pdf)
-    dossier_images = f"{base}_images"
+    dossier_images = _dossier_images(chemin_pdf)
     nom_dossier = os.path.basename(dossier_images)
 
     morceaux = []
@@ -215,7 +216,7 @@ def _ecrire_images_embarquees(texte: str, chemin_pdf: str) -> str:
     """Remplace chaque image base64 embarquée par pymupdf4llm par un fichier
     écrit dans <base>_images/, référencé par un chemin relatif court."""
     base, _ = os.path.splitext(chemin_pdf)
-    dossier_images = f"{base}_images"
+    dossier_images = _dossier_images(chemin_pdf)
     nom_dossier = os.path.basename(dossier_images)
     compteur = {"n": 0}
 

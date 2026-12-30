@@ -85,7 +85,7 @@ def build_output_path(
     garde son nom historique (`_fiche_ll.md`). Sans ce repli elle deviendrait
     orpheline et serait regénérée de zéro.
     """
-    from app.services.translation_runner import suffixe_modele
+    from app.services.translation_runner import suffixe_modele, suffixe_sans_taille
 
     base = _base_depuis_source(source_path)
     if not modele:
@@ -94,6 +94,18 @@ def build_output_path(
     nouveau = f"{base}_fiche_{suffixe_modele(modele)}_{strategie}.md"
     if os.path.exists(nouveau):
         return nouveau
+
+    # Fiche nommée avant que la taille du modèle entre dans le nom : reprise par le seul modèle qui l'a écrite.
+    court = suffixe_sans_taille(modele)
+    if court != suffixe_modele(modele):
+        noms = [f"{base}_fiche_{court}_{strategie}.md"]
+        if strategie == STRATEGIE_CONDENSATION:
+            noms.append(f"{base}_fiche_{court}.md")
+        for nom in noms:
+            if os.path.exists(nom):
+                etat = _charger_etat(_chemin_etat(nom))
+                if etat is None or suffixe_modele(etat.modele_ollama) == suffixe_modele(modele):
+                    return nom
 
     # Repli lié à CONDENSATION, jamais à « la stratégie par défaut du moment ».
     # Les fiches produites avant que la stratégie n'entre dans le nom l'ont

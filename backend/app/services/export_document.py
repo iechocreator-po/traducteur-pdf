@@ -26,7 +26,9 @@ import base64
 import html as html_mod
 import os
 import re
+from app.services.balises import CHEMIN_IMAGE
 import time
+import unicodedata
 from typing import Callable
 
 from app.services.controle_langue import MARQUE_NON_TRADUIT
@@ -39,6 +41,11 @@ MIME_IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                ".webp": "image/webp"}
 # PDF : A4, marges de 2 cm ; le folio est écrit dans la marge basse.
 MARGE_PDF_PT = 56.7
+# Au-delà, MuPDF coupe en silence : ligne de code (en colonnes affichées), tableau (largeur estimée, en points),
+# mot sans espace (en caractères).
+CODE_PDF_MAX = 85
+TABLEAU_PDF_MAX = 460
+MOT_PDF_MAX = 25
 
 
 class ExportImpossible(Exception):
@@ -102,8 +109,74 @@ def _balise_titre(niveau_md: int, texte: str) -> str:
     return "h3" if niveau_md <= 2 else "h4"
 
 
+def _bloc_code(lignes: list[str], pagine: bool) -> str:
+    if pagine:   # repli à largeur fixe : aucun caractère n'est retiré
+        lignes = [morceau for ln in lignes for morceau in _replier_code(ln.expandtabs(4))]
+    return f"<pre><code>{html_mod.escape(chr(10).join(lignes))}</code></pre>"
+
+
+def _replier_code(ligne: str) -> list[str]:
+    """Coupe tous les CODE_PDF_MAX colonnes ; un idéogramme en occupe deux."""
+    morceaux, courant, largeur = [], "", 0
+    for c in ligne:
+        w = 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        if largeur + w > CODE_PDF_MAX:
+            morceaux.append(courant)
+            courant, largeur = "", 0
+        courant += c
+        largeur += w
+    return morceaux + [courant]
+
+
+def _couper_mots_longs(html: str) -> str:
+    """Points de coupure invisibles (U+200B) dans les mots trop longs pour la page, hors balises et blocs de code."""
+    def couper(m: re.Match) -> str:
+        mot = html_mod.unescape(m.group(0))
+        return "\u200b".join(html_mod.escape(mot[i:i + MOT_PDF_MAX]) for i in range(0, len(mot), MOT_PDF_MAX))
+
+    parties = re.split(r"(<pre>.*?</pre>|<[^>]*>)", html, flags=re.DOTALL)
+    for i in range(0, len(parties), 2):     # les indices impairs sont les balises et le code
+        parties[i] = re.sub(r"\S{%d,}" % (MOT_PDF_MAX + 1), couper, parties[i])
+    return "".join(parties)
+
+
+def _largeur_mot(mot: str) -> float:
+    """Largeur en points à 9 pt, en gras (le plus large), idéogrammes comptés pleine chasse."""
+    import pymupdf
+
+    mot = mot[:MOT_PDF_MAX]     # au-delà, le mot se coupe
+    larges = sum(unicodedata.east_asian_width(c) in "WF" for c in mot)
+    return pymupdf.get_text_length(mot, fontname="tibo", fontsize=9) if not larges else 9 * len(mot)
+
+
+def _largeur_tableau(grille: list[list[str]]) -> float:
+    """Largeur minimale estimée : le plus long mot de chaque colonne ne se coupe pas."""
+    colonnes = max((len(r) for r in grille), default=0)
+    return sum(
+        max((_largeur_mot(m) for r in grille if j < len(r) for m in r[j].split()), default=5) * 1.1 + 8
+        for j in range(colonnes)
+    )
+
+
+def _tableau_en_liste(grille: list[list[str]], avec_entete: bool) -> str:
+    """Tableau trop large pour la page : un paragraphe par rangée, chaque valeur précédée de son en-tête."""
+    rangees = grille[1:] if avec_entete else grille
+    entete = grille[0] if avec_entete else []
+    if not rangees:   # en-tête seul : il ne doit pas disparaître avec le tableau
+        entete, rangees = [], grille
+    paragraphes = []
+    for rangee in rangees:
+        valeurs = [
+            (f"<strong>{en_ligne(entete[j])}</strong> : " if j < len(entete) and entete[j] else "") + en_ligne(c)
+            for j, c in enumerate(rangee)
+        ]
+        paragraphes.append(f"<p>{'<br>'.join(valeurs)}</p><hr>")
+    return "".join(paragraphes)
+
+
 def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefixe: str,
-                     titres: list[tuple[int, str, str]] | None = None, titre_chapitre: str = "") -> tuple[str, int]:
+                     titres: list[tuple[int, str, str]] | None = None, titre_chapitre: str = "",
+                     pagine: bool = False) -> tuple[str, int]:
     """
     Corps Markdown d'un chapitre → (HTML, nombre d'images). Chaque intertitre reçoit un id `<prefixe>-tN` et est
     ajouté à `titres` (niveau 3‑5, texte brut, id). Le premier titre, s'il répète celui du chapitre (déjà en h2),
@@ -151,6 +224,11 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
             return bool(re.match(r"^\|?[\s:|-]+\|[\s:|-]*$", ligne.strip()))
         avec_entete = len(tableau) > 1 and est_separation(tableau[1])
         lignes = [ln for ln in tableau if not est_separation(ln)]
+        grille = [cellules(ln) for ln in lignes]
+        if pagine and _largeur_tableau(grille) > TABLEAU_PDF_MAX:
+            out.append(_tableau_en_liste(grille, avec_entete))
+            tableau = []
+            return
         rangées = []
         for i, ln in enumerate(lignes):
             b = "th" if avec_entete and i == 0 else "td"
@@ -168,7 +246,7 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
         t = ligne.strip()
         if code is not None:                       # bloc de code clôturé : rien n'est interprété dedans
             if t.startswith("```"):
-                out.append(f"<pre><code>{html_mod.escape(chr(10).join(code))}</code></pre>")
+                out.append(_bloc_code(code, pagine))
                 code = None
             else:
                 code.append(ligne)
@@ -183,7 +261,7 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
             continue
         if re.match(r"^<!--.*-->$", t):            # marqueurs de chapitre, marques internes : invisibles
             continue
-        image = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", t)
+        image = re.match(r"^!\[([^\]]*)\]\((" + CHEMIN_IMAGE + r")\)$", t)
         titre = re.match(r"^(#{1,6})\s+(.*)", ligne)
         puce = re.match(r"^\s*[-*+]\s+(.*)", ligne)
         numero = re.match(r"^\s*\d+[.)]\s+(.*)", ligne)
@@ -243,7 +321,7 @@ def markdown_en_html(md: str, attribut_image: Callable[[str], str | None], prefi
             fermer_tableau()
             paragraphe.append(t)
     if code is not None:   # bloc jamais refermé : rendu quand même, rien n'est perdu
-        out.append(f"<pre><code>{html_mod.escape(chr(10).join(code))}</code></pre>")
+        out.append(_bloc_code(code, pagine))
     tout_fermer()
     return "\n".join(out), nb_images
 
@@ -510,7 +588,7 @@ def generer_pdf(chemin_traduit: str, titre: str | None = None) -> dict:
             continue
         ident = f"c{c['index']}"
         titre_c = _titre_chapitre(c)
-        corps, n = markdown_en_html(md, images, ident, None, titre_c)
+        corps, n = markdown_en_html(md, images, ident, None, titre_c, pagine=True)
         figures, n_scenes = figures_scenes(chemin_traduit, c["index"], images)
         corps += figures
         nb_images += n + n_scenes
@@ -528,12 +606,13 @@ def generer_pdf(chemin_traduit: str, titre: str | None = None) -> dict:
             f'<h2 class="sommaire" id="sommaire">Sommaire</h2><ul class="sommaire">{"".join(sommaire)}</ul>'
             + "".join(sections))
 
+    html = _couper_mots_longs(html)
     signets: list[list] = []
 
     def position(p) -> None:
         # Signets : chapitres (h2) au niveau 1, intertitres en dessous. Le titre du document (h1) n'en est pas un.
         if p.heading and p.heading >= 2 and (p.open_close & 1) and p.text.strip():
-            signets.append([p.heading - 1, texte_brut(p.text), p.page_num])
+            signets.append([p.heading - 1, texte_brut(p.text).replace("\u200b", ""), p.page_num])
 
     page_rect = pymupdf.paper_rect("a4")
     contenu = page_rect + (MARGE_PDF_PT, MARGE_PDF_PT, -MARGE_PDF_PT, -MARGE_PDF_PT)

@@ -520,6 +520,10 @@
   // "MonDoc_images/xxx.png") en absolu — relatif au dossier du document
   // actif, où l'extraction dépose aussi les images — puis construit l'URL
   // de la route /image.
+  // Le nom du document peut porter des parenthèses (« livre (1).pdf »). Jumeau : backend services/balises.py.
+  const RE_CHEMIN_IMAGE = String.raw`(?:[^()]|\((?:[^()]|\([^()]*\))*\))*`;
+  const RE_LIGNE_IMAGE = new RegExp(String.raw`^!\[([^\]]*)\]\((${RE_CHEMIN_IMAGE})\)$`);
+
   function urlImage(cheminRelatif) {
     const dossier = docActif.chemin_sortie.slice(0, docActif.chemin_sortie.lastIndexOf("/"));
     const absolu = `${dossier}/${cheminRelatif}`;
@@ -581,7 +585,7 @@
       if (/^\s*<!-- non-traduit -->\s*$/.test(ligne)) { viderParagraphe(); nonTraduit = true; continue; }
       if (/^\s*<!-- pied -->\s*$/.test(ligne)) { viderParagraphe(); pied = true; continue; }
       if (/^\s*<!--.*-->\s*$/.test(ligne)) continue;
-      const image = imagesActives ? ligne.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/) : null;
+      const image = imagesActives ? ligne.trim().match(RE_LIGNE_IMAGE) : null;
       const titre = ligne.match(/^(#{1,6})\s+(.*)/);
       if (!imagesActives && /^\s*!\[[^\]]*\]\(.+\)\s*$/.test(ligne)) continue;   // jamais le chemin brut à l'écran
       if (image) {
@@ -1418,7 +1422,7 @@
     for (const ligne of lignes) {
       const t = ligne.trim();
       if (/^<!--.*-->$/.test(t)) continue;      // commentaire HTML : invisible (voir rendreContenu)
-      const image = t.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      const image = t.match(RE_LIGNE_IMAGE);
       const titre = ligne.match(/^(#{1,6})\s+(.*)/);
       const puce = ligne.match(/^\s*[-*+]\s+(.*)/);
       const numero = ligne.match(/^\s*\d+[.)]\s+(.*)/);

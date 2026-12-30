@@ -102,7 +102,7 @@ class _Ligne:
 
 def _a_traduire(texte: str) -> bool:
     t = texte.strip()
-    return bool(re.search(r"[A-Za-z]{3,}", t)) and not FILIGRANE.search(t)
+    return bool(re.search(r"[^\W\d_]{3,}", t)) and not FILIGRANE.search(t)
 
 
 def _dans_le_repere(quad: fitz.Quad, angle: float) -> fitz.Rect:
@@ -200,8 +200,9 @@ def extraire_unites(page: fitz.Page, indice_page: int | None = None) -> list[Uni
 
 def separer_prefixe(texte: str) -> tuple[str, str]:
     """« /// SKILLS » → (« /// », « SKILLS ») : le décor typographique de tête ne se traduit pas."""
-    m = re.match(r"^([^A-Za-z0-9]*)(.*)$", texte, re.S)
-    return m.group(1), m.group(2)
+    m = re.match(r"^([\W_]*)(.*)$", texte, re.S)
+    # « ¿ » et « ¡ » appartiennent à la phrase source, pas au décor : ils ne précèdent pas la traduction.
+    return m.group(1).replace("¿", "").replace("¡", ""), m.group(2)
 
 
 def recomposer(unite: Unite, prefixe: str, corps_source: str, traduit: str) -> str:

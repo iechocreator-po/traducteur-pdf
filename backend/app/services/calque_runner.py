@@ -56,10 +56,20 @@ _RE_TETE_ICONES = re.compile(r"^((?:\s*⟦icône:\d+\.\d+⟧\s*)*)(.*)$", re.S)
 
 def chemin_calque(source_path: str, modele: str) -> str:
     """`<traduction>_calque.pdf`, à côté de la traduction (même nom de base que `_mise_en_page.pdf`)."""
-    from app.services.translation_runner import build_output_path
+    from app.services.translation_runner import (
+        _base_depuis_source, build_output_path, suffixe_modele, suffixe_sans_taille,
+    )
 
     base, _ = os.path.splitext(build_output_path(source_path, modele))
-    return f"{base}{SUFFIXE_CALQUE}.pdf"
+    chemin = f"{base}{SUFFIXE_CALQUE}.pdf"
+    if os.path.exists(chemin) or charger_etat(chemin):
+        return chemin
+    # Calque lancé avant que la taille du modèle entre dans le nom, sans traduction `.md` à côté.
+    ancien = f"{_base_depuis_source(source_path)}_traduit_{suffixe_sans_taille(modele)}{SUFFIXE_CALQUE}.pdf"
+    etat = charger_etat(ancien)
+    if etat is not None and suffixe_modele(etat.modele_ollama) == suffixe_modele(modele):
+        return ancien
+    return chemin
 
 
 def calque_impossible(message: str) -> ErreurMetier:

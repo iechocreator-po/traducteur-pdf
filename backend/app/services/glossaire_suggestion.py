@@ -11,6 +11,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+from app.services.balises import TAG_IMAGE
 import uuid
 from functools import lru_cache
 
@@ -54,7 +55,7 @@ def _pages(chemin: str, _mtime: float) -> tuple[tuple[int | None, str], ...]:
             return tuple((n, _aplatir(page.get_text())) for n, page in enumerate(doc, start=1))
     with open(chemin, encoding="utf-8", errors="replace") as f:
         brut = f.read()
-    brut = re.sub(r"<!--.*?-->|!\[[^\]]*\]\([^)]*\)", " ", brut, flags=re.DOTALL)
+    brut = re.sub(r"<!--.*?-->|" + TAG_IMAGE, " ", brut, flags=re.DOTALL)
     return ((None, _aplatir(brut)),)
 
 
