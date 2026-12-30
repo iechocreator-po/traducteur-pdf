@@ -355,6 +355,12 @@ def etat_generation(job_id: str) -> dict | None:
         return dict(g) if g else None
 
 
+def chemins_actifs() -> list[str]:
+    """Traductions dont une image attend ou se génère."""
+    with _verrou:
+        return [g["chemin_sortie"] for g in _generations.values() if g["statut"] in ("en_attente", "en_cours")]
+
+
 def _maj(job_id: str, **champs) -> None:
     with _verrou:
         _generations[job_id].update(champs)

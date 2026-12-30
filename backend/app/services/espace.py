@@ -15,7 +15,7 @@ import shutil
 import time
 import urllib.parse
 
-from app.services import bibliotheque, store, uploads
+from app.services import bibliotheque, glossaire_suggestion, illustration_moteurs, store, uploads
 
 DOSSIER_PROCESSED = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "processed"))
 CORBEILLE = os.path.expanduser("~/.Trash")
@@ -64,13 +64,18 @@ def _occupe(dossier: str) -> str | None:
             chemin = os.path.join(racine, nom)
             if os.path.getmtime(chemin) > seuil:
                 return "Un fichier vient d'être modifié : réessayez dans quelques minutes."
-            if nom.endswith(".state.json"):
+            # Les illustrations nomment leur état `.scenes.json`, pas `.state.json`.
+            if nom.endswith((".state.json", ".scenes.json")):
                 with open(chemin, encoding="utf-8", errors="ignore") as f:
                     if _STATUT_ACTIF.search(f.read()):
                         return "Un traitement est en cours sur ce document."
     from app.services.scheduler import lister_jobs_planifies
 
     reel = os.path.realpath(dossier) + os.sep
+    # Ces traitements n'ont leur état qu'en mémoire : rien sur le disque ne les signale.
+    actifs = glossaire_suggestion.chemins_actifs() + illustration_moteurs.chemins_actifs()
+    if any(os.path.realpath(c).startswith(reel) for c in actifs):
+        return "Un traitement est en cours sur ce document."
     if any(os.path.realpath(j.get("chemin_pdf") or "").startswith(reel) for j in lister_jobs_planifies()):
         return "Une traduction est planifiée sur ce document."
     return None
@@ -195,10 +200,12 @@ def supprimer_dossier(identifiant: str) -> dict:
     if raison:
         raise EspaceRefuse(raison)
     prefixes = {dossier + os.sep, os.path.realpath(dossier) + os.sep}
+    # Déplacer d'abord : si la corbeille refuse, la bibliothèque et le cache doivent rester intacts.
+    octets = _jeter([dossier], "document")
     for doc in bibliotheque._charger():
         sortie = doc.get("chemin_sortie") or ""
         if any(sortie.startswith(p) for p in prefixes):
             bibliotheque.retirer_document(sortie)
     for prefixe in prefixes:
         store.purger_prefixe(prefixe)
-    return {"octets": _jeter([dossier], "document"), "ignores": []}
+    return {"octets": octets, "ignores": []}

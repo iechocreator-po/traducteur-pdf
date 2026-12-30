@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from app.services import bibliotheque, espace, store, uploads
+from app.services import bibliotheque, espace, glossaire_suggestion, illustration_moteurs, store, uploads
 
 ID = "0123456789abcdef"
 
@@ -58,14 +58,48 @@ def test_source_au_nom_d_export_conservee(dossier):
     assert os.path.exists(source)
 
 
+@pytest.mark.parametrize("etat", ["a.state.json", "a.scenes.json"])
 @pytest.mark.parametrize("statut", ["en_cours", "en_attente"])
-def test_traitement_en_cours_refuse(dossier, statut):
+def test_traitement_en_cours_refuse(dossier, statut, etat):
     ecrire(dossier, "a.errors.log")
-    ecrire(dossier, "a.state.json", '{"statut": "%s"}' % statut)
+    ecrire(dossier, etat, '{"statut": "%s"}' % statut)
     assert espace.nettoyer(ID)["ignores"]
     with pytest.raises(espace.EspaceRefuse):
         espace.supprimer_dossier(ID)
     assert "a.errors.log" in restants(dossier)
+
+
+@pytest.mark.parametrize("statut", ["en_cours", "en_attente"])
+@pytest.mark.parametrize("module, registre, cle", [
+    (glossaire_suggestion, "_etats", "a.glossaire.json"),
+    (illustration_moteurs, "_generations", "a_traduit_q.md"),
+])
+def test_traitement_en_memoire_refuse(dossier, monkeypatch, module, registre, cle, statut):
+    ecrire(dossier, "a.errors.log")
+    chemin = os.path.join(dossier, cle)
+    entree = {"statut": statut, "chemin_sortie": chemin}
+    monkeypatch.setattr(module, registre, {chemin if registre == "_etats" else "job": entree})
+    with pytest.raises(espace.EspaceRefuse):
+        espace.supprimer_dossier(ID)
+    assert "a.errors.log" in restants(dossier)
+
+
+def test_deplacement_refuse_ne_fait_rien_oublier(dossier, monkeypatch):
+    source = ecrire(dossier, "a.pdf")
+    sortie = ecrire(dossier, "a_traduit_q.md")
+    bibliotheque.enregistrer_document(source, sortie, "q", "en", "fr")
+    store.ecrire_morceau(sortie, "cle", "texte")
+
+    def refuser(*_):
+        raise PermissionError("corbeille interdite")
+
+    monkeypatch.setattr(espace.shutil, "move", refuser)
+    with pytest.raises(PermissionError):
+        espace.supprimer_dossier(ID)
+
+    assert os.path.exists(source)
+    assert len(bibliotheque._charger()) == 1
+    assert store.lire_morceaux(sortie) == {"cle": "texte"}
 
 
 def test_fichier_recent_refuse(dossier, monkeypatch):

@@ -182,6 +182,11 @@ def etat(chemin_source: str) -> dict | None:
     return {k: v for k, v in e.items() if k != "job_id"} if e else None
 
 
+def chemins_actifs() -> list[str]:
+    """Glossaires (rangés à côté de leur document) dont la génération attend ou tourne."""
+    return [c for c, e in list(_etats.items()) if e["statut"] in ("en_attente", "en_cours")]
+
+
 def annuler(chemin_source: str) -> bool:
     from app.services.job_manager import demander_annulation
 
