@@ -769,6 +769,17 @@
 
   const rappeles = new Set();   // documents terminés demandés depuis la Bibliothèque (chapitres à ajouter)
 
+  // Bouton de la souris enfoncé sur la liste : le redessin attend le relâchement, puis le clic.
+  let appuiDansListe = false, redessinAttendu = false;
+  $("liste-reprendre").addEventListener("pointerdown", (e) => { if (e.button === 0) appuiDansListe = true; });
+  const relacher = () => {
+    appuiDansListe = false;
+    if (!redessinAttendu) return;
+    redessinAttendu = false;
+    setTimeout(rafraichir, 0);   // le « click » part juste après « pointerup »
+  };
+  for (const evenement of ["pointerup", "pointercancel", "blur"]) window.addEventListener(evenement, relacher);
+
   document.addEventListener("completer-chapitres", async (e) => {
     const doc = e.detail;
     rappeles.add(doc.chemin_sortie);
@@ -794,6 +805,8 @@
 
     $("zone-reprendre").hidden = docs.length === 0;
     const liste = $("liste-reprendre");
+    // Redessiner entre l'appui et le relâchement détruit l'élément visé : le clic serait perdu.
+    if (appuiDansListe) { redessinAttendu = true; return; }
     const capture = capturerSelecteursChapitres(liste);
     liste.innerHTML = "";
     for (const doc of docs) {

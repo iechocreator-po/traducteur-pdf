@@ -794,7 +794,10 @@ def converti_a_jour(chemin_converti_md: str, chemin_pdf: str) -> bool:
     notee = _RE_SOURCE_CONVERTI.search(texte[:300])
     if notee:
         return notee.group(1) == source
-    if os.path.getmtime(chemin_pdf) > os.path.getmtime(chemin_converti_md):
+    # Un import est rangé sous l'empreinte de son contenu : s'il la porte encore, c'est le même PDF, même réimporté
+    # (date neuve), et son `_converti`, peut-être retouché à la main, reste le bon.
+    import_intact = os.path.basename(os.path.dirname(os.path.abspath(chemin_pdf))) == source[:16]
+    if not import_intact and os.path.getmtime(chemin_pdf) > os.path.getmtime(chemin_converti_md):
         return False
     entete, saut, reste = texte.partition("\n")
     if saut and entete.startswith("<!-- extracteur :"):
@@ -803,6 +806,15 @@ def converti_a_jour(chemin_converti_md: str, chemin_pdf: str) -> bool:
         except OSError:
             pass  # la lecture reste possible, l'empreinte sera notée une autre fois
     return True
+
+
+def _mettre_de_cote(chemin: str) -> None:
+    """Copie un `_converti` avant de le refaire : des retouches à la main ne se retrouvent nulle part ailleurs."""
+    copie, n = f"{chemin}.ancien", 1
+    while os.path.exists(copie):
+        n += 1
+        copie = f"{chemin}.ancien-{n}"
+    shutil.copy2(chemin, copie)
 
 
 def _lire_source(chemin: str, extracteur: str) -> str:
@@ -824,6 +836,8 @@ def _lire_source(chemin: str, extracteur: str) -> str:
         # jamais rappeler l'extraction PDF. Best-effort : une erreur d'écriture ne
         # doit pas empêcher la lecture, juste renoncer au cache.
         try:
+            if perime:
+                _mettre_de_cote(converti)
             chemin_sortie, _ = convertir_et_sauvegarder(chemin, extracteur)
             with open(chemin_sortie, "r", encoding="utf-8") as f:
                 return f.read()

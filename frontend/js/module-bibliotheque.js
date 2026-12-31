@@ -321,7 +321,14 @@
   }
 
   async function envoyerReprise(doc) {
-    if (!(await exigerSante()) || docActif !== doc) return;
+    // Comparé par sortie : resélectionner le même document donne un autre objet.
+    const affiche = () => docActif?.chemin_sortie === doc.chemin_sortie;
+    if (!(await exigerSante())) {
+      reprisesEnVol.delete(doc.chemin_sortie);
+      if (affiche()) rendreBandeauEchec();
+      return;
+    }
+    if (!affiche()) return;
     const bouton = $("lecture-echec-reprendre");
     bouton.disabled = true;
     bouton.textContent = "Reprise en cours…";
@@ -332,12 +339,12 @@
         modele_ollama: doc.modele,
         resume: true,
       }), API_TIMEOUT_LONG_MS);  // preflight Ollama + extraction des chapitres (piège 13)
-      if (docActif !== doc) return;   // le bandeau est déjà celui d'un autre document
+      if (!affiche()) return;   // le bandeau est déjà celui d'un autre document
       $("lecture-echec-texte").textContent =
         "Reprise lancée — seules les sections manquantes sont retraduites. Suis la progression dans « Nouveau document ».";
       bouton.hidden = true;
     } catch (e) {
-      if (docActif !== doc) return;
+      if (!affiche()) return;
       $("lecture-echec-texte").textContent = `❌ ${e.message}`;
       bouton.disabled = false;
       bouton.textContent = "⏯ Reprendre";

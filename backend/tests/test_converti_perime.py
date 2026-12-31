@@ -87,3 +87,31 @@ def test_glossaire_ignore_un_converti_perime(tmp_path, extraction, monkeypatch):
 
     with pytest.raises(G.TexteIndisponible):
         G.pages_du_document(pdf)
+
+
+def test_un_import_reimporte_garde_son_converti_retouche(tmp_path, extraction):
+    import hashlib
+    dossier = tmp_path / hashlib.sha256(b"contenu").hexdigest()[:16]
+    dossier.mkdir()
+    converti = dossier / "livre_converti_py.md"
+    converti.write_text("<!-- extracteur : pymupdf4llm -->\n\nretouche", encoding="utf-8")
+    os.utime(converti, (1_000_000, 1_000_000))
+    pdf = dossier / "livre.pdf"
+    pdf.write_bytes(b"contenu")  # date neuve, contenu de toujours
+
+    assert "retouche" in P._lire_source(str(pdf), "pymupdf4llm")
+    assert not extraction
+
+
+def test_un_converti_refait_est_d_abord_mis_de_cote(tmp_path, extraction):
+    pdf = _pdf(tmp_path, "ancien")
+    converti, _ = P.convertir_et_sauvegarder(pdf, "pymupdf4llm")
+    with open(converti, "a", encoding="utf-8") as f:
+        f.write("\nretouche")
+    for version in ("autre", "encore un autre"):
+        _pdf(tmp_path, version)
+        P._lire_source(pdf, "pymupdf4llm")
+
+    with open(f"{converti}.ancien", encoding="utf-8") as f:
+        assert "retouche" in f.read()
+    assert os.path.isfile(f"{converti}.ancien-2")

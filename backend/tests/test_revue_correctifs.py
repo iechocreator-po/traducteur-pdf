@@ -113,3 +113,12 @@ def test_signets_introuvables_tout_coche_traduit_le_document(tmp_path, moteur):
     _lancer(pdf, [0, 1])
 
     assert "body without" in open(tr.build_output_path(pdf, "m:1"), encoding="utf-8").read()
+
+
+def test_un_bloc_a_conserver_n_est_pas_coupe():
+    texte = "Intro.\n\n<!-- conserver -->\nun\n\ndeux\n<!-- /conserver -->\n\nSuite."
+    bloc = "<!-- conserver -->\nun\n\ndeux\n<!-- /conserver -->"
+
+    assert tr._paragraphes(texte) == ["Intro.", bloc, "Suite."]
+    assert any(bloc in moitie for moitie in tr._deux_moities(texte))
+    assert tr._deux_moities(bloc) is None

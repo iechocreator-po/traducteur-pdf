@@ -273,9 +273,21 @@ NB_TENTATIVES_LANGUE = 3
 TEMPERATURES_LANGUE = (0.7, 1.0)
 
 
+def _paragraphes(texte: str) -> list[str]:
+    """Les paragraphes d'un texte ; un bloc « conserver » reste d'un tenant, sinon ses moitiés partent au modèle."""
+    morceaux = re.split(r"(\n\s*\n)", texte.strip())
+    blocs = morceaux[:1]
+    for separateur, paragraphe in zip(morceaux[1::2], morceaux[2::2]):
+        if blocs[-1].count("<!-- conserver -->") > blocs[-1].count("<!-- /conserver -->"):
+            blocs[-1] += separateur + paragraphe
+        else:
+            blocs.append(paragraphe)
+    return blocs
+
+
 def _deux_moities(texte: str) -> list[str] | None:
     """Le texte coupé en deux à la limite de paragraphe la plus proche du milieu (None s'il n'en a qu'un)."""
-    paragraphes = re.split(r"\n\s*\n", texte.strip())
+    paragraphes = _paragraphes(texte)
     if len(paragraphes) < 2:
         return None
     total, cumul, coupe = len(texte), 0, 1
@@ -292,7 +304,7 @@ def _par_paragraphes(texte: str, traduire, acceptable) -> tuple[str, int]:
     """Chaque paragraphe traduit seul, deux essais (le second plus chaud) ; celui qui échoue encore reste dans sa
     langue d'origine, précédé de MARQUE_NON_TRADUIT. Renvoie (texte, nombre de paragraphes laissés)."""
     sortie, laisses = [], 0
-    for p in (p.strip() for p in re.split(r"\n\s*\n", texte)):
+    for p in (p.strip() for p in _paragraphes(texte)):
         if not p:
             continue
         if not re.search(r"[A-Za-z]{2}", re.sub(r"⟦[^⟧]*⟧|\*\*[\d?]{4}\*\*", "", p)):
