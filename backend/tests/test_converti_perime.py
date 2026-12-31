@@ -115,3 +115,20 @@ def test_un_converti_refait_est_d_abord_mis_de_cote(tmp_path, extraction):
     with open(f"{converti}.ancien", encoding="utf-8") as f:
         assert "retouche" in f.read()
     assert os.path.isfile(f"{converti}.ancien-2")
+
+
+def test_un_pdf_illisible_ne_multiplie_pas_les_doubles(tmp_path, extraction, monkeypatch):
+    pdf = _pdf(tmp_path, "ancien")
+    converti, _ = P.convertir_et_sauvegarder(pdf, "pymupdf4llm")
+    _pdf(tmp_path, "autre")
+
+    def illisible(*a, **k):
+        raise RuntimeError("PDF illisible")
+
+    monkeypatch.setattr(P, "convertir_et_sauvegarder", illisible)
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            P._lire_source(pdf, "pymupdf4llm")
+
+    assert os.path.isfile(f"{converti}.ancien")
+    assert not os.path.exists(f"{converti}.ancien-2")

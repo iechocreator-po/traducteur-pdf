@@ -309,6 +309,7 @@
       // Réglages figés : pour l'enchaînement automatique seulement. Un clic sur « Lancer » suit les menus affichés,
       // comme « Planifier », y compris après un enchaînement raté (Ollama arrêté à la fin du scan).
       const figes = ids ? item.reglagesFiges : null;
+      item.refus = null;
       try {
         const data = await apiPost("/translate", corpsSource(item.chemin, {
           langue_source: figes?.langue_source || $("langue-source").value,
@@ -327,8 +328,15 @@
         item.cheminSortie = data.chemin_sortie;  // Nécessaire pour la pause après redémarrage
         lances.push(item.id);
       } catch (e) {
-        item.stage = "erreur";
-        item.recommandation = String(e.message || e);
+        // Avec un choix de chapitres, le fichier reste prêt : le refus peut demander de le changer,
+        // et « Erreur » retirerait les cases à cocher.
+        if (selectionPartielle(item)) {
+          item.refus = String(e.message || e);
+          item.chapitresOuverts = true;
+        } else {
+          item.stage = "erreur";
+          item.recommandation = String(e.message || e);
+        }
       }
     }
     // Les fichiers lancés QUITTENT le lot : ils sont désormais suivis dans
@@ -648,6 +656,12 @@
           reco.className = "lot-info erreur";
           reco.textContent = `⚠ ${item.recommandation}`;
           ligne.appendChild(reco);
+        }
+        if (item.stage === "pret" && item.refus) {
+          const refus = document.createElement("div");
+          refus.className = "lot-info erreur";
+          refus.textContent = `⚠ ${item.refus}`;
+          ligne.appendChild(refus);
         }
         if (item.stage === "pret" && (item.chapitres ?? 0) > 0) {
           ligne.appendChild(rendreSelecteurChapitres(item));

@@ -9,6 +9,7 @@ cryptographiquement l'identité du signataire ni l'intégrité du fichier. L'int
 Règles :
   - le PDF d'origine n'est jamais modifié : la sortie est `<base>_signe.pdf`, à côté ;
   - signer un fichier déjà `_signe.pdf` ajoute la signature à ce même fichier (écriture atomique) ;
+    sans la marque Toledo (copie ancienne, ou PDF reçu déjà nommé ainsi), un double `.ancien` est d'abord gardé ;
   - signer l'original alors que `<base>_signe.pdf` existe est refusé : ce serait écraser ses signatures ;
   - une mention demandée figure telle quelle dans le PDF, ou la signature échoue : jamais de succès sans mention,
     ni de mention dont des lettres seraient remplacées par « ? » (la police du PDF s'arrête au Latin-1) ;
@@ -22,7 +23,7 @@ import math
 import os
 import re
 
-from app.services.persistance import ecrire_binaire_atomique
+from app.services.persistance import ecrire_binaire_atomique, mettre_de_cote
 
 TAILLE_MAX_SIGNATURE = 2 * 1024 * 1024   # octets du PNG reçu
 COTE_MAX_SIGNATURE = 4000                # pixels
@@ -231,5 +232,8 @@ def signer(chemin_pdf: str, signature: bytes, placements: list[dict], mention: s
         contenu = doc.tobytes(garbage=3, deflate=True)
     finally:
         doc.close()
+    # Sans la marque, ce « _signe.pdf » peut être un PDF de l'utilisateur : son contenu reste à côté.
+    if sortie == chemin_pdf and not _est_copie_signee(chemin_pdf):
+        mettre_de_cote(chemin_pdf)
     ecrire_binaire_atomique(sortie, contenu)
     return {"chemin": sortie, "nom": os.path.basename(sortie), "pages": sorted(signees)}

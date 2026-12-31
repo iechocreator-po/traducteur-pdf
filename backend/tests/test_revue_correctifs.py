@@ -122,3 +122,22 @@ def test_un_bloc_a_conserver_n_est_pas_coupe():
     assert tr._paragraphes(texte) == ["Intro.", bloc, "Suite."]
     assert any(bloc in moitie for moitie in tr._deux_moities(texte))
     assert tr._deux_moities(bloc) is None
+
+
+def test_signer_un_pdf_deja_nomme_signe_garde_un_double(tmp_path):
+    import io
+
+    from PIL import Image
+
+    _pdf(tmp_path / "bail.pdf", ["original"])
+    recu = _pdf(tmp_path / "bail_signe.pdf", ["reçu déjà signé"])
+    avant = (tmp_path / "bail_signe.pdf").read_bytes()
+    tampon = io.BytesIO()
+    Image.new("RGBA", (20, 10), "black").save(tampon, format="PNG")
+    place = [{"page": 1, "x": 0.1, "y": 0.1, "largeur": 0.2, "hauteur": 0.1}]
+
+    signature.signer(recu, tampon.getvalue(), place)
+    signature.signer(recu, tampon.getvalue(), place)  # désormais marquée : pas de nouveau double
+
+    assert (tmp_path / "bail_signe.pdf.ancien").read_bytes() == avant
+    assert not (tmp_path / "bail_signe.pdf.ancien-2").exists()

@@ -35,6 +35,7 @@ import functools
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from typing import Any
 
@@ -71,6 +72,21 @@ def empreinte_fichier(chemin: str) -> str | None:
         return _hacher(chemin, infos.st_size, infos.st_mtime_ns)
     except OSError:
         return None
+
+
+def mettre_de_cote(chemin: str) -> None:
+    """
+    Garde un double de `chemin` en `.ancien`, `.ancien-2`… avant de le réécrire : des retouches ou des signatures ne
+    se retrouvent nulle part ailleurs. Rien n'est copié si un double identique existe déjà.
+    """
+    contenu = empreinte_fichier(chemin)
+    copie, n = f"{chemin}.ancien", 1
+    while os.path.exists(copie):
+        if contenu is not None and empreinte_fichier(copie) == contenu:
+            return
+        n += 1
+        copie = f"{chemin}.ancien-{n}"
+    shutil.copy2(chemin, copie)
 
 
 def ecrire_texte_atomique(chemin: str, contenu: str) -> None:

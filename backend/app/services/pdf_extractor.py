@@ -808,15 +808,6 @@ def converti_a_jour(chemin_converti_md: str, chemin_pdf: str) -> bool:
     return True
 
 
-def _mettre_de_cote(chemin: str) -> None:
-    """Copie un `_converti` avant de le refaire : des retouches à la main ne se retrouvent nulle part ailleurs."""
-    copie, n = f"{chemin}.ancien", 1
-    while os.path.exists(copie):
-        n += 1
-        copie = f"{chemin}.ancien-{n}"
-    shutil.copy2(chemin, copie)
-
-
 def _lire_source(chemin: str, extracteur: str) -> str:
     """Lit le Markdown depuis un .md, cherche un _converti_*.md pour un PDF, ou extrait."""
     if chemin.lower().endswith(".md"):
@@ -825,6 +816,8 @@ def _lire_source(chemin: str, extracteur: str) -> str:
     # Le `_converti` de l'extracteur DEMANDÉ, jamais « le premier trouvé » : avec deux conversions, l'ordre du glob
     # servait le texte PyMuPDF à qui demandait Tesseract, sans le dire (audit extraction, 13/11/2026).
     converti = chemin_converti(chemin, extracteur)
+    from app.services.persistance import mettre_de_cote
+
     perime = os.path.isfile(converti) and not converti_a_jour(converti, chemin)
     if os.path.isfile(converti) and not perime:
         with open(converti, "r", encoding="utf-8") as f:
@@ -837,7 +830,7 @@ def _lire_source(chemin: str, extracteur: str) -> str:
         # doit pas empêcher la lecture, juste renoncer au cache.
         try:
             if perime:
-                _mettre_de_cote(converti)
+                mettre_de_cote(converti)
             chemin_sortie, _ = convertir_et_sauvegarder(chemin, extracteur)
             with open(chemin_sortie, "r", encoding="utf-8") as f:
                 return f.read()
