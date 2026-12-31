@@ -20,8 +20,8 @@ NB_PAGES_ANALYSE_DEFAUT = 5
 SEUIL_TEXTE_CORROMPU = 0.3
 
 
-def _appel_llm(prompt: str, modele: str = "llama3.1") -> str:
-    """Appel direct à Ollama, retourne du texte libre."""
+def _appel_llm(prompt: str, modele: str) -> str | None:
+    """Appel direct à Ollama, retourne du texte libre ; None si le modèle n'a rien répondu."""
     try:
         r = poster(
             {"model": modele, "prompt": prompt, "stream": False,
@@ -30,12 +30,15 @@ def _appel_llm(prompt: str, modele: str = "llama3.1") -> str:
             60,
         )
         r.raise_for_status()
-        return r.json().get("response", "").strip()
+        return r.json().get("response", "").strip() or None
     except Exception as e:
-        return f"(LLM inaccessible : {e})"
+        print(f"[analyse] modèle « {modele} » injoignable : {e}", flush=True)
+        return None
 
 
-def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> ResultatAnalyse:
+def analyser_pdf(
+    chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT, modele: str = "llama3.1"
+) -> ResultatAnalyse:
     """
     Analyse un PDF ou document source : déterministe pour les métriques, LLM pour la langue et
     la recommandation.
@@ -104,14 +107,17 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
         f"Extrait :\n{extrait}"
     )
 
-    reponse_llm = _appel_llm(prompt)
+    reponse_llm = _appel_llm(prompt, modele)
 
     # Parsing simple des deux lignes
     langue_detectee = None
     recommandation = "Texte extractible, traduction automatique possible."
     avertissements: list[str] = []
+    if reponse_llm is None:
+        recommandation = "Texte extractible. Le modèle n'a pas répondu : langue et qualité non vérifiées."
+        avertissements.append(f"Modèle « {modele} » sans réponse : langue non détectée.")
 
-    for ligne in reponse_llm.splitlines():
+    for ligne in (reponse_llm or "").splitlines():
         if ligne.upper().startswith("LANGUE:") or "LANGUE:" in ligne.upper():
             partie = ligne.split(":", 1)[-1].strip()
             if partie:
@@ -139,5 +145,6 @@ def analyser_pdf(chemin_pdf: str, nb_pages: int = NB_PAGES_ANALYSE_DEFAUT) -> Re
         estimation_nb_chunks=nb_chunks,
         estimation_temps_secondes=estimation_temps,
         nb_chapitres=nb_chapitres,
+        analyse_modele=reponse_llm is not None,
         nature_source=nature,
     )

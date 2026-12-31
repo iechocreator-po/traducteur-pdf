@@ -27,6 +27,9 @@ COUVERTURE_GRAPHIQUE = 0.2       # idem pour une page SANS texte : en dessous, u
 SEUIL_ILLISIBLE = 0.3           # part de caractères illisibles au-delà de laquelle la couche texte est corrompue
 SEUIL_DESSINS = 20               # tracés vectoriels au-delà desquels une page sans texte ni image n'est pas vide
 PART_DOMINANTE = 0.7             # part des pages (non vides) à partir de laquelle une classe donne la nature du document
+# Au-delà (au moins 2 pages ET cette part), des pages de vrai texte font un document mixte, même si les images dominent :
+# classé « scan », un ouvrage très illustré était refusé à la traduction.
+PART_TEXTE_MIXTE = 0.2
 MAX_PAGES_CLASSEES = 400
 
 LIBELLES = {
@@ -102,6 +105,9 @@ def _type_document(comptes: dict[str, int]) -> str:
     utiles = sum(n for c, n in comptes.items() if c != "vide")
     if utiles == 0:
         return "inconnu"
+    texte = comptes.get("texte", 0)
+    if texte >= 2 and texte / utiles >= PART_TEXTE_MIXTE and comptes.get("page_image", 0) / utiles >= PART_DOMINANTE:
+        return "mixte"
     for classe, type_doc in (("texte", "texte"), ("scan_ocr", "scan_ocr"), ("texte_corrompu", "texte_corrompu"),
                              ("page_image", "scan")):
         if comptes.get(classe, 0) / utiles >= PART_DOMINANTE:

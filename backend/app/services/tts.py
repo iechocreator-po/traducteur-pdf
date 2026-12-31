@@ -58,7 +58,7 @@ def _kokoro_importable() -> bool:
 
 def lister_voix_piper() -> list[str]:
     """Les voix Piper sont les fichiers .onnx déposés dans tts_modeles/piper/."""
-    fichiers = _glob.glob(os.path.join(DOSSIER_PIPER, "*.onnx"))
+    fichiers = _glob.glob(os.path.join(_glob.escape(DOSSIER_PIPER), "*.onnx"))
     return sorted(os.path.splitext(os.path.basename(f))[0] for f in fichiers)
 
 

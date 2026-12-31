@@ -201,7 +201,8 @@
         // Créé une seule fois : le lot est redessiné souvent, la mesure ne doit pas repartir.
         if (item.nature) item.redressement = blocRedressement(item.chemin);
         if (data.texte_extractible) {
-          item.qualite = data.avertissements.length ? "Correcte" : "Excellente";
+          item.qualite = data.analyse_modele === false ? "Non vérifiée"
+            : data.avertissements.length ? "Correcte" : "Excellente";
           item.stage = "pret";
           chargerDurees(item);
         } else {

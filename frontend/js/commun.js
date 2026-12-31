@@ -447,7 +447,7 @@ window.addEventListener("DOMContentLoaded", () => {
 // sortait « Excellente ». La valeur stockée (registre, macOS) ne change pas : seul le libellé affiché.
 function libelleExtraction(q) {
   return ({ Excellente: "texte extractible", Correcte: "texte extractible, avec avertissements",
-            "Problème": "texte non extractible" })[q] || q;
+            "Problème": "texte non extractible", "Non vérifiée": "texte extractible, qualité non vérifiée" })[q] || q;
 }
 
 // ── Sélecteurs de chapitres (lot de « Nouveau document » et « ➕ Chapitres » de « Vos traductions ») ──

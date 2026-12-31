@@ -1987,7 +1987,7 @@ def analyser_document(demande: DemandeTraduction) -> ResultatAnalyse:
 
     from app.agents.analysis_agent import analyser_pdf
 
-    return analyser_pdf(chemin_pdf)
+    return analyser_pdf(chemin_pdf, modele=demande.modele_ollama)
 
 
 class EstimationSegmentationRequest(BaseModel):

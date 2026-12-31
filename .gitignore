@@ -60,3 +60,6 @@ backend/uploads/
 
 # Code tiers non versionné (PDF-OS), hors de frontend/.
 /tiers/
+
+# Verrou d'instance du backend (services/instance.py)
+*.db.lock

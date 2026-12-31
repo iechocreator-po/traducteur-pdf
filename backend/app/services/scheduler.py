@@ -224,10 +224,16 @@ def _marquer(job_id: str, **champs: Any) -> None:
     with _lock:
         jobs = _charger()
         for j in jobs:
-            if j["id"] == job_id:
+            # Seul un job encore `planifie` change : un échec de lancement n'écrase pas une annulation faite entre-temps.
+            if j["id"] == job_id and j.get("statut") == "planifie":
                 j.update(champs)
                 _sauvegarder(jobs)
                 return
+
+
+def _toujours_planifie(job_id: str) -> bool:
+    with _lock:
+        return any(j["id"] == job_id and j.get("statut") == "planifie" for j in _charger())
 
 
 def _verifier_et_declencher() -> None:
@@ -287,6 +293,9 @@ def _lancer_job(job: dict[str, Any]) -> None:
     `planifie` pour le prochain tick, jusqu'à `MAX_TENTATIVES`, puis `abandonne`
     — un état terminal, mais explicite et visible.
     """
+    # La liste des échus est une photo : le job a pu être annulé pendant le lancement des précédents.
+    if not _toujours_planifie(job["id"]):
+        return
     chapitres = job.get("chapitres_selectionnes")
     chapitres_info = f"chapitres {chapitres}" if chapitres else "document complet"
     print(f"[scheduler] déclenchement du job {job['id']} — {chapitres_info}", flush=True)
@@ -304,7 +313,7 @@ def _lancer_job(job: dict[str, Any]) -> None:
         return
 
     try:
-        soumettre_traduction(
+        resultat = soumettre_traduction(
             source_path=job["chemin_pdf"],
             langue_source=Langue(job["langue_source"]),
             langue_cible=Langue(job["langue_cible"]),
@@ -336,6 +345,16 @@ def _lancer_job(job: dict[str, Any]) -> None:
                 f"(tentative {tentatives}/{MAX_TENTATIVES}) : {e}",
                 flush=True,
             )
+        return
+
+    # Annulé pendant la vérification d'Ollama (elle peut durer) : la traduction qui vient de partir est arrêtée,
+    # sauf si elle tournait déjà pour une autre demande.
+    if not _toujours_planifie(job["id"]):
+        if resultat and not resultat[1]:
+            from app.services.job_manager import demander_annulation
+
+            demander_annulation(resultat[0])
+            print(f"[scheduler] job {job['id']} annulé pendant son lancement : traduction arrêtée", flush=True)
         return
 
     print(f"[scheduler] job {job['id']} démarré avec succès — {chapitres_info}", flush=True)

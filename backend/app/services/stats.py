@@ -49,6 +49,11 @@ def _parties(r: dict) -> str:
     return r.get("parties") or PARTIES_COMPLETES
 
 
+def _sert_de_mesure(r: dict) -> bool:
+    """Une fiche en échec ou annulée compte toute la source pour une durée partielle : sa vitesse est fausse."""
+    return r.get("type") != "etude" or r.get("statut") in (None, "termine")
+
+
 def inserer_run(ligne: dict) -> int:
     """Insère une ligne (clés = colonnes ci-dessus, les absentes valent NULL)."""
     valeurs = [ligne.get(c) for c in _COLONNES]
@@ -204,7 +209,8 @@ def agreger(runs: list[dict]) -> dict:
         par_modele.setdefault((r["type"], r["modele"]), []).append(r)
     lignes = []
     for (type_, modele), rs in sorted(par_modele.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
-        mesures = [r for r in rs if not r["reconstitue"]]
+        rs_mesurables = [r for r in rs if _sert_de_mesure(r)]
+        mesures = [r for r in rs_mesurables if not r["reconstitue"]]
         lignes.append({
             "type": type_,
             "modele": modele,
@@ -212,7 +218,7 @@ def agreger(runs: list[dict]) -> dict:
             "mesures": len(mesures),
             "jetons_par_seconde": _mediane([v for r in mesures if (v := _vitesse_jetons(r))]),
             "secondes_par_1000_car": _mediane([v for r in mesures if (v := _secondes_par_1000_car(r))]),
-            "secondes_par_1000_mots": _mediane([v for r in rs if (v := _secondes_par_1000_mots(r))]),
+            "secondes_par_1000_mots": _mediane([v for r in rs_mesurables if (v := _secondes_par_1000_mots(r))]),
             "chargement_moyen_s": _mediane([r["duree_chargement_s"] for r in mesures if r.get("duree_chargement_s")]),
         })
     return {
@@ -265,7 +271,7 @@ def estimer(modele: str, caracteres: int | None = None, mots: int | None = None,
     puis « modele » (toutes les fiches du modèle). Le frontend affiche cette portée : une estimation tirée de
     fiches différentes est une approximation et doit le dire.
     """
-    runs = [r for r in lister_runs(type_, limite=5000) if r["modele"] == modele]
+    runs = [r for r in lister_runs(type_, limite=5000) if r["modele"] == modele and _sert_de_mesure(r)]
     portees: list[tuple[str, list[dict]]] = []
     if strategie and parties:
         portees.append(("identique", [r for r in runs if r.get("strategie") == strategie and _parties(r) == parties]))

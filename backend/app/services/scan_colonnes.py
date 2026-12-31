@@ -34,6 +34,8 @@ illustration (bandeau de titre) n'est pas lu.
 
 import concurrent.futures
 import datetime
+import functools
+import hashlib
 import io
 import os
 import re
@@ -1923,6 +1925,34 @@ def _chemin_page(dossier: str, numero: int) -> str:
     return os.path.join(dossier, f"page-{numero:04d}.json")
 
 
+@functools.lru_cache(maxsize=32)
+def _hacher(chemin: str, taille: int, modifie_ns: int) -> str:
+    """`taille` et `modifie_ns` ne servent qu'à la clé du cache : un fichier changé est haché de nouveau."""
+    condense = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        while morceau := f.read(1 << 20):
+            condense.update(morceau)
+    return condense.hexdigest()
+
+
+def _empreinte_pdf(chemin_pdf: str) -> str | None:
+    try:
+        infos = os.stat(chemin_pdf)
+        return _hacher(chemin_pdf, infos.st_size, infos.st_mtime_ns)
+    except OSError:
+        return None
+
+
+def _page_du_meme_pdf(page: dict, chemin_page: str, chemin_pdf: str, source: str | None) -> bool:
+    """Une page faite avant que l'empreinte soit notée n'est reprise que si le PDF n'a pas changé depuis."""
+    if "source" in page:
+        return page["source"] == source
+    try:
+        return os.path.getmtime(chemin_pdf) <= os.path.getmtime(chemin_page)
+    except OSError:
+        return True
+
+
 def lire_etat(chemin_pdf: str) -> dict | None:
     """
     État du nettoyage de ce PDF. Un état « actif » dont le job n'existe plus dans ce process vient d'un arrêt du
@@ -1986,7 +2016,9 @@ def _traiter_et_ecrire_page(chemin_pdf: str, numero: int, dossier: str, langue: 
     manuel = reglage_page(chemin_pdf, numero)
     reglages = {"langue": langue, "double_page": double_page, "algo": VERSION_ALGO, "regions": manuel}
     existant = lire_json_tolerant(chemin)
-    if isinstance(existant, dict) and "blocs" in existant and existant.get("reglages") == reglages:
+    source = _empreinte_pdf(chemin_pdf)
+    if (isinstance(existant, dict) and "blocs" in existant and existant.get("reglages") == reglages
+            and _page_du_meme_pdf(existant, chemin, chemin_pdf, source)):
         if "redressement" not in existant:
             # page faite avant que l'angle soit noté : on le mesure (rendu seul, sans OCR) plutôt que de taire
             # un redressement ou de refaire l'OCR de toute la page
@@ -1995,6 +2027,9 @@ def _traiter_et_ecrire_page(chemin_pdf: str, numero: int, dossier: str, langue: 
                 existant["redressement"] = rendre_page_mesuree(doc, numero)[1]
             finally:
                 doc.close()
+            ecrire_json_atomique(chemin, existant)
+        if "source" not in existant:
+            existant["source"] = source
             ecrire_json_atomique(chemin, existant)
         return existant
     doc = _ouvrir_pdf(chemin_pdf)   # un handle par fil : PyMuPDF n'est pas thread-safe
@@ -2006,6 +2041,7 @@ def _traiter_et_ecrire_page(chemin_pdf: str, numero: int, dossier: str, langue: 
     resultat["page"] = numero
     resultat["redressement"] = angles   # un angle par demi-page, 0.0 = non tournée (affiché à la fin du scan)
     resultat["reglages"] = reglages
+    resultat["source"] = source
     ecrire_json_atomique(chemin, resultat)
     return resultat
 

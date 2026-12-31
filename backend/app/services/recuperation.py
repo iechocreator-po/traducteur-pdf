@@ -167,7 +167,7 @@ def _etats_sur_disque(motif: str) -> list[str]:
     trouves: list[str] = []
     for repertoire in repertoires:
         if repertoire and os.path.isdir(repertoire):
-            trouves.extend(_glob.glob(os.path.join(repertoire, motif)))
+            trouves.extend(_glob.glob(os.path.join(_glob.escape(repertoire), motif)))
     return trouves
 
 

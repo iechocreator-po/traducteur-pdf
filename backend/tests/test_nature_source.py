@@ -228,6 +228,7 @@ def test_le_planificateur_abandonne_tout_de_suite_un_scan(monkeypatch, tmp_path)
 
     marques = []
     monkeypatch.setattr(scheduler, "_marquer", lambda job_id, **champs: marques.append(champs))
+    monkeypatch.setattr(scheduler, "_toujours_planifie", lambda job_id: True)   # job fabriqué, hors du fichier
     job = {"id": "j1", "chemin_pdf": _pdf(tmp_path, _page_scan), "langue_source": "anglais", "langue_cible": "français",
            "modele_ollama": "llama3.1", "extracteur_pdf": "pymupdf4llm", "tentatives": 0}
     scheduler._lancer_job(job)

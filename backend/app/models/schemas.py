@@ -237,4 +237,5 @@ class ResultatAnalyse(BaseModel):
     estimation_nb_chunks: int = 0
     estimation_temps_secondes: int = 0
     nb_chapitres: int = 0
+    analyse_modele: bool = True  # False : le modèle n'a pas répondu, la langue et la qualité ne sont pas vérifiées
     nature_source: NatureSource | None = None  # None : non mesurée (autre format qu'un PDF, fichier protégé)

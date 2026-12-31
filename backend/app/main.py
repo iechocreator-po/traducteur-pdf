@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from app.api.erreurs import ErreurMetier
 from app.api.routes import router
 from app.api.validation import HOTES_LOCAUX, METHODES_SURES, ORIGINES_LOCALES
+from app.services.instance import premiere_instance
 from app.services.recuperation import recuperer_tout
 from app.services.scheduler import demarrer_surveillance
 from app.services.titre_terminal import definir_titre, port_depuis_arguments
@@ -38,6 +39,10 @@ async def _cycle_de_vie(_app: FastAPI):
     des fixtures, et mettait en pause une vraie traduction en cours (audit api, 10/11/2026). Un TestClient
     ne les lance que s'il est ouvert avec `with`.
     """
+    if not premiere_instance():
+        print("[demarrage] un autre backend tourne sur ces données : ni reprise, ni ménage, ni planificateur.", flush=True)
+        yield
+        return
     demarrer_surveillance()
     # Ménage des uploads abandonnés (jamais des traductions produites).
     purger_uploads_anciens()
