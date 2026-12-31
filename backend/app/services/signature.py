@@ -68,7 +68,9 @@ def _est_copie_signee(chemin_pdf: str) -> bool:
 
 def chemin_signe(chemin_pdf: str) -> str:
     base, _ = os.path.splitext(chemin_pdf)
-    if base.endswith("_signe") and _est_copie_signee(chemin_pdf):
+    # Les copies faites avant la marque n'en ont pas : un « x_signe.pdf » à côté de « x.pdf » en est une.
+    if base.endswith("_signe") and (_est_copie_signee(chemin_pdf)
+                                    or os.path.isfile(base.removesuffix("_signe") + ".pdf")):
         return chemin_pdf
     return f"{base}_signe.pdf"
 

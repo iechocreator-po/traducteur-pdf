@@ -42,6 +42,7 @@ from app.config.settings import (
     CONTROLE_QUALITE_LONGUEUR_MIN,
 )
 from app.services.pdf_extractor import (
+    extraire_toc_pdf,
     decouper_en_chunks,
     compter_pages,
     extraire_urls,
@@ -61,7 +62,7 @@ from app.services import (
     cache_traduction, controle_langue, glossaire, glossaire_document, metriques, stats, store,
 )
 from app.services.controle_langue import MARQUE_NON_TRADUIT
-from app.services.persistance import ecrire_texte_atomique
+from app.services.persistance import ecrire_texte_atomique, empreinte_fichier
 from app.services.job_manager import (
     sauvegarder_etat,
     charger_etat,
@@ -112,8 +113,33 @@ def verifier_selection_document(source_path: str, extracteur: str, chapitres_sel
     """Même contrôle que le lancement, pour une planification (piège 11 : valider à la création, pas la nuit)."""
     if chapitres_selectionnes is None:
         return
-    tous_chapitres, _ = _chapitres_ou_implicite(source_path, extracteur)
-    _verifier_selection(chapitres_selectionnes, {c["index"] for c in tous_chapitres})
+    tous_chapitres, implicite = _chapitres_ou_implicite(source_path, extracteur)
+    _controler_choix(source_path, tous_chapitres, implicite, chapitres_selectionnes)
+
+
+def _controler_choix(source_path: str, chapitres: list[dict], implicite: bool,
+                     selection: list[int] | None) -> list[int] | None:
+    """
+    La sélection à suivre (None = tout le document), ou `SelectionInvalide`. Quand aucun signet du PDF ne se
+    retrouve dans le texte, le moteur n'a qu'un « Document entier » alors que la liste montre les signets : un choix
+    partiel traduirait tout sans le dire. Tous les signets cochés valent le document entier.
+    """
+    if implicite and selection and source_path.lower().endswith(".pdf"):
+        signets = {s["index"] for s in extraire_toc_pdf(source_path) or []}
+        if len(signets) > 1:
+            if set(selection) >= signets:
+                return None
+            raise SelectionInvalide(
+                "Les chapitres des signets n'ont pas été retrouvés dans le texte : cochez-les tous pour traduire "
+                "le document en entier."
+            )
+    _verifier_selection(selection, {c["index"] for c in chapitres})
+    choisis = [c for c in chapitres if c["index"] in set(selection or [])]
+    if choisis and not any(c["contenu"].strip() for c in choisis):
+        raise SelectionInvalide(
+            "Le texte des chapitres choisis n'a pas été retrouvé dans le document : traduisez-le en entier."
+        )
+    return selection
 
 
 class AnnulationDemandee(Exception):
@@ -272,7 +298,7 @@ def _par_paragraphes(texte: str, traduire, acceptable) -> tuple[str, int]:
         if not re.search(r"[A-Za-z]{2}", re.sub(r"⟦[^⟧]*⟧|\*\*[\d?]{4}\*\*", "", p)):
             sortie.append(p)            # numéro d'entrée, pictogramme seul : rien à traduire
             continue
-        t = traduire(p)
+        t = traduire(p, TEMPERATURES_LANGUE[-1])
         if not acceptable(t, p):
             t = traduire(p, TEMPERATURES_LANGUE[0])
         if not acceptable(t, p):
@@ -332,6 +358,14 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
             _journaliser(state, f"{etiquette} : réponse coupée au plafond — traduit par moitiés")
             return "\n\n".join(appel(m, profondeur - 1, **options) for m in moities)
 
+    def traduire(t: str, temperature: float | None) -> str:
+        """Une tentative DE PLUS : coupée au plafond, elle est refusée ("") et la première réponse reste."""
+        try:
+            return appel(t) if temperature is None else appel(t, temperature=temperature)
+        except ReponseCoupee:
+            _journaliser(state, f"{etiquette} : nouvelle tentative coupée au plafond — écartée")
+            return ""
+
     traduit = appel(texte)
     metriques.enregistrer_morceau(len(texte), len(traduit))
     ratio = len(traduit) / max(len(texte), 1)
@@ -341,12 +375,12 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
     if len(texte) >= CONTROLE_QUALITE_LONGUEUR_MIN and (trop_court or trop_long):
         _journaliser(state, f"{etiquette} : traduction suspecte (ratio {ratio:.2f}) — nouvelle tentative")
         metriques.enregistrer_nouvelle_tentative()
-        nouvelle = appel(texte)
+        nouvelle = traduire(texte, None)
         nouveau_ratio = len(nouvelle) / max(len(texte), 1)
         # Garde la tentative la plus proche d'un ratio normal (1.0), quel que
         # soit le sens du défaut — valable pour le résumé (ratio bas) comme
         # pour la répétition (ratio haut).
-        if abs(nouveau_ratio - 1) < abs(ratio - 1):
+        if nouvelle and abs(nouveau_ratio - 1) < abs(ratio - 1):
             traduit, ratio = nouvelle, nouveau_ratio
             trop_court = ratio < RATIO_TRADUCTION_SUSPECT
             trop_long = ratio > RATIO_TRADUCTION_MAX
@@ -386,9 +420,6 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
                 and not gras_en_trop(source, t) and not marqueurs_perdus(source, t)
                 and RATIO_TRADUCTION_SUSPECT <= r <= RATIO_TRADUCTION_MAX)
 
-    def traduire(t: str, temperature: float = TEMPERATURES_LANGUE[-1]) -> str:
-        return appel(t, temperature=temperature)
-
     if defaut:
         reussi = False
         for essai in range(2, NB_TENTATIVES_LANGUE + 1):
@@ -406,7 +437,7 @@ def _traduire_avec_controle(texte: str, state: EtatJob, cache: dict[str, str], e
                 return None
             parties = []
             for m in moities:
-                tm = traduire(m)
+                tm = traduire(m, TEMPERATURES_LANGUE[-1])
                 if not acceptable(tm, m):
                     tm = par_moities(m, profondeur - 1) if profondeur > 1 else None
                     if tm is None:
@@ -737,9 +768,12 @@ class SourceModifiee(SelectionInvalide):
 
 
 def _empreinte_source(source_path: str, chapitres: list[dict]) -> str:
-    """Empreinte des chapitres d'une source `.md` (un nouveau scan la réécrit) ; vide pour un PDF."""
+    """
+    Empreinte de la source : les chapitres d'un `.md` (un nouveau scan le réécrit), le fichier d'un PDF (qu'un autre
+    peut remplacer). Vide si le PDF n'est plus là : la poursuite se fait alors sur son texte converti.
+    """
     if not source_path.lower().endswith(".md"):
-        return ""
+        return empreinte_fichier(source_path) or ""
     brut = json.dumps([(c["niveau"], c["titre"], c["contenu"]) for c in chapitres], ensure_ascii=False)
     return hashlib.sha256(brut.encode("utf-8")).hexdigest()
 
@@ -1026,17 +1060,14 @@ def demarrer_traduction(
     tous_chapitres, implicite = _chapitres_ou_implicite(source_path, extracteur)
     tous_index = {c["index"] for c in tous_chapitres}
     if not resume:
-        _verifier_selection(chapitres_selectionnes, tous_index)
-        choisis = [c for c in tous_chapitres if c["index"] in set(chapitres_selectionnes or [])]
-        if choisis and not any(c["contenu"].strip() for c in choisis):
-            raise SelectionInvalide(
-                "Le texte des chapitres choisis n'a pas été retrouvé dans le document : traduisez-le en entier."
-            )
+        chapitres_selectionnes = _controler_choix(source_path, tous_chapitres, implicite, chapitres_selectionnes)
+        if chapitres_selectionnes is None:
+            ajout = False
 
     empreinte = _empreinte_source(source_path, tous_chapitres)
-    if (reprendre or ajout) and existing.empreinte_source and existing.empreinte_source != empreinte:
+    if (reprendre or ajout) and existing.empreinte_source and empreinte and existing.empreinte_source != empreinte:
         raise SourceModifiee(
-            "Le texte source a changé depuis cette traduction (nouveau nettoyage ?) : la poursuivre mélangerait les "
+            "La source a changé depuis cette traduction (nouveau nettoyage, PDF remplacé ?) : la poursuivre mélangerait les "
             "chapitres. Retraduisez le document en entier depuis « Nouveau document »."
         )
 
@@ -1064,6 +1095,10 @@ def demarrer_traduction(
 
     # Après une pause ou un arrêt, les morceaux déjà faits se reprennent tels quels ; après une erreur, on retente.
     apres_pause = reprendre and existing.statut in (StatutJob.EN_PAUSE, StatutJob.EN_COURS, StatutJob.EN_ATTENTE)
+
+    # Un état d'avant l'empreinte la reçoit maintenant : un remplacement ultérieur sera vu.
+    if (reprendre or ajout) and not existing.empreinte_source:
+        existing.empreinte_source = empreinte
 
     if reprendre:
         state = existing
