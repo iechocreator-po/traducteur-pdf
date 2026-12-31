@@ -17,6 +17,10 @@
   let occupe = false;
   let generation = 0;     // « Tout retirer » pendant un envoi : les réponses en retard sont ignorées
   let metaSaisie = false;
+  let insertionAvant = null;  // id de la page devant laquelle insérer le prochain fichier (null : à la fin)
+  let explicite = false;      // un bouton « Pages » ouvre l'onglet : le document de la planche ne s'impose pas
+  let enOuverture = false;    // un document à la fois (la question « ajouter ou remplacer » est posée une fois)
+  let cible = null;           // contrôle demandé par « Chercher un outil », à montrer dès que l'établi est rempli
   const cartes = new Map();   // id de page -> élément, pour ne pas recharger les vignettes à chaque geste
 
   const fichierDe = (p) => fichiers.find((f) => f.id === p.fichier);
@@ -43,17 +47,18 @@
 
   // ── Fichiers ──────────────────────────────────────────────────────────────
 
-  async function poser(chemin) {
+  async function poser(chemin, avant = null) {
     const moi = generation;
     const info = await apiGet(`/edition-pdf/info?${new URLSearchParams({ chemin_pdf: chemin })}`, API_TIMEOUT_LONG_MS);
     if (moi !== generation) return;
-    const fichier = { id: ++dernierId, chemin: info.chemin, nom: info.nom, nbPages: info.nb_pages,
+    const fichier = { id: ++dernierId, chemin: info.chemin, demande: chemin, nom: info.nom, nbPages: info.nb_pages,
                       octets: info.taille_octets, metadonnees: info.metadonnees };
     const premier = fichiers.length === 0;
     fichiers.push(fichier);
-    for (let i = 0; i < info.nb_pages; i++) {
-      pages.push({ id: ++dernierId, fichier: fichier.id, page: i + 1, rotation: 0, retiree: false, choisie: false });
-    }
+    const nouvelles = Array.from({ length: info.nb_pages }, (_, i) =>
+      ({ id: ++dernierId, fichier: fichier.id, page: i + 1, rotation: 0, retiree: false, choisie: false }));
+    const position = pages.findIndex((p) => p.id === avant);
+    pages.splice(position < 0 ? pages.length : position, 0, ...nouvelles);
     if (premier) {
       $("pdf-nom").value = `${info.nom.replace(/\.pdf$/i, "")}_modifie`;
       // Les métadonnées du premier fichier sont proposées : visibles, donc jamais reprises à l'insu.
@@ -62,7 +67,7 @@
     rendre();
   }
 
-  async function envoyer(liste) {
+  async function envoyer(liste, avant = null) {
     const moi = generation;
     const echecs = [];
     for (const fichier of liste) {
@@ -75,7 +80,7 @@
         const rep = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
         const data = await rep.json().catch(() => ({}));
         if (!rep.ok) throw new Error(data.detail || `Erreur HTTP ${rep.status}`);
-        await poser(data.chemin);
+        await poser(data.chemin, avant);
       } catch (e) {
         echecs.push(`${fichier.name} : ${e.message}`);
       }
@@ -83,12 +88,52 @@
     if (moi === generation) dire(echecs.join(" · "), echecs.length > 0);
   }
 
-  async function poserChemin(chemin) {
+  async function poserChemin(chemin, avant = null) {
     dire("Lecture du fichier…");
     try {
-      await poser(chemin);
+      await poser(chemin, avant);
       dire("");
     } catch (e) { dire(e.message, true); }
+  }
+
+  // Un travail qu'on perdrait en repartant d'un autre document.
+  const travailEnCours = () => fichiers.length > 1 || metaSaisie
+    || pages.some((p, i) => p.retiree || p.rotation || p.page !== i + 1);
+
+  function demanderPlace(nom) {
+    const dialogue = $("pdf-place");
+    $("pdf-place-texte").textContent = `L'établi contient déjà un travail. Que faire de « ${nom} » ?`;
+    dialogue.returnValue = "";
+    dialogue.showModal();
+    return new Promise((ok) => dialogue.addEventListener("close", () => ok(dialogue.returnValue), { once: true }));
+  }
+
+  // Un document arrive d'ailleurs dans Toledo : jamais de travail écrasé ni mélangé sans le demander.
+  async function ouvrirDocument(chemin) {
+    if (enOuverture || fichiers.some((f) => f.chemin === chemin || f.demande === chemin)) return montrerCible();
+    enOuverture = true;
+    try {
+      if (fichiers.length) {
+        const choix = travailEnCours() ? await demanderPlace(nomFichier(chemin)) : "remplacer";
+        if (choix === "remplacer") vider();
+        else if (choix !== "ajouter") return;
+      }
+      await poserChemin(chemin);
+    } finally {
+      enOuverture = false;
+      montrerCible();
+    }
+  }
+
+  function montrerCible() {
+    if (!cible || !fichiers.length || $("module-pdf").hidden) return;
+    const element = $(cible);
+    cible = null;
+    const repli = element.closest("details");
+    if (repli) repli.open = true;
+    element.scrollIntoView({ block: "center" });
+    // Un bouton grisé (aucune page choisie) ne prend pas le focus : la première page, pour commencer par la choisir.
+    (element.disabled ? $("pdf-grille").querySelector(".pdf-page") : element)?.focus({ preventScroll: true });
   }
 
   function retirerFichier(id) {
@@ -179,7 +224,23 @@
     carte.addEventListener("dragend", () => { glissee = null; });
     carte.addEventListener("dragover", (e) => { if (glissee !== null) e.preventDefault(); });
     carte.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); deposerSur(page); });
-    return carte;
+    const bascule = bouton("", () => { page.retiree = !page.retiree; rendre(); }, "pdf-bascule");
+    const colonne = document.createElement("div");
+    colonne.className = "pdf-colonne";
+    colonne.append(carte, bascule);
+    const emplacement = document.createElement("div");
+    emplacement.className = "pdf-emplacement";
+    emplacement.append(boutonInsertion(page.id), colonne);
+    return emplacement;
+  }
+
+  function boutonInsertion(avant) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pdf-inserer";
+    b.textContent = "+";
+    b.addEventListener("click", () => { insertionAvant = avant; $("pdf-entree").click(); });
+    return b;
   }
 
   // ── Rendu ─────────────────────────────────────────────────────────────────
@@ -205,10 +266,17 @@
     const grille = $("pdf-grille");
     const focus = document.activeElement;
     for (const id of [...cartes.keys()]) if (!pages.some((p) => p.id === id)) cartes.delete(id);
-    grille.replaceChildren(...pages.map((p, i) => {
+    const noeuds = pages.map((p, i) => {
       if (!cartes.has(p.id)) cartes.set(p.id, creerCarte(p));
-      const carte = cartes.get(p.id);
+      const emplacement = cartes.get(p.id);
+      const carte = emplacement.querySelector(".pdf-page");
       const nom = fichierDe(p).nom;
+      const plus = emplacement.querySelector(".pdf-inserer");
+      plus.title = i === 0 ? "Insérer un PDF avant la première page" : `Insérer un PDF entre les positions ${i} et ${i + 1}`;
+      plus.setAttribute("aria-label", plus.title);
+      const bascule = emplacement.querySelector(".pdf-bascule");
+      bascule.textContent = p.retiree ? "↩ Rétablir" : "✕ Retirer";
+      bascule.setAttribute("aria-label", `${p.retiree ? "Rétablir" : "Retirer"} la page en position ${i + 1}`);
       carte.classList.toggle("est-choisie", p.choisie);
       carte.classList.toggle("est-retiree", p.retiree);
       carte.setAttribute("aria-pressed", String(p.choisie));
@@ -218,8 +286,15 @@
       carte.querySelector("img").style.transform = p.rotation ? `rotate(${p.rotation}deg)` : "";
       carte.querySelector(".pdf-legende").textContent = `${i + 1}. ${nom} · p. ${p.page}`;
       carte.querySelector(".pdf-etat").textContent = p.retiree ? "Retirée" : "";
-      return carte;
-    }));
+      return emplacement;
+    });
+    if (noeuds.length) {
+      const fin = boutonInsertion(null);
+      fin.title = "Insérer un PDF à la fin";
+      fin.setAttribute("aria-label", fin.title);
+      noeuds.push(fin);
+    }
+    grille.replaceChildren(...noeuds);
     if (focus && grille.contains(focus)) focus.focus({ preventScroll: true });
   }
 
@@ -303,8 +378,14 @@
 
   // ── Mise en place ─────────────────────────────────────────────────────────
 
-  $("pdf-parcourir").addEventListener("click", () => $("pdf-entree").click());
-  $("pdf-entree").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; envoyer(f); });
+  $("pdf-parcourir").addEventListener("click", () => { insertionAvant = null; $("pdf-entree").click(); });
+  $("pdf-entree").addEventListener("change", (e) => {
+    const choisis = [...e.target.files];
+    const avant = insertionAvant;
+    insertionAvant = null;
+    e.target.value = "";
+    envoyer(choisis, avant);
+  });
   const depot = $("pdf-depot");
   // Seuls des fichiers venus du Finder : une page déplacée dans la grille n'en est pas un.
   const porteDesFichiers = (e) => e.dataTransfer.types.includes("Files");
@@ -339,7 +420,41 @@
     for (const c of CHAMPS_META) $(`pdf-meta-${c}`).value = "";
   });
   for (const c of CHAMPS_META) $(`pdf-meta-${c}`).addEventListener("input", () => { metaSaisie = true; });
-  // Habillage « planche » : le document ouvert arrive sur un établi vide, jamais au milieu d'un travail.
-  document.addEventListener("planche-pdf", (e) => { if (!fichiers.length) poserChemin(e.detail); });
+  // « Pages » depuis l'import, la Bibliothèque ou la vue Document : le seul établi de pages est ici.
+  document.addEventListener("modifier-pages", (e) => {
+    explicite = true;
+    activerModule("pdf");
+    explicite = false;
+    ouvrirDocument(e.detail);
+  });
+  // Habillage « planche » : le document ouvert suit dans l'onglet.
+  document.addEventListener("planche-pdf", (e) => { if (!explicite) ouvrirDocument(e.detail); });
+
+  // « Chercher un outil » : chaque outil de page mène à son contrôle, sans rien modifier d'office.
+  const OUTILS = [
+    ["Pivoter des pages", "pdf-droite", "tourner rotation orientation rotate"],
+    ["Réordonner des pages", "pdf-avant", "deplacer ordre trier reorder"],
+    ["Retirer des pages", "pdf-retirer", "supprimer enlever effacer delete remove"],
+    ["Extraire des pages", "pdf-extraire", "separer isoler extract split"],
+    ["Fusionner ou ajouter un PDF", "pdf-parcourir", "combiner assembler joindre inserer merge combine"],
+    ["Compresser un PDF", "pdf-compresser", "reduire alleger taille poids compress"],
+    ["Protéger par mot de passe", "pdf-mdp", "chiffrer securiser encrypt password protect"],
+    ["Métadonnées d'un PDF", "pdf-meta-titre", "titre auteur sujet mots-cles proprietes metadata"],
+  ];
+  document.addEventListener("planche-commandes", (e) => {
+    for (const [nom, controle, mots] of OUTILS) {
+      e.detail.push({ nom, mots, groupe: "Pages (onglet PDF)", faire: () => {
+        cible = controle;
+        explicite = true;
+        activerModule("pdf");
+        explicite = false;
+        const chemin = window.__documentOuvert?.();
+        if (!fichiers.length && chemin) return ouvrirDocument(chemin);
+        if (!fichiers.length && controle !== "pdf-parcourir") dire("Ajoutez un PDF pour utiliser cet outil.");
+        if (controle === "pdf-parcourir") { cible = null; $("pdf-parcourir").focus(); return; }
+        montrerCible();
+      } });
+    }
+  });
   rendre();
 })();

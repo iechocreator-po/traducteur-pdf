@@ -12,15 +12,15 @@
   <link rel="stylesheet" href="css/components.css?v=1">
   <link rel="stylesheet" href="css/theme-toledo.css?v=3">
   <link rel="stylesheet" href="vendor/anticipation/anticipation.css">
-  <link rel="stylesheet" href="css/style.css?v=85">
+  <link rel="stylesheet" href="css/style.css?v=86">
   <link rel="stylesheet" href="css/styles-visuels.css?v=5">
   <link rel="stylesheet" href="css/commutateurs.css?v=2">
   <link rel="stylesheet" href="css/scan-etapes.css?v=4">
   <link rel="stylesheet" href="css/flux.css?v=6">
   <link rel="stylesheet" href="css/icones.css?v=6">
-  <link rel="stylesheet" href="css/pdf.css?v=1">
+  <link rel="stylesheet" href="css/pdf.css?v=2">
   <link rel="stylesheet" href="css/planche/planche.css?v=4">
-  <link rel="stylesheet" href="css/planche/document.css?v=4">
+  <link rel="stylesheet" href="css/planche/document.css?v=5">
   <script>
     // Applique le thème mémorisé AVANT le premier rendu (évite le flash de couleur).
     (function () {
@@ -688,6 +688,16 @@
 
   <!-- ── Onglet PDF : assembler, réorganiser, protéger (js/module-pdf.js) ── -->
   <main id="module-pdf" class="module module-centre module-pdf" hidden>
+    <dialog id="pdf-place" class="pdf-place" aria-labelledby="pdf-place-texte">
+      <form method="dialog">
+        <p id="pdf-place-texte"></p>
+        <div class="pdf-ligne">
+          <button class="ds-btn ds-btn--primary" value="ajouter">Ajouter à la suite</button>
+          <button class="ds-btn ds-btn--danger" value="remplacer">Remplacer le travail</button>
+          <button class="ds-btn" value="annuler">Annuler</button>
+        </div>
+      </form>
+    </dialog>
     <div class="labo-entete">
       <h1>PDF</h1>
       <p class="aide">Assembler, réorganiser et protéger vos PDF. Le résultat est toujours un nouveau fichier, et rien ne quitte ce Mac.</p>
@@ -711,7 +721,7 @@
 
     <section class="ds-card carte" id="pdf-carte-pages" hidden>
       <h2>Pages</h2>
-      <p class="aide">Cliquez pour choisir (Maj pour une série), glissez pour réordonner.</p>
+      <p class="aide">Cliquez pour choisir (Maj pour une série), glissez pour réordonner, « + » pour insérer un PDF à cet endroit.</p>
       <div id="pdf-outils" class="pdf-ligne" role="toolbar" aria-label="Actions sur les pages choisies">
         <button type="button" id="pdf-tout" class="ds-btn ds-btn--sm">Tout choisir</button>
         <button type="button" id="pdf-rien" class="ds-btn ds-btn--sm" data-pdf-selection>Ne rien choisir</button>
@@ -1624,34 +1634,9 @@
   <!-- ══ Signature électronique (Bibliothèque › ✍ Signer un PDF) ═══════════
        Signature VISUELLE apposée sur une copie <nom>_signe.pdf (services/signature.py).
        Logique : js/bibliotheque-exports.js. -->
-  <!-- Édition des pages d'un PDF : fusion, ajout, retrait (js/editeur-pages.js). -->
   <dialog id="cmd-dialogue" class="cmd-dialogue" aria-label="Chercher un outil">
     <input type="text" id="cmd-saisie" placeholder="Chercher un outil…" aria-label="Chercher un outil" role="combobox" aria-expanded="true" aria-controls="cmd-liste" autocomplete="off">
     <ul id="cmd-liste" class="cmd-liste" role="listbox" aria-label="Outils"></ul>
-  </dialog>
-
-  <dialog id="ep-dialogue" class="ep-dialogue" aria-labelledby="ep-titre">
-    <div class="ep-entete">
-      <h2 id="ep-titre">Modifier les pages</h2>
-      <button type="button" class="ds-btn ds-btn--sm" id="ep-fermer">Fermer</button>
-    </div>
-    <div class="ep-barre">
-      <button type="button" class="ds-btn ds-btn--sm" id="ep-ajouter">➕ Ajouter un PDF à la fin…</button>
-      <input type="file" id="ep-fichier" accept=".pdf" multiple hidden>
-      <span class="aide">Pour insérer au milieu, cliquez sur le « + » entre deux pages.</span>
-    </div>
-    <div class="ep-grille" id="ep-grille"></div>
-    <p class="aide" id="ep-statut" role="status"></p>
-    <div class="ep-resultat" id="ep-resultat" hidden>
-      <span id="ep-resultat-texte"></span>
-      <button type="button" class="ds-btn ds-btn--sm" id="ep-traduire">Traduire ce PDF</button>
-      <button type="button" class="ds-btn ds-btn--sm" id="ep-telecharger">⬇ Télécharger</button>
-    </div>
-    <div class="ep-pied">
-      <span class="aide" id="ep-resume"></span>
-      <label>Nom <input class="ds-input" id="ep-nom" maxlength="200" autocomplete="off"></label>
-      <button type="button" class="ds-btn ds-btn--primary" id="ep-enregistrer">Enregistrer le nouveau PDF</button>
-    </div>
   </dialog>
 
   <dialog id="sig-dialog" class="sig-dialog" aria-labelledby="sig-titre">
@@ -1742,8 +1727,7 @@
   <script src="js/bibliotheque-vues.js?v=3"></script>
   <script src="js/glossaire-document.js?v=8"></script>
   <script src="js/glossaires-gestion.js?v=4"></script>
-  <script src="js/editeur-pages.js?v=3"></script>
-  <script src="js/module-pdf.js?v=1"></script>
+  <script src="js/module-pdf.js?v=2"></script>
   <script src="js/module-pdfos.js?v=3"></script>
   <script src="js/module-flux.js?v=16"></script>
   <script src="js/module-illustrations.js?v=3"></script>
@@ -1762,7 +1746,7 @@
   <script src="js/commutateurs.js?v=2"></script>
   <script src="js/parcours.js?v=14"></script>
   <script>initUiIds(); rendreListeCartesLab(); // en dernier : numérote les cartes déjà en place (js/ui-ids.js), puis affiche leurs repères dans la liste des Réglages</script>
-  <script src="js/planche-document.js?v=5"></script>
-  <script src="js/planche-recherche.js?v=1"></script>
+  <script src="js/planche-document.js?v=6"></script>
+  <script src="js/planche-recherche.js?v=2"></script>
 </body>
 </html>

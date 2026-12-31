@@ -293,7 +293,7 @@
     { groupe: "Travailler", id: "doc-illustrer", nom: "Illustrer", si: () => ongletVisible("illustrations"),
       bloque: () => courant.registre && courant.registre.statut === "termine" ? "" : "Disponible une fois le document traduit",
       faire: () => tache("illustrations") },
-    { groupe: "Document", id: "doc-pages-ouvrir", nom: "Pages : retirer, fusionner", si: () => tailles.length > 0,
+    { groupe: "Document", id: "doc-pages-ouvrir", nom: "Pages : pivoter, retirer, fusionner", si: () => tailles.length > 0,
       faire: () => document.dispatchEvent(new CustomEvent("modifier-pages", { detail: courant.chemin })) },
     { groupe: "Document", id: "doc-decouper", nom: "Découper", si: () => tailles.length > 0 && avance() && flag("decoupe_pdf"),
       faire: () => versLabo("decoupe-chemin") },
@@ -578,13 +578,33 @@
     const garde = onglet && !courant && memoire();
     if (garde && garde.chemin) ouvrir(garde.chemin, { restauration: true });
   });
+  // Synonymes de « Chercher un outil », par action.
+  const MOTS = {
+    "doc-traduire": "translate traduction", "doc-lire": "bibliotheque read", "doc-comparer-ouvrir": "compare original cote a cote",
+    "doc-lot": "file import", "doc-glossaire-ouvrir": "termes vocabulaire", "doc-illustrer": "images scenes",
+    "doc-pages-ouvrir": "pivoter reordonner inserer merge combiner", "doc-decouper": "separer sections split",
+    "doc-scan": "ocr redresser nettoyer", "doc-signer-ouvrir": "signature sign", "doc-export-pdf": "convertir exporter",
+    "doc-export-html": "convertir exporter web", "doc-export-docx": "convertir exporter word docx",
+    "doc-export-calque": "convertir exporter superposition",
+  };
+  const SANS_DOCUMENT = ["doc-traduire", "doc-lire", "doc-comparer-ouvrir", "doc-signer-ouvrir"];
+  window.__documentOuvert = () => (courant && estPdf(courant.chemin) ? courant.chemin : null);
+
   document.addEventListener("planche-commandes", (e) => {
     if (!onglet) return;
-    for (const a of disponibles()) {
-      if (a.bloque && a.bloque()) continue;
-      e.detail.push({ nom: a.nom, groupe: courant.nom, faire: a.faire });
+    if (!courant) {   // rien d'ouvert : l'outil reste trouvable et mène à l'écran où ouvrir un document
+      for (const a of ACTIONS.filter((x) => SANS_DOCUMENT.includes(x.id))) {
+        if (a.id === "doc-signer-ouvrir" && !flag("signature_pdf")) continue;
+        const nom = a.nom.replace(/…$/, "");
+        e.detail.push({ nom: a.nom, mots: MOTS[a.id], groupe: "Ouvrir d'abord un document",
+          faire: () => { activerModule("document"); dire(`Ouvrez un document pour « ${nom} ».`); } });
+      }
+      return;
     }
-    if (courant) e.detail.push({ nom: "Fermer le document", groupe: courant.nom, faire: () => { fermer(); activerModule("document"); } });
+    for (const a of disponibles()) {
+      e.detail.push({ nom: a.nom, mots: MOTS[a.id], groupe: courant.nom, faire: a.faire, raison: (a.bloque && a.bloque()) || "" });
+    }
+    e.detail.push({ nom: "Fermer le document", groupe: courant.nom, faire: () => { fermer(); activerModule("document"); } });
   });
 
   $("doc-precedente").addEventListener("click", () => allerA(page - 1));

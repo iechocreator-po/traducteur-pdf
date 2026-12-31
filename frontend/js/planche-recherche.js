@@ -27,7 +27,8 @@
 
   function filtrer() {
     const mots = plat(saisie.value).split(/\s+/).filter(Boolean);
-    trouvees = commandes.filter((c) => mots.every((m) => plat(`${c.nom} ${c.groupe}`).includes(m)));
+    trouvees = commandes.filter((c) => mots.every((m) => plat(`${c.nom} ${c.groupe} ${c.mots || ""}`).includes(m)));
+    trouvees.sort((a, b) => !!a.raison - !!b.raison);   // ce qui marche d'abord
     choix = 0;
     liste.replaceChildren(...trouvees.map((c, i) => {
       const li = document.createElement("li");
@@ -36,7 +37,8 @@
       const nom = document.createElement("span");
       nom.textContent = c.nom;
       const groupe = document.createElement("small");
-      groupe.textContent = c.groupe;
+      groupe.textContent = c.raison || c.groupe;
+      if (c.raison) li.setAttribute("aria-disabled", "true");
       li.append(nom, groupe);
       li.addEventListener("click", () => lancer(i));
       return li;
@@ -58,7 +60,7 @@
 
   function lancer(i) {
     const commande = trouvees[i];
-    if (!commande) return;
+    if (!commande || commande.raison) return;   // non disponible : la raison est affichée sur la ligne
     dialogue.close();   // avant d'agir : certaines commandes ouvrent leur propre fenêtre
     commande.faire();
   }

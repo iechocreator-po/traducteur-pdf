@@ -68,6 +68,7 @@ html.planche .doc-pastille:not([hidden]) { display: flex; align-items: center; m
 .cmd-liste { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow-y: auto; }
 .cmd-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 0.9rem; }
 .cmd-liste li[aria-selected="true"] { background: var(--accent-bg); color: var(--accent); }
+.cmd-liste li[aria-disabled="true"] { cursor: default; color: var(--text-3); }
 .cmd-liste small { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cmd-liste .cmd-vide { cursor: default; color: var(--text-3); }
 .cmd-bouton { display: none; }

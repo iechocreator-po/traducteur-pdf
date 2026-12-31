@@ -8,7 +8,7 @@
 .pdf-depot p { margin: 0 0 0.6rem; }
 .pdf-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
 .pdf-ligne .ds-input { flex: 1; min-width: 12rem; }
-.pdf-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; max-height: 60vh; overflow-y: auto; padding: 3px; }
+.pdf-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; max-height: 60vh; overflow-y: auto; padding: 3px; }
 button.pdf-page { display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; min-width: 0; margin: 0; padding: 0.4rem; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); cursor: grab; }
 button.pdf-page:hover { border-color: var(--accent); background: var(--surface); }
 button.pdf-page.est-choisie { border-color: var(--accent); background: var(--accent-bg); }
@@ -21,6 +21,12 @@ button.pdf-page.est-choisie { border-color: var(--accent); background: var(--acc
 .pdf-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
 .pdf-champs label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
 #pdf-vide { margin-top: 0.8rem; }
+.pdf-emplacement { display: flex; align-items: stretch; gap: 0.3rem; min-width: 0; }
+.pdf-colonne { flex: 1; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+button.pdf-inserer { flex: none; width: 1.4rem; margin: 0; padding: 0; border: 2px dashed var(--border); border-radius: 8px; background: transparent; color: var(--accent); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+button.pdf-inserer:hover, button.pdf-inserer:focus-visible { background: var(--accent-bg); border-color: var(--accent); }
+.pdf-grille > .pdf-inserer { justify-self: start; }
+.pdf-place { max-width: 30rem; padding: 1rem 1.2rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
 /* Sous la dernière carte et collant au bas de l'écran : le message reste lisible d'où que l'on agisse. */
 .pdf-statut { position: sticky; bottom: 0.8rem; z-index: 5; margin: 0; padding: 0.5rem 0.8rem; border-radius: 10px; background: var(--surface); color: var(--text); }
 .pdf-statut:empty { display: none; }
