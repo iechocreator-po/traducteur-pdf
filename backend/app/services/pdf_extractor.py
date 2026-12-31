@@ -744,11 +744,16 @@ def convertir_et_sauvegarder(chemin_pdf: str, extracteur: str = "pymupdf4llm") -
     cliquables du PDF). Retourne (chemin_sortie, contenu_md_brut).
     Partagée par POST /convert et la persistance automatique de _lire_source().
     """
-    from app.services.persistance import ecrire_texte_atomique
+    from app.services.persistance import ecrire_texte_atomique, empreinte_fichier
 
+    # Prise AVANT l'extraction : un PDF remplacé pendant celle-ci sera reconnu au prochain appel.
+    source = empreinte_fichier(chemin_pdf)
     contenu_md = extraire_texte(chemin_pdf, extracteur)
     chemin_sortie = chemin_converti(chemin_pdf, extracteur)
-    morceaux = [f"<!-- extracteur : {extracteur} -->\n\n", contenu_md]
+    entete = f"<!-- extracteur : {extracteur} -->\n"
+    if source:
+        entete += f"<!-- pdf : {source} -->\n"
+    morceaux = [entete + "\n", contenu_md]
     # Annexe les liens cliquables du PDF (souvent perdus par l'extraction texte)
     try:
         uniques = list(dict.fromkeys(extraire_urls(chemin_pdf)))
@@ -770,6 +775,36 @@ def chemin_converti(chemin_pdf: str, extracteur: str) -> str:
     return f"{base}_converti_{suffixe}.md" if suffixe else f"{base}_converti.md"
 
 
+_RE_SOURCE_CONVERTI = re.compile(r"^<!-- pdf : ([0-9a-f]{64}) -->$", re.MULTILINE)
+
+
+def converti_a_jour(chemin_converti_md: str, chemin_pdf: str) -> bool:
+    """
+    Vrai si le `_converti` vient bien du PDF présent à ce chemin. L'en-tête porte l'empreinte du PDF : la date seule
+    ne suffit pas, une copie dans le Finder garde celle d'origine. Un `_converti` fait avant l'empreinte est repris
+    si le PDF n'est pas plus récent que lui, et la reçoit alors. PDF disparu : le `_converti` est tout ce qui reste.
+    """
+    from app.services.persistance import ecrire_texte_atomique, empreinte_fichier
+
+    source = empreinte_fichier(chemin_pdf)
+    if source is None:
+        return True
+    with open(chemin_converti_md, "r", encoding="utf-8", newline="") as f:
+        texte = f.read()
+    notee = _RE_SOURCE_CONVERTI.search(texte[:300])
+    if notee:
+        return notee.group(1) == source
+    if os.path.getmtime(chemin_pdf) > os.path.getmtime(chemin_converti_md):
+        return False
+    entete, saut, reste = texte.partition("\n")
+    if saut and entete.startswith("<!-- extracteur :"):
+        try:
+            ecrire_texte_atomique(chemin_converti_md, f"{entete}\n<!-- pdf : {source} -->\n{reste}")
+        except OSError:
+            pass  # la lecture reste possible, l'empreinte sera notée une autre fois
+    return True
+
+
 def _lire_source(chemin: str, extracteur: str) -> str:
     """Lit le Markdown depuis un .md, cherche un _converti_*.md pour un PDF, ou extrait."""
     if chemin.lower().endswith(".md"):
@@ -778,10 +813,12 @@ def _lire_source(chemin: str, extracteur: str) -> str:
     # Le `_converti` de l'extracteur DEMANDÉ, jamais « le premier trouvé » : avec deux conversions, l'ordre du glob
     # servait le texte PyMuPDF à qui demandait Tesseract, sans le dire (audit extraction, 13/11/2026).
     converti = chemin_converti(chemin, extracteur)
-    if os.path.isfile(converti):
+    perime = os.path.isfile(converti) and not converti_a_jour(converti, chemin)
+    if os.path.isfile(converti) and not perime:
         with open(converti, "r", encoding="utf-8") as f:
             return f.read()
-    if est_active("extraction_images_pdf"):
+    # Périmé : refait sur place, sinon les autres lecteurs gardent le texte de l'ancien PDF.
+    if perime or est_active("extraction_images_pdf"):
         # Persiste le .md (+ images) au premier appel, comme /convert le fait déjà
         # manuellement — les appels suivants retombent sur le glob ci-dessus, sans
         # jamais rappeler l'extraction PDF. Best-effort : une erreur d'écriture ne

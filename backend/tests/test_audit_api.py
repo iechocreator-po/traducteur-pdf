@@ -177,8 +177,11 @@ def test_hote_etranger_refuse():
 
 # ── Démarrage : rien ne touche aux données à l'import ────────────────────────
 
-def test_importer_app_main_ne_lance_ni_recuperation_ni_purge_ni_planificateur():
+def test_importer_app_main_ne_lance_ni_recuperation_ni_purge_ni_planificateur(tmp_path):
+    # Base temporaire : un backend ouvert tient le verrou de la vraie, et ce démarrage passerait pour le second.
     code = ("import app.services.recuperation as r, app.services.uploads as u, app.services.scheduler as s\n"
+            "import app.services.store as st\n"
+            f"st.CHEMIN_BASE = {str(tmp_path / 'toledo.db')!r}\n"
             "appels = []\n"
             "r.recuperer_tout = lambda: appels.append('recuperation')\n"
             "u.purger_uploads_anciens = lambda: appels.append('purge')\n"

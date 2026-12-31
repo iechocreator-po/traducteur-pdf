@@ -12,6 +12,7 @@ import glob
 import os
 import re
 from app.services.balises import TAG_IMAGE
+from app.services.pdf_extractor import converti_a_jour
 import uuid
 from functools import lru_cache
 
@@ -65,7 +66,8 @@ def pages_du_document(chemin_source: str) -> tuple[tuple[int | None, str], ...]:
         if sum(len(t) for _, t in pages) >= TEXTE_MIN or not chemin_source.lower().endswith(".pdf"):
             return pages
         base = os.path.splitext(chemin_source)[0]
-        convertis = sorted(glob.glob(f"{glob.escape(base)}_converti_*.md"), key=os.path.getmtime)
+        convertis = sorted((c for c in glob.glob(f"{glob.escape(base)}_converti_*.md")
+                            if converti_a_jour(c, chemin_source)), key=os.path.getmtime)
         if convertis:
             return _pages(convertis[-1], os.path.getmtime(convertis[-1]))
     except Exception as e:  # noqa: BLE001 — fichier absent, protégé, corrompu

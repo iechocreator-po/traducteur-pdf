@@ -34,8 +34,6 @@ illustration (bandeau de titre) n'est pas lu.
 
 import concurrent.futures
 import datetime
-import functools
-import hashlib
 import io
 import os
 import re
@@ -54,7 +52,7 @@ from app.services.job_manager import (
     soumettre_travail,
     supprimer_job_registre,
 )
-from app.services.persistance import ecrire_json_atomique, ecrire_texte_atomique, lire_json_tolerant
+from app.services.persistance import ecrire_json_atomique, ecrire_texte_atomique, empreinte_fichier, lire_json_tolerant
 
 DPI_RENDU = 200
 ECHELLE_OCR = 3            # agrandissement avant Tesseract (mesuré : ×3 suffit, ×4/×5 sans gain)
@@ -1925,24 +1923,6 @@ def _chemin_page(dossier: str, numero: int) -> str:
     return os.path.join(dossier, f"page-{numero:04d}.json")
 
 
-@functools.lru_cache(maxsize=32)
-def _hacher(chemin: str, taille: int, modifie_ns: int) -> str:
-    """`taille` et `modifie_ns` ne servent qu'à la clé du cache : un fichier changé est haché de nouveau."""
-    condense = hashlib.sha256()
-    with open(chemin, "rb") as f:
-        while morceau := f.read(1 << 20):
-            condense.update(morceau)
-    return condense.hexdigest()
-
-
-def _empreinte_pdf(chemin_pdf: str) -> str | None:
-    try:
-        infos = os.stat(chemin_pdf)
-        return _hacher(chemin_pdf, infos.st_size, infos.st_mtime_ns)
-    except OSError:
-        return None
-
-
 def _page_du_meme_pdf(page: dict, chemin_page: str, chemin_pdf: str, source: str | None) -> bool:
     """Une page faite avant que l'empreinte soit notée n'est reprise que si le PDF n'a pas changé depuis."""
     if "source" in page:
@@ -2016,7 +1996,7 @@ def _traiter_et_ecrire_page(chemin_pdf: str, numero: int, dossier: str, langue: 
     manuel = reglage_page(chemin_pdf, numero)
     reglages = {"langue": langue, "double_page": double_page, "algo": VERSION_ALGO, "regions": manuel}
     existant = lire_json_tolerant(chemin)
-    source = _empreinte_pdf(chemin_pdf)
+    source = empreinte_fichier(chemin_pdf)
     if (isinstance(existant, dict) and "blocs" in existant and existant.get("reglages") == reglages
             and _page_du_meme_pdf(existant, chemin, chemin_pdf, source)):
         if "redressement" not in existant:

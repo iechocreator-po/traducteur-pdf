@@ -31,6 +31,8 @@ progression ne sont pas écrits dans la même transaction.
 """
 
 import datetime
+import functools
+import hashlib
 import json
 import os
 import tempfile
@@ -50,6 +52,25 @@ def corruptions_rencontrees() -> list[dict[str, str]]:
 def reinitialiser_corruptions() -> None:
     """Vide le journal — pour les tests, et pour un éventuel bouton d'acquittement."""
     _corruptions.clear()
+
+
+@functools.lru_cache(maxsize=32)
+def _hacher(chemin: str, taille: int, modifie_ns: int) -> str:
+    """`taille` et `modifie_ns` ne servent qu'à la clé du cache : un fichier changé est haché de nouveau."""
+    condense = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        while morceau := f.read(1 << 20):
+            condense.update(morceau)
+    return condense.hexdigest()
+
+
+def empreinte_fichier(chemin: str) -> str | None:
+    """SHA-256 du contenu, None si le fichier ne se lit pas : ce qui identifie la source d'un fichier de travail."""
+    try:
+        infos = os.stat(chemin)
+        return _hacher(chemin, infos.st_size, infos.st_mtime_ns)
+    except OSError:
+        return None
 
 
 def ecrire_texte_atomique(chemin: str, contenu: str) -> None:
