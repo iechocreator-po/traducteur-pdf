@@ -135,7 +135,7 @@ python3 -m http.server 5550 --bind 127.0.0.1 --directory tiers/pdf-os   # onglet
 ## Design system
 
 Copie vendorée (`frontend/css/tokens.css` + `components.css`) chargée avant le CSS applicatif ; variables sémantiques
-seulement, **jamais de hex en dur** (sauf palettes de `styles-visuels.css` et pastilles d'aperçu). L'accent vert d'eau de
+seulement, **jamais de hex en dur** (sauf palettes de `styles-visuels.css`, pastilles d'aperçu et la pastille `redimension.css`). L'accent vert d'eau de
 toledo est une surcharge locale (`theme-toledo.css`), **jamais une retouche de `tokens.css`** (surveillé par bilbao). macOS :
 `macos-app/Theme.swift` (énumération `DS`, couleurs dynamiques, `.tint(DS.accent)`) ; utiliser `DS.*`, pas `.green`/`.red` bruts.
 Resynchroniser : recopier `tokens.css` et réaligner `Theme.swift`.

@@ -1,0 +1,51 @@
+/*
+ * Pastille « Redimensionner » (js/redimension.js) : sombre dans les deux thèmes, avec sa propre palette, comme une
+ * télécommande posée sur l'écran. D'après l'idée de « Claude agent bar » (Tran Mau Tri Tam), recréée ici.
+ */
+:root { --zoom-contenu: 1; }
+
+/* ── Ce que la pastille règle ── */
+main.module { zoom: var(--zoom-contenu); }
+html[data-largeur="large"] .module-centre { max-width: min(1500px, 100%); }
+html[data-largeur="pleine"] .module-centre { max-width: 100%; }
+html[data-largeur="large"] .flux.module-centre { max-width: min(1200px, 100%); }
+html[data-largeur="pleine"] .flux.module-centre { max-width: 100%; }
+/* Les hauteurs tirées de la fenêtre sont agrandies avec le contenu : on les ramène à l'écran. */
+.module-pdfos iframe { height: calc((100vh - var(--hauteur-barre)) / var(--zoom-contenu)); }
+.biblio-layout { height: calc((100vh - var(--hauteur-barre)) / var(--zoom-contenu)); }
+.doc-vignettes, .doc-details { max-height: calc((100vh - var(--hauteur-barre) - 24px) / var(--zoom-contenu)); }
+@media (max-width: 760px) {
+  html.planche .biblio-layout { height: calc((100vh - var(--hauteur-barre) - 66px) / var(--zoom-contenu)); }
+}
+
+/* ── La pastille ── */
+.redim {
+  --redim-fond: #0b0b10; --redim-rond: #2a2a31; --redim-texte: #f4f4f6; --redim-bord: #34343d;
+  --redim-lueur: #a7a6ff; --redim-bleu: #4a98f7; --redim-violet: #b97bd9;
+  position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 6px;
+  border: 1px solid var(--redim-bord); border-radius: 999px; background: var(--redim-fond); color: var(--redim-texte);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+/* Liseré lumineux : un arc qui fait le tour du bord, une fois, à chaque geste. */
+@property --redim-angle { syntax: "<angle>"; inherits: false; initial-value: 200deg; }
+.redim::before {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; pointer-events: none; opacity: 0;
+  background: conic-gradient(from var(--redim-angle), transparent 0deg, var(--redim-lueur) 70deg, transparent 150deg);
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+}
+.redim.luit::before { animation: redim-tour 1.5s ease-out; }
+@keyframes redim-tour { 0% { --redim-angle: 160deg; opacity: 0; } 20% { opacity: 1; } 100% { --redim-angle: 520deg; opacity: 0; } }
+.redim button { margin: 0; border: 0; cursor: pointer; font: inherit; color: inherit; display: grid; place-items: center; }
+.redim button:focus-visible { outline: 2px solid var(--redim-lueur); outline-offset: 2px; }
+.redim .redim-rond { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--redim-rond); }
+.redim .redim-libelle { background: transparent; padding: 0 2px; font-size: 0.95rem; white-space: nowrap; }
+.redim .redim-libelle:disabled { cursor: default; opacity: 1; }
+.redim .redim-action { width: 42px; height: 34px; padding: 0; border-radius: 10px; color: white; }
+.redim-largeur { background: var(--redim-bleu); }
+.redim-taille { background: var(--redim-violet); }
+.redim [hidden] { display: none; }
+.redim svg { width: 20px; height: 20px; }
+/* Habillage planche étroit : la navigation occupe le bas. */
+@media (max-width: 760px) { html.planche .redim { bottom: 76px; } }
+@media (prefers-reduced-motion: reduce) { .redim.luit::before { animation: none; } }
+@media print { .redim { display: none; } }
